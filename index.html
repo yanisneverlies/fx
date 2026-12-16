@@ -60,7 +60,7 @@
       { g: 'web', sym: 'Gv', name: 'Gesture velocity' },
       { g: 'web', sym: 'Mh', name: 'Motion hierarchy' },
       { g: 'web', sym: 'Sh', name: 'Shared-element transitions' },
-      { g: 'web', sym: 'Sl', name: 'Scroll-linked motion' },
+      { g: 'web', sym: 'Sl', name: 'Scroll-linked parallax', n: 15, slug: 'parallax', line: 'Near layers slide faster than far ones as you scroll, so a flat page gets depth.' },
       { g: 'web', sym: 'Ee', name: 'Enter and exit' },
       { g: 'web', sym: 'Tm', name: 'Text motion' },
       { g: 'web', sym: 'Rm', name: 'Reduced motion' },
@@ -74,7 +74,7 @@
       { g: 'game', sym: 'Sm', name: 'Secondary motion' },
       { g: 'game', sym: 'Ec', name: 'Easing curves' },
       { g: 'game', sym: 'Hi', name: 'Hit stop' },
-      { g: 'game', sym: 'Sk', name: 'Screen shake' },
+      { g: 'game', sym: 'Sk', name: 'Screen shake', n: 13, slug: 'screen-shake', line: 'A short, decaying jolt of the whole view that sells an impact.' },
       { g: 'game', sym: 'Cl', name: 'Camera lag' },
       { g: 'game', sym: 'Rc', name: 'Responsive controls' },
       { g: 'game', sym: 'Ju', name: 'Juice' },
@@ -84,19 +84,19 @@
       { g: 'light', sym: 'Rl', name: 'Rim light' },
       { g: 'light', sym: 'Sc', name: 'Specular highlights' },
       { g: 'light', sym: 'Ke', name: 'Colour temperature' },
-      { g: 'light', sym: 'Gr', name: 'God rays' },
+      { g: 'light', sym: 'Gr', name: 'God rays', n: 12, slug: 'god-rays', line: 'Beams of light through gaps, made visible by dust and haze in the air.' },
       // post-processing
       { g: 'post', sym: 'Hs', name: 'Heat shimmer', n: 1, slug: 'heat-shimmer', line: 'The wobble above a hot road. Warm air bends light, and it keeps moving.' },
       { g: 'post', sym: 'Ca', name: 'Chromatic aberration', n: 2, slug: 'chromatic-aberration', line: 'Coloured fringes at edges. A lens bends red, green and blue by different amounts.' },
       { g: 'post', sym: 'Bl', name: 'Bloom', n: 3, slug: 'bloom', line: 'Very bright things glow past their edges, because some of their light scatters.' },
       { g: 'post', sym: 'Fg', name: 'Film grain', n: 6, slug: 'film-grain', line: 'The fine speckle of film. It lives in the midtones and changes every frame.' },
-      { g: 'post', sym: 'Vi', name: 'Vignette' },
+      { g: 'post', sym: 'Vi', name: 'Vignette', n: 11, slug: 'vignette', line: 'The frame darkens toward its corners, from the lens or on purpose to steer the eye.' },
       { g: 'post', sym: 'Rf', name: 'Refraction' },
       { g: 'post', sym: 'Mb', name: 'Motion blur' },
       { g: 'post', sym: 'Df', name: 'Depth of field' },
       // vfx
       { g: 'vfx', sym: 'Rp', name: 'Ripples', n: 8, slug: 'ripples', line: 'Rings from a drop spread, cross, bounce off the walls and bend what’s underneath.' },
-      { g: 'vfx', sym: 'Ps', name: 'Particle systems' },
+      { g: 'vfx', sym: 'Ps', name: 'Particle systems', n: 14, slug: 'particles', line: 'Thousands of tiny short-lived sprites that together read as fire, sparks or snow.' },
       { g: 'vfx', sym: 'De', name: 'Debris' },
       { g: 'vfx', sym: 'Im', name: 'Impact effects' },
       { g: 'vfx', sym: 'Fm', name: 'Flow maps' },
@@ -125,7 +125,8 @@
       col.append(el('a', 'fxh-col-name', g.name));
       col.firstChild.href = '#' + g.id;
       const cells = el('div', 'fxh-cells');
-      for (const e of E.filter((e) => e.g === g.id)) {
+      const byBuilt = (a, b) => (b.slug ? 1 : 0) - (a.slug ? 1 : 0) || (a.n || 0) - (b.n || 0);
+      for (const e of E.filter((e) => e.g === g.id).sort(byBuilt)) {
         const c = el(e.slug ? 'a' : 'span', 'fxh-cell' + (e.slug ? ' is-built' : ''));
         c.innerHTML = `${e.slug ? `<span class="fxh-cell-n">${pad(e.n)}</span>` : ''}<span class="fxh-cell-sym">${e.sym}</span><span class="fxh-tip">${e.name}${e.slug ? '' : ' · to&nbsp;write'}</span>`;
         if (e.slug) { c.href = e.slug + '.html'; c.style.backgroundImage = `url(previews/${e.slug}.jpg)`; }
