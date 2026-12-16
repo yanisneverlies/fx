@@ -12,11 +12,14 @@
   <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
   <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
   <link rel="stylesheet" href="../../styles.css" />
-  <link rel="stylesheet" href="fx.css?v=3" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=4" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
 </head>
 
 <body>
-  <main class="fx-shell">
+  <main class="fx-shell fx-page">
     <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
 
     <p class="fx-kicker">fx 01 · Post-processing</p>
@@ -24,6 +27,7 @@
     <p class="fx-def">The wobble you see above a hot road or a fire. Warm air bends light a&nbsp;little less than cool air, and because the warm air keeps rising and mixing, everything behind it jiggles.</p>
 
     <div class="fx-demo" id="demo">
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
       <canvas id="gl" aria-label="A desert road at noon. Above the asphalt the distant city and poles wobble, and a strip of sky shows on the road near the horizon."></canvas>
       <p class="fx-demo-note">Drag sideways to compare: left of the line is the scene with no hot air.</p>
     </div>
@@ -35,73 +39,80 @@
 
     <div class="fx-controls" id="knobs"></div>
 
-    <section class="fx-section">
+    <section class="fx-section" id="cooking">
       <h2 class="fx-h">Cooking advice</h2>
       <div class="fx-cook">
-        <div>
-          <p class="fx-cook-label">Looks good</p>
-          <ul>
-            <li>Over something with <strong>fine detail and straight edges</strong>: poles, skylines, text on a&nbsp;sign, a&nbsp;grid. Straight lines are what make the bend visible.</li>
-            <li>Tied to a&nbsp;<strong>source</strong>: above a&nbsp;road, a&nbsp;flame, an&nbsp;exhaust, a&nbsp;hot card. Strong at the source, fading away from it.</li>
-            <li>Small and slow: 2–5&nbsp;px of&nbsp;push, large blobs, a&nbsp;lazy rise. Real shimmer is subtle.</li>
-            <li>As a&nbsp;short burst for a&nbsp;state change (“overheated”, a&nbsp;rocket firing), then gone.</li>
-          </ul>
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">4</span></p>
+          <ol class="fx-tips">
+            <li><p><strong>Fine detail and straight edges.</strong> Poles, skylines, text on a&nbsp;sign, a&nbsp;grid. Straight lines are what make the bend visible.</p></li>
+            <li><p><strong>Tied to a&nbsp;source.</strong> Above a&nbsp;road, a&nbsp;flame, an&nbsp;exhaust, a&nbsp;hot card. Strong at the source, fading away from it.</p><button class="fx-try" type="button" data-preset="source">Show me</button></li>
+            <li><p><strong>Small and slow.</strong> 2–5&nbsp;px of&nbsp;push, large blobs, a&nbsp;lazy rise. Real shimmer is subtle.</p><button class="fx-try" type="button" data-preset="subtle">Show me</button></li>
+            <li><p><strong>A&nbsp;short burst.</strong> For a&nbsp;state change (“overheated”, a&nbsp;rocket firing), then gone.</p><button class="fx-try" type="button" data-preset="burst">Show me</button></li>
+          </ol>
         </div>
-        <div>
-          <p class="fx-cook-label">Looks bad</p>
-          <ul>
-            <li>On flat colour or soft gradients. Nothing to bend, so it’s either invisible or just looks like noise.</li>
-            <li>Over text someone has to&nbsp;read.</li>
-            <li>Same strength everywhere. With no falloff it reads as a&nbsp;bumpy glass filter, not hot air.</li>
-            <li>Fast and small-scale: it turns into water or a&nbsp;broken TV. Full-screen and always on, it can make people queasy, so honour reduced&nbsp;motion.</li>
-          </ul>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">4</span></p>
+          <ol class="fx-tips">
+            <li><p><strong>Flat colour or soft gradients.</strong> Nothing to bend, so it’s either invisible or just looks like noise. Watch the plain sky in the demo: it never moves.</p></li>
+            <li><p><strong>Over text someone has to&nbsp;read.</strong> The sign by the road is the test: if you have to squint, it’s too much.</p><button class="fx-try" type="button" data-preset="text">Show me</button></li>
+            <li><p><strong>Same strength everywhere.</strong> With no falloff it reads as a&nbsp;bumpy glass filter, not hot air.</p><button class="fx-try" type="button" data-preset="flat">Show me</button></li>
+            <li><p><strong>Fast and small-scale.</strong> It turns into water or a&nbsp;broken TV. Full-screen and always on, it can make people queasy, so honour reduced&nbsp;motion.</p><button class="fx-try" type="button" data-preset="fizz">Show me</button></li>
+          </ol>
         </div>
       </div>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="how">
       <h2 class="fx-h">What’s going on</h2>
-      <p><strong>Simplest version.</strong> Light travels a&nbsp;little faster through thin air than through dense air, so when it crosses from one to the other it bends. Hot air is thinner than cool air.</p>
-      <p><strong>Why it wobbles.</strong> Over a&nbsp;hot road the air isn’t one smooth layer. Warm pockets break off and rise, cooler air falls in, and every pocket bends the light by a&nbsp;slightly different amount. The pockets keep moving, so the bend keeps changing, and what you see through them shakes.</p>
-      <p><strong>The numbers.</strong> How strongly air bends light is its refractive index <code>n</code>. For a&nbsp;gas, how far <code>n</code> sits above 1 grows in step with density (the Gladstone–Dale relation). Density falls as temperature rises (ideal gas law). Put together:</p>
-      <div class="fx-math">n − 1 = K · ρ            Gladstone–Dale, K depends on the gas and the colour of light
-ρ = P · M / (R · T)      ideal gas: hotter (bigger T) means thinner (smaller ρ)
-⇒ n − 1 ∝ P / T          hotter air bends light less</div>
-      <p>A ray bends toward the side with the higher <code>n</code>, which is the cooler, denser air. Right above the asphalt the air is hottest, so rays heading down at the road curve back up. That’s the strip of sky you see “on” the road near the horizon, the <strong>inferior mirage</strong>. It looks like a&nbsp;puddle because it’s a&nbsp;picture of the sky.</p>
-      <p><strong>Why the distance matters.</strong> A ray from the horizon crosses a&nbsp;long stretch of hot air and picks up many small bends; a&nbsp;ray from the road at your feet crosses very little. So the far city wobbles a&nbsp;lot and the near road barely moves. The demo copies that by peaking the effect at the horizon.</p>
-      <p><strong>What the demo actually computes.</strong> It doesn’t trace rays. It does what games do: for each pixel, read the scene from a&nbsp;slightly shifted spot. The shift comes from smooth noise that scrolls upward (the rising air) and slowly changes shape (the mixing). This is an&nbsp;art model, not a&nbsp;simulation.</p>
-      <div class="fx-math">offset(x, y, t) = A · mask(y) · ( fbm(x·f, (y − v·t)·f·2.2, b·t) − ½ )
-colour(x, y)    = scene(x + offset.x, y + offset.y)
-
-fbm = fractal noise: N layers (“octaves”), each twice as fine and half as strong
-mask = 1 at the horizon, fading up through the hot layer and down toward you</div>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+          <p>Light travels a&nbsp;little faster through thin air than through dense air, so when it crosses from one to the other it bends. Hot air is thinner than cool air.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Why it wobbles</h3>
+          <p>Over a&nbsp;hot road the air isn’t one smooth layer. Warm pockets break off and rise, cooler air falls in, and every pocket bends the light by a&nbsp;slightly different amount. The pockets keep moving, so the bend keeps changing, and what you see through them shakes.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">The numbers</h3>
+          <p>How strongly air bends light is its refractive index <span class="tex">n</span>. For a&nbsp;gas, how far <span class="tex">n</span> sits above 1 grows in step with density <span class="tex">\rho</span> (the Gladstone–Dale relation). Density falls as temperature <span class="tex">T</span> rises (ideal gas law). Put together:</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">n - 1 = K\,\rho</div><p>Gladstone–Dale. <span class="tex">K</span> depends on the gas and the colour of light.</p></div>
+            <div class="fx-eq"><div class="tex-d">\rho = \frac{P\,M}{R\,T}</div><p>Ideal gas: hotter (bigger <span class="tex">T</span>) means thinner (smaller <span class="tex">\rho</span>).</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">n - 1 \;\propto\; \frac{P}{T}</div><p>So hotter air bends light <strong>less</strong>.</p></div>
+          </div>
+          <p>A ray bends toward the side with the higher <span class="tex">n</span>, which is the cooler, denser air. Right above the asphalt the air is hottest, so rays heading down at the road curve back up. That’s the strip of sky you see “on” the road near the horizon, the <strong>inferior mirage</strong>. It looks like a&nbsp;puddle because it’s a&nbsp;picture of the sky.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Why the distance matters</h3>
+          <p>A ray from the horizon crosses a&nbsp;long stretch of hot air and picks up many small bends; a&nbsp;ray from the road at your feet crosses very little. So the far city wobbles a&nbsp;lot and the near road barely moves. The demo copies that by peaking the effect at the horizon.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p>It doesn’t trace rays. It does what games do: for each pixel, read the scene from a&nbsp;slightly shifted spot. The shift comes from smooth noise that scrolls upward (the rising air) and slowly changes shape (the mixing). This is an&nbsp;art model, not a&nbsp;simulation.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">\vec o(x,y,t) = \knob{amp}{A}\cdot \operatorname{mask}(y)\cdot\Big(\operatorname{fbm}\big(x\knob{freq}{f},\ (y-\knob{rise}{v}\,t)\,2.2\knob{freq}{f},\ \knob{boil}{b}\,t\big) - \tfrac12\Big)</div><p>How far each pixel gets pushed, and which way.</p></div>
+            <div class="fx-eq"><div class="tex-d">\operatorname{colour}(x,y) = \operatorname{scene}\big((x,y) + \vec o\,\big)</div><p>Read the picture from the pushed spot.</p></div>
+          </div>
+          <dl class="fx-where">
+            <div><dt class="tex">\operatorname{fbm}</dt><dd>Fractal noise: <button class="fx-var" type="button" data-knob="oct">N</button> layers (“octaves”), each twice as fine and half as strong.</dd></div>
+            <div><dt class="tex">\operatorname{mask}</dt><dd>1 at the horizon, fading up through the <button class="fx-var" type="button" data-knob="layer">hot layer</button> and down toward you.</dd></div>
+            <div><dt>Knobs</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="amp">A amplitude</button><button class="fx-var" type="button" data-knob="freq">f frequency</button><button class="fx-var" type="button" data-knob="rise">v rise speed</button><button class="fx-var" type="button" data-knob="boil">b boil</button></dd></div>
+          </dl>
+        </li>
+      </ol>
     </section>
 
-    <section class="fx-section">
-      <h2 class="fx-h">Knobs</h2>
-      <table class="fx-table">
-        <thead><tr><th>Knob</th><th>What changes on screen</th><th>Real-world cause</th></tr></thead>
-        <tbody>
-          <tr><td>Amplitude <code>A</code></td><td>How far pixels get pushed. The single biggest lever.</td><td>Temperature difference between the hot and cool pockets.</td></tr>
-          <tr><td>Frequency <code>f</code></td><td>Size of the wobbles. Low is big lazy blobs, high is fine fizz.</td><td>Size of the warm pockets (turbulence scale).</td></tr>
-          <tr><td>Rise speed <code>v</code></td><td>How fast the pattern climbs.</td><td>Buoyancy: hotter air rises faster. Wind would push it sideways.</td></tr>
-          <tr><td>Boil <code>b</code></td><td>How fast the pattern changes shape while it rises.</td><td>How quickly the pockets mix and break up.</td></tr>
-          <tr><td>Hot layer</td><td>How high above the horizon the wobble reaches.</td><td>Thickness of the heated air near the ground.</td></tr>
-          <tr><td>Detail (octaves)</td><td>1 is smooth and rubbery; 5–6 adds small ripples on the big ones.</td><td>Turbulence has eddies inside eddies.</td></tr>
-          <tr><td>Mirage</td><td>How strongly the sky shows on the road near the horizon.</td><td>How much hotter the surface is than the air above it.</td></tr>
-        </tbody>
-      </table>
-    </section>
-
-    <section class="fx-section">
+    <section class="fx-section" id="sources">
       <h2 class="fx-h">Sources</h2>
-      <ul class="fx-sources">
-        <li><a href="https://en.wikipedia.org/wiki/Atmospheric_refraction" target="_blank" rel="noopener">Atmospheric refraction</a>, Wikipedia: refraction by temperature gradients, mirages, and turbulence (“shimmer”).</li>
-        <li><a href="https://arxiv.org/pdf/2204.02603" target="_blank" rel="noopener">Short review on the refractive index of air</a> (arXiv 2204.02603): how <code>n</code> depends on temperature, pressure and humidity.</li>
-        <li><a href="https://www.montana.edu/jshaw/documents/Visibleinvisible%20mirages%20-%20Vollmer%20et%20al%20-%20AO%202015.pdf" target="_blank" rel="noopener">Vollmer et&nbsp;al., Visible and invisible mirages</a>, Applied Optics 2015: inferior mirages over heated surfaces.</li>
-        <li><a href="https://arxiv.org/pdf/2603.02048" target="_blank" rel="noopener">Volumetric simulation and rendering of heat-induced optical turbulence</a> (arXiv 2603.02048): the real ray-traced version, for comparison with this screen-space trick.</li>
-        <li><a href="https://iquilezles.org/articles/fbm/" target="_blank" rel="noopener">Inigo Quilez, fBM</a>: the fractal noise used for the offsets.</li>
-      </ul>
+      <ol class="fx-refs">
+        <li><a href="https://en.wikipedia.org/wiki/Atmospheric_refraction" target="_blank" rel="noopener">Atmospheric refraction</a><span class="fx-src-host">wikipedia.org</span><p>Refraction by temperature gradients, mirages, and turbulence (“shimmer”).</p></li>
+        <li><a href="https://arxiv.org/pdf/2204.02603" target="_blank" rel="noopener">Short review on the refractive index of air</a><span class="fx-src-host">arXiv 2204.02603</span><p>How <span class="tex">n</span> depends on temperature, pressure and humidity.</p></li>
+        <li><a href="https://www.montana.edu/jshaw/documents/Visibleinvisible%20mirages%20-%20Vollmer%20et%20al%20-%20AO%202015.pdf" target="_blank" rel="noopener">Vollmer et&nbsp;al., Visible and invisible mirages</a><span class="fx-src-host">Applied Optics 2015</span><p>Inferior mirages over heated surfaces.</p></li>
+        <li><a href="https://arxiv.org/pdf/2603.02048" target="_blank" rel="noopener">Volumetric simulation and rendering of heat-induced optical turbulence</a><span class="fx-src-host">arXiv 2603.02048</span><p>The real ray-traced version, for comparison with this screen-space trick.</p></li>
+        <li><a href="https://iquilezles.org/articles/fbm/" target="_blank" rel="noopener">Inigo Quilez, fBM</a><span class="fx-src-host">iquilezles.org</span><p>The fractal noise used for the offsets.</p></li>
+      </ol>
     </section>
   </main>
 
@@ -109,28 +120,67 @@ mask = 1 at the horizon, fading up through the hot layer and down toward you</di
   (() => {
     // ---------------------------------------------------------------- knobs
     const KNOBS = [
-      { id: 'amp',    label: 'Amplitude',       min: 0,   max: 14,  step: 0.1,  value: 4,   unit: ' px' },
-      { id: 'freq',   label: 'Frequency',       min: 0.4, max: 8,   step: 0.1,  value: 2.2, unit: ' / 100 px' },
-      { id: 'rise',   label: 'Rise speed',      min: 0,   max: 200, step: 1,    value: 55,  unit: ' px/s' },
-      { id: 'boil',   label: 'Boil',            min: 0,   max: 2,   step: 0.05, value: 0.5, unit: '' },
-      { id: 'layer',  label: 'Hot layer',       min: 2,   max: 60,  step: 1,    value: 8,   unit: ' %' },
-      { id: 'oct',    label: 'Detail (octaves)', min: 1,  max: 6,   step: 1,    value: 4,   unit: '' },
-      { id: 'mirage', label: 'Mirage',          min: 0,   max: 1,   step: 0.01, value: 0.6, unit: '' },
+      { id: 'amp',    sym: 'A', label: 'Amplitude',       min: 0,   max: 14,  step: 0.1,  value: 4,   unit: ' px',
+        does: 'How far pixels get pushed. The single biggest lever.', cause: 'Temperature difference between the hot and cool pockets.' },
+      { id: 'freq',   sym: 'f', label: 'Frequency',       min: 0.4, max: 8,   step: 0.1,  value: 2.2, unit: ' / 100 px',
+        does: 'Size of the wobbles. Low is big lazy blobs, high is fine fizz.', cause: 'Size of the warm pockets (turbulence scale).' },
+      { id: 'rise',   sym: 'v', label: 'Rise speed',      min: 0,   max: 200, step: 1,    value: 55,  unit: ' px/s',
+        does: 'How fast the pattern climbs.', cause: 'Buoyancy: hotter air rises faster. Wind would push it sideways.' },
+      { id: 'boil',   sym: 'b', label: 'Boil',            min: 0,   max: 2,   step: 0.05, value: 0.5, unit: '',
+        does: 'How fast the pattern changes shape while it rises.', cause: 'How quickly the pockets mix and break up.' },
+      { id: 'layer',  sym: '',  label: 'Hot layer',       min: 2,   max: 60,  step: 1,    value: 8,   unit: ' %',
+        does: 'How high above the horizon the wobble reaches.', cause: 'Thickness of the heated air near the ground.' },
+      { id: 'oct',    sym: 'N', label: 'Detail (octaves)', min: 1,  max: 6,   step: 1,    value: 4,   unit: '',
+        does: '1 is smooth and rubbery; 5–6 adds small ripples on the big ones.', cause: 'Turbulence has eddies inside eddies.' },
+      { id: 'mirage', sym: '',  label: 'Mirage',          min: 0,   max: 1,   step: 0.01, value: 0.6, unit: '',
+        does: 'How strongly the sky shows on the road near the horizon.', cause: 'How much hotter the surface is than the air above it.' },
     ];
-    const P = {};
+    const P = { flat: 0 };
     const knobsEl = document.getElementById('knobs');
+    const showing = document.getElementById('showing');
+    let preset = null;
     for (const k of KNOBS) {
       P[k.id] = k.value;
       const row = document.createElement('label');
       row.className = 'fx-knob';
-      row.innerHTML = `<span>${k.label}</span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}">`;
+      row.dataset.knob = k.id;
+      row.innerHTML = `<span>${k.label}${k.sym ? ` <i class="fx-sym">${k.sym}</i>` : ''}</span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}"><small class="fx-knob-why"><b>${k.does}</b> Real world: ${k.cause}</small>`;
       const input = row.querySelector('input'), out = row.querySelector('output');
       const show = () => { P[k.id] = +input.value; out.textContent = (+input.value).toString() + k.unit; };
-      input.addEventListener('input', show); show();
+      input.addEventListener('input', () => { show(); clearPreset(); }); show();
       k.input = input; k.show = show;
       knobsEl.append(row);
     }
-    document.getElementById('reset').onclick = () => { for (const k of KNOBS) { k.input.value = k.value; k.show(); } };
+    const K = Object.fromEntries(KNOBS.map((k) => [k.id, k]));
+    const setKnob = (id, v) => { K[id].input.value = v; K[id].show(); };
+    let burst = null;
+    function clearPreset() {
+      preset = null; P.flat = 0; burst = null; showing.textContent = ''; showing.className = 'fx-showing';
+      document.querySelectorAll('.fx-try[aria-pressed="true"]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+    }
+    // "Show me": each preset puts the demo in the state a tip talks about.
+    const PRESETS = {
+      source: { good: true, label: 'Tied to a source: strong at the horizon, fading up and toward you', knobs: { amp: 5, freq: 2.2, rise: 55, boil: 0.5, layer: 8, oct: 4 } },
+      subtle: { good: true, label: 'Small and slow', knobs: { amp: 3, freq: 1.4, rise: 30, boil: 0.35, layer: 10, oct: 3 } },
+      burst:  { good: true, label: 'A short burst', knobs: { freq: 2.2, rise: 80, boil: 0.8, layer: 14, oct: 4 }, burst: true },
+      text:   { good: false, label: 'Over text: try reading the sign', knobs: { amp: 9, freq: 4, rise: 90, boil: 0.9, layer: 30, oct: 5 } },
+      flat:   { good: false, label: 'Same strength everywhere', knobs: { amp: 6, freq: 2.2, rise: 55, boil: 0.5, oct: 4 }, flat: 1 },
+      fizz:   { good: false, label: 'Fast and small-scale', knobs: { amp: 6, freq: 7.5, rise: 190, boil: 1.8, layer: 20, oct: 6 } },
+    };
+    document.querySelectorAll('.fx-try').forEach((btn) => btn.addEventListener('click', () => {
+      const id = btn.dataset.preset, pr = PRESETS[id];
+      if (preset === id) { clearPreset(); for (const k of KNOBS) setKnob(k.id, k.value); return; }
+      clearPreset();
+      for (const k of KNOBS) setKnob(k.id, k.value);
+      for (const [kid, v] of Object.entries(pr.knobs)) setKnob(kid, v);
+      P.flat = pr.flat || 0;
+      if (pr.burst) { setKnob('amp', 0); burst = performance.now(); }
+      preset = id; btn.setAttribute('aria-pressed', 'true');
+      showing.textContent = pr.label;
+      showing.className = 'fx-showing is-on ' + (pr.good ? 'is-good' : 'is-bad');
+      window.fxReveal && window.fxReveal(document.getElementById('demo'));
+    }));
+    document.getElementById('reset').onclick = () => { clearPreset(); for (const k of KNOBS) { k.input.value = k.value; k.show(); } };
 
     // ---------------------------------------------------------------- scene
     // Painted once per resize into a 2D canvas, then used as a texture. Lots
@@ -225,7 +275,7 @@ mask = 1 at the horizon, fading up through the hot layer and down toward you</di
     const FS = `#version 300 es
     precision highp float;
     uniform sampler2D uScene;
-    uniform vec2 uRes; uniform float uDpr, uT, uAmp, uFreq, uRise, uBoil, uLayer, uOct, uMirage, uSplit, uHorizon;
+    uniform vec2 uRes; uniform float uDpr, uT, uAmp, uFreq, uRise, uBoil, uLayer, uOct, uMirage, uSplit, uHorizon, uFlat;
     out vec4 o;
     float hash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
     float vnoise(vec3 x){
@@ -242,6 +292,7 @@ mask = 1 at the horizon, fading up through the hot layer and down toward you</di
       float hy = uRes.y * (1.0 - uHorizon);            // horizon, y up, css px
       float d = (px.y - hy) / uRes.y;                   // >0 above horizon
       float m = d > 0.0 ? exp(-pow(d / max(uLayer, 0.001), 2.0)) : 1.0 / pow(1.0 - d * 30.0, 2.0);
+      m = mix(m, 1.0, uFlat);
       vec3 q = vec3(px.x * uFreq / 100.0, (px.y - uRise * uT) * uFreq / 100.0 * 2.2, uBoil * uT);
       vec2 n = vec2(fbm(q), fbm(q + vec3(31.4, 7.1, 2.0))) - 0.5;
       return n * 2.0 * uAmp * m;
@@ -278,7 +329,7 @@ mask = 1 at the horizon, fading up through the hot layer and down toward you</di
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    const U = {}; for (const n of ['uScene', 'uRes', 'uDpr', 'uT', 'uAmp', 'uFreq', 'uRise', 'uBoil', 'uLayer', 'uOct', 'uMirage', 'uSplit', 'uHorizon']) U[n] = gl.getUniformLocation(prog, n);
+    const U = {}; for (const n of ['uScene', 'uRes', 'uDpr', 'uT', 'uAmp', 'uFreq', 'uRise', 'uBoil', 'uLayer', 'uOct', 'uMirage', 'uSplit', 'uHorizon', 'uFlat']) U[n] = gl.getUniformLocation(prog, n);
     const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -310,12 +361,18 @@ mask = 1 at the horizon, fading up through the hot layer and down toward you</di
     function frame(now) {
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
       if (playing) t += dt;
+      if (burst !== null) {
+        // 1.2 s flare, 1.4 s of nothing, repeat
+        const u = ((now - burst) / 1000) % 2.6;
+        const a = u < 1.2 ? Math.sin(Math.PI * u / 1.2) ** 2 * 8 : 0;
+        K.amp.input.value = a; K.amp.show();
+      }
       if (W) {
         gl.uniform1i(U.uScene, 0);
         gl.uniform2f(U.uRes, W, H); gl.uniform1f(U.uDpr, DPR); gl.uniform1f(U.uT, t);
         gl.uniform1f(U.uAmp, P.amp); gl.uniform1f(U.uFreq, P.freq); gl.uniform1f(U.uRise, P.rise);
         gl.uniform1f(U.uBoil, P.boil); gl.uniform1f(U.uLayer, P.layer / 100); gl.uniform1f(U.uOct, P.oct);
-        gl.uniform1f(U.uMirage, P.mirage); gl.uniform1f(U.uSplit, split); gl.uniform1f(U.uHorizon, HORIZON);
+        gl.uniform1f(U.uMirage, P.mirage); gl.uniform1f(U.uSplit, split); gl.uniform1f(U.uHorizon, HORIZON); gl.uniform1f(U.uFlat, P.flat);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       }
       requestAnimationFrame(frame);

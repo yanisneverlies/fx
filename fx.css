@@ -460,3 +460,253 @@ code {
 .fxh-ghost-name { padding: 0.875rem 0 0 2rem; color: var(--muted); font-size: 0.9375rem; }
 .fxh-ghost-name span { display: block; margin-top: 0.2rem; font-size: 0.8125rem; opacity: 0.7; }
 @media (hover: none) { .fxh-tip { display: none; } }
+
+/* ================================================================ v2 entry page
+   Verdict cards, step rail, typeset maths, knob captions, numbered sources.
+   Added on top of the v1 rules so older entries keep rendering until moved. */
+
+.fx-page {
+  --good: #1f9d63;
+  --bad: #e5484d;
+}
+@media (prefers-color-scheme: dark) {
+  .fx-page { --good: #3dd68c; --bad: #ff6369; }
+}
+
+/* ---------------------------------------------------------------- showing */
+.fx-showing {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  max-width: calc(100% - 1.5rem);
+  padding: 0.35rem 0.7rem 0.35rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(12, 12, 12, 0.66);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: #fff;
+  font-size: 0.75rem;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 180ms var(--ease), transform 260ms var(--ease);
+}
+.fx-showing.is-on { opacity: 1; transform: none; }
+.fx-showing::before {
+  content: "";
+  flex: none;
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  background: var(--c) var(--icon) center / 0.6rem no-repeat;
+}
+.fx-showing.is-good { --c: #3dd68c; --icon: var(--icon-check); }
+.fx-showing.is-bad { --c: #ff6369; --icon: var(--icon-cross); }
+.fx-demo.is-flash { animation: fx-flash 900ms var(--ease-out); }
+@keyframes fx-flash {
+  0% { box-shadow: 0 0 0 1px var(--line), 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent), var(--preview-shadow); }
+  100% { box-shadow: 0 0 0 1px var(--line), 0 0 0 10px transparent, var(--preview-shadow); }
+}
+
+:root {
+  --icon-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.3 5 8.6 9.5 3.6' fill='none' stroke='white' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --icon-cross: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3.4 3.4 8.6 8.6M8.6 3.4 3.4 8.6' fill='none' stroke='white' stroke-width='1.9' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+/* ---------------------------------------------------------------- verdicts */
+.fx-verdict {
+  --c: var(--good);
+  position: relative;
+  padding: 1.1rem 1.15rem 1.15rem;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--c) 6%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 22%, transparent);
+}
+.fx-verdict.is-bad { --c: var(--bad); }
+.fx-verdict-head {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--text) !important;
+  font-size: 0.9375rem !important;
+  font-weight: 500;
+}
+.fx-verdict-mark {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  background: var(--c) var(--icon-check) center / 0.8rem no-repeat;
+  box-shadow: 0 2px 8px -2px color-mix(in srgb, var(--c) 70%, transparent);
+}
+.is-bad .fx-verdict-mark { background-image: var(--icon-cross); }
+.fx-verdict-n { margin-left: auto; color: var(--muted); font-size: 0.75rem; font-weight: 400; font-variant-numeric: tabular-nums; }
+
+.fx-tips { margin-top: 0.875rem; display: grid; gap: 0.25rem; counter-reset: tip; }
+.fx-tips li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.5rem 0.75rem;
+  align-items: start;
+  padding: 0.7rem 0 0.7rem 1.75rem;
+  border-top: 1px solid color-mix(in srgb, var(--c) 14%, transparent);
+  counter-increment: tip;
+}
+.fx-tips li::before {
+  content: counter(tip);
+  position: absolute;
+  left: 0;
+  top: 0.8rem;
+  width: 1.15rem;
+  color: var(--c);
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.fx-tips p { font-size: 0.875rem !important; line-height: 1.55 !important; }
+.fx-tips strong { display: block; margin-bottom: 0.1rem; font-size: 0.9375rem; }
+
+.fx-try {
+  margin-top: 0.1rem;
+  padding: 0.3rem 0.65rem;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--c) 14%, transparent);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 160ms var(--ease), color 160ms var(--ease);
+}
+.fx-try:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--c) 26%, transparent); }
+.fx-try[aria-pressed="true"] { background: var(--c); color: #fff; }
+.fx-try[aria-pressed="true"]::after { content: " ✕"; opacity: 0.8; }
+
+/* ---------------------------------------------------------------- steps */
+.fx-steps { counter-reset: step; }
+.fx-step {
+  position: relative;
+  padding: 0 0 2rem 2.75rem;
+  counter-increment: step;
+}
+.fx-step::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: -0.1rem;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--line);
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.fx-step::after {
+  content: "";
+  position: absolute;
+  left: calc(0.875rem - 0.5px);
+  top: 1.85rem;
+  bottom: 0.15rem;
+  width: 1px;
+  background: var(--line);
+}
+.fx-step:last-child { padding-bottom: 0; }
+.fx-step:last-child::after { display: none; }
+.fx-step-h { margin: 0 0 0.4rem; font-size: 1rem; font-weight: 500; letter-spacing: -0.01em; }
+.fx-step > p + p, .fx-step > .fx-eqs + p { margin-top: 0.75rem; }
+
+/* ---------------------------------------------------------------- maths */
+.tex, .tex-d { visibility: hidden; }
+.fx-typeset .tex, .fx-typeset .tex-d { visibility: visible; }
+.katex { font-size: 1.08em; color: var(--text); }
+
+.fx-eqs {
+  margin: 1.1rem 0;
+  border-radius: 12px;
+  background: var(--code-bg, rgba(127, 127, 127, 0.07));
+  box-shadow: inset 0 0 0 1px var(--line);
+  overflow: hidden;
+}
+.fx-eq {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.15rem 1.5rem;
+  align-items: center;
+  padding: 0.9rem 1.1rem;
+}
+.fx-eq + .fx-eq { border-top: 1px solid var(--line); }
+@media (min-width: 40rem) { .fx-eq { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); } }
+.fx-eq .tex-d { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding-block: 0.15rem; }
+.fx-eq .katex-display { margin: 0; text-align: left; }
+.fx-eq .katex-display > .katex { text-align: left; }
+.fx-eq > p { color: var(--muted) !important; font-size: 0.8125rem !important; line-height: 1.5 !important; }
+.fx-eq.is-result { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.fx-eq.is-result > p strong { color: var(--accent); }
+/* the long one gets its own line */
+.fx-eq:has(.fx-v) { grid-template-columns: 1fr; }
+
+/* symbols a slider controls */
+.fx-v, .fx-var, .fx-sym {
+  color: var(--accent);
+  border-radius: 4px;
+  transition: background 140ms var(--ease), box-shadow 140ms var(--ease);
+}
+.fx-v { cursor: pointer; padding: 0 0.08em; }
+.fx-v.is-linked, .fx-var.is-linked { background: color-mix(in srgb, var(--accent) 18%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent); }
+
+.fx-where { display: grid; gap: 0.5rem; margin-top: 0.25rem; font-size: 0.875rem; }
+.fx-where > div { display: grid; grid-template-columns: 4.5rem 1fr; gap: 0.75rem; align-items: baseline; }
+.fx-where dt { color: var(--text); font-size: 0.8125rem; }
+.fx-where dd { color: var(--soft); line-height: 1.55; }
+.fx-var-row { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+.fx-var {
+  padding: 0.15rem 0.5rem;
+  border: 0;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+.fx-where dd > .fx-var { padding: 0 0.3rem; font-size: inherit; }
+
+/* ---------------------------------------------------------------- knobs */
+.fx-page .fx-controls { gap: 0.25rem 2rem; }
+.fx-page .fx-knob { padding: 0.6rem 0.5rem; margin-inline: -0.5rem; border-radius: 10px; align-content: start; transition: background 160ms var(--ease); }
+.fx-page .fx-knob.is-linked { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.fx-page .fx-knob.is-flash { animation: fx-knob-flash 1000ms var(--ease-out); }
+@keyframes fx-knob-flash { 0%, 30% { background: color-mix(in srgb, var(--accent) 18%, transparent); } }
+.fx-sym { font-family: "KaTeX_Math", Georgia, serif; font-size: 1.05em; padding: 0 0.1em; }
+.fx-knob-why {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+.fx-knob-why b { display: block; color: var(--soft); font-weight: 400; }
+
+/* ---------------------------------------------------------------- sources */
+.fx-refs { counter-reset: ref; display: grid; gap: 0.15rem; }
+.fx-refs li {
+  position: relative;
+  padding: 0.6rem 0 0.6rem 1.75rem;
+  border-top: 1px solid var(--line);
+  counter-increment: ref;
+  font-size: 0.875rem !important;
+}
+.fx-refs li::before { content: counter(ref); position: absolute; left: 0; color: var(--muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; top: 0.7rem; }
+.fx-refs a { color: var(--text) !important; font-weight: 500; }
+.fx-src-host { margin-left: 0.5rem; color: var(--muted); font-size: 0.75rem; }
+.fx-refs p { margin-top: 0.1rem; color: var(--muted) !important; font-size: 0.8125rem !important; line-height: 1.5 !important; }
+.fx-tips, .fx-steps, .fx-refs { list-style: none; padding: 0; margin-left: 0; }
+.fx-tips li { grid-template-columns: 1fr; }
+.fx-try { justify-self: start; margin-top: 0; }
