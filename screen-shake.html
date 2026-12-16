@@ -1,0 +1,647 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Screen shake – fx – Labs – Yanis</title>
+  <meta name="description" content="Shaking the whole view for a moment to sell a hit. Trauma that decays, shake that follows its square, and smooth noise instead of random jitter." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="fx.css?v=3" />
+  <style>
+    #demo { cursor: crosshair; touch-action: none; }
+    #demo:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .fx-demo-note { left: auto; right: 0.75rem; text-align: right; }
+    @media (max-width: 32rem) {
+      .fx-demo-note { font-size: 0.625rem; }
+      .fx-table td:first-child { white-space: normal; }
+      .fx-table th, .fx-table td { padding-right: 0.4rem; overflow-wrap: anywhere; }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="fx-shell">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 13 · Game feel</p>
+    <h1 class="fx-title">Screen shake</h1>
+    <p class="fx-def">Shaking the whole view for a&nbsp;moment when something big hits, so you feel the hit in the frame as well as see it. Done well, it’s short, sized to the hit, and smooth rather than jittery.</p>
+
+    <div class="fx-demo" id="demo" role="button" tabindex="0" aria-label="A small town at night under falling meteors. Each impact shakes the view. Press Enter or Space to drop a meteor.">
+      <canvas id="cv" aria-hidden="true"></canvas>
+      <p class="fx-demo-note">Tap to drop a&nbsp;meteor. Tap fast to stack&nbsp;hits.</p>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="classic">Classic version</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div>
+          <p class="fx-cook-label">Looks good</p>
+          <ul>
+            <li>On <strong>rare, heavy events</strong>: an&nbsp;explosion, a&nbsp;landing from height, a&nbsp;boss slam, taking damage. Small hits should barely move the camera, big ones should rock&nbsp;it.</li>
+            <li>Short. Half a&nbsp;second for an&nbsp;ordinary hit. Square the trauma so small hits fade fast and only pile-ups linger.</li>
+            <li>Smooth noise at 8–20&nbsp;Hz with 1–3° of&nbsp;roll on a&nbsp;2D view, plus a&nbsp;push in the direction the hit travelled. That push tells you where it came&nbsp;from.</li>
+            <li>Over a&nbsp;scene with straight edges and depth: posts, rooftops, a&nbsp;horizon. Layers that move by different amounts make the shake feel like a&nbsp;real camera.</li>
+            <li>With a&nbsp;slider and an&nbsp;off switch in settings, and off by default under reduced&nbsp;motion.</li>
+          </ul>
+        </div>
+        <div>
+          <p class="fx-cook-label">Looks bad</p>
+          <ul>
+            <li>A new random offset every frame. It reads as a&nbsp;glitch, and it gets more frantic on a&nbsp;144&nbsp;Hz screen. Try <strong>Classic version</strong>, then turn <strong>Smooth noise</strong> back&nbsp;on.</li>
+            <li>The same strength for every hit, or a&nbsp;shake on every footstep and bullet. People stop noticing, then get&nbsp;tired.</li>
+            <li>Shaking the HUD, text or the aiming reticle. Shake the world camera, keep the interface still.</li>
+            <li>Long tails and big rotation, especially in first person. That’s where nausea starts.</li>
+            <li>Letting the edge of&nbsp;the world show. Paint past the frame or zoom in a&nbsp;touch so no black border ever slides&nbsp;in.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section">
+      <h2 class="fx-h">What’s going on</h2>
+      <p><strong>Simplest version.</strong> When something hits, move the camera a&nbsp;few pixels in a&nbsp;random direction every frame for a&nbsp;fraction of&nbsp;a&nbsp;second, then stop. Most first attempts look like this. Press <strong>Classic version</strong> to see it: every hit the same, the shake dying away in a&nbsp;straight line, a&nbsp;new random jump every&nbsp;frame.</p>
+      <p><strong>Trauma.</strong> In his GDC 2016 talk on cameras, Squirrel Eiserloh separates what happened from how it looks. Each hit adds to a&nbsp;number called <em>trauma</em>, between 0 and&nbsp;1. Trauma drains at a&nbsp;steady rate. The shake you see is trauma raised to a&nbsp;power, so the curve falls quickly at first and then gently. Hits stack: two explosions close together build on each other instead of restarting the&nbsp;shake.</p>
+      <div class="fx-math">trauma ∈ [0, 1]
+on hit         trauma = min(1, trauma + hit)
+every frame    trauma = max(0, trauma − decay · dt)
+
+shake    = trauma^p                          p = 2 or 3
+offset.x = maxOffset · shake · noise(seed₁, t · f)
+offset.y = maxOffset · shake · noise(seed₂, t · f)
+angle    = maxAngle  · shake · noise(seed₃, t · f)</div>
+      <p>With <code>p = 2</code>, a&nbsp;small hit at trauma 0.3 gives a&nbsp;shake of&nbsp;0.09: a&nbsp;nudge. Three hits that reach 0.9 give 0.81. The gap between small and big gets wider, which is what makes a&nbsp;big hit feel&nbsp;big.</p>
+      <p><strong>Why smooth noise.</strong> A&nbsp;fresh random number every frame can land anywhere, so the camera jumps as far between two frames as the whole shake is wide. The eye sees teleporting, not motion. It also ties the speed to the frame rate. Perlin noise is a&nbsp;smooth curve through random slopes at whole numbers. Read it at <code>t · f</code> and you get about <code>f</code> wobbles a&nbsp;second on any screen, and it slows down properly in slow motion. Three channels read the same noise at different offsets, so x, y and angle don’t move in step.</p>
+      <p><strong>Sliding versus turning.</strong> Slide a&nbsp;real camera sideways and near things move across the frame more than far things. The demo copies that: the ground moves the full offset, the town 70% and the mountains 35%. Rolling the camera turns every layer by the same angle around the middle, and the corners swing most. On a&nbsp;flat 2D view a&nbsp;degree or two of&nbsp;roll adds weight that sliding alone doesn’t have. In 3D a&nbsp;small turn already moves the whole view, and it can’t push the camera into a&nbsp;wall.</p>
+      <p><strong>Directional kick.</strong> Noise has no direction. On top of&nbsp;it, the demo gives the camera a&nbsp;push along the path of&nbsp;the meteor and lets a&nbsp;damped spring bring it back. It snaps out fast, swings a&nbsp;little past rest and settles.</p>
+      <div class="fx-math">kick″ = −k · (kick − rest) − 2ζ · √k · kick′
+on hit                  kick′ += dir · K · 1.5 · √k
+140 ms before a hit     rest   = −dir · 0.35 · K   (lean back first)</div>
+      <p><strong>What the demo actually computes.</strong> Each meteor has a&nbsp;size from 0.6 to&nbsp;1.3. On impact it adds <em>Trauma per hit</em> times that size (or just <em>Trauma per hit</em> with <strong>Hit size matters</strong> off). Trauma drains linearly by <em>Trauma decay</em> per second and the shake is trauma to the <em>Exponent</em>. Smooth noise is two layers of&nbsp;1D Perlin noise, the second twice as fast and half as strong, read at seeds 0, 100 and 200. With it off, x, y and angle are new random numbers every drawn frame. The kick spring has <code>k&nbsp;=&nbsp;520</code> and <code>ζ&nbsp;=&nbsp;0.42</code>. A&nbsp;second spring zooms in by up to a&nbsp;few percent on impact, scaled by the kick. Offsets are measured on a&nbsp;view 720&nbsp;px wide and scale with the demo. The world is painted past the frame on every side, so the edges never show. A&nbsp;faint copy of&nbsp;the previous frame’s position stands in for motion blur. Shockwaves, sparks and dust are an&nbsp;art model, not a&nbsp;simulation.</p>
+      <p><strong>Accessibility.</strong> Shaking the whole view is the kind of&nbsp;motion that makes some people dizzy or sick. WCAG asks that motion triggered by your input can be turned off. In a&nbsp;game, give a&nbsp;shake slider and an&nbsp;off switch, and read <code>prefers-reduced-motion</code> on the web. Here, <strong>Shake off</strong> keeps the flash and the debris and leaves the camera still, and reduced motion starts the demo paused.</p>
+    </section>
+
+    <section class="fx-section">
+      <h2 class="fx-h">Knobs</h2>
+      <table class="fx-table">
+        <thead><tr><th>Knob</th><th>What changes on screen</th><th>Real-world cause</th></tr></thead>
+        <tbody>
+          <tr data-knob="offset"><td>Max offset</td><td>How far the ground slides at full trauma. Far layers move less.</td><td>How hard the camera mount gets knocked.</td></tr>
+          <tr data-knob="angle"><td>Max angle</td><td>How far the view rolls at full trauma. Corners swing most.</td><td>The camera twisting on its mount.</td></tr>
+          <tr data-knob="freq"><td>Noise frequency <code>f</code></td><td>Wobbles per second. Low is a&nbsp;slow rock, high is a&nbsp;rattle.</td><td>How stiff and light the thing holding the camera is.</td></tr>
+          <tr data-knob="decay"><td>Trauma decay</td><td>How fast trauma drains, so how long a&nbsp;shake lasts.</td><td>Damping in the mount and the ground.</td></tr>
+          <tr data-knob="exp"><td>Exponent <code>p</code></td><td>1 makes shake follow trauma in a&nbsp;straight line. 2–3 hushes small hits and sharpens the tail.</td><td>A&nbsp;design choice, no physical cause.</td></tr>
+          <tr data-knob="hit"><td>Trauma per hit</td><td>How much one meteor adds. Higher means fewer hits to reach full shake.</td><td>Energy of&nbsp;the impact reaching the camera.</td></tr>
+          <tr data-knob="kick"><td>Directional kick <code>K</code></td><td>The push along the meteor’s path, the lean before it and the punch-in zoom.</td><td>A&nbsp;shove has a&nbsp;direction. Noise alone doesn’t.</td></tr>
+          <tr data-knob="on"><td>Shake</td><td>Off leaves the camera still. Flash and debris stay, for comparison.</td><td>A&nbsp;tripod, or a&nbsp;player who turned it off.</td></tr>
+          <tr data-knob="smooth"><td>Smooth noise</td><td>Off swaps Perlin noise for a&nbsp;new random number every frame.</td><td>Real objects can’t teleport between frames.</td></tr>
+          <tr data-knob="roll"><td>Rotation</td><td>Off drops the roll and keeps only sliding.</td><td>A&nbsp;knock both moves and twists a&nbsp;camera.</td></tr>
+          <tr data-knob="size"><td>Hit size matters</td><td>Off gives every meteor the same trauma, big or small.</td><td>Bigger impacts carry more energy.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="fx-section">
+      <h2 class="fx-h">Sources</h2>
+      <ul class="fx-sources">
+        <li><a href="https://gdcvault.com/play/1023146/Math-for-Game-Programmers-Juicing" target="_blank" rel="noopener">Squirrel Eiserloh, Math for Game Programmers: Juicing Your Cameras With Math</a>, GDC Vault, 2016. The talk itself, with camera shake among its topics.</li>
+        <li><a href="https://gamedeveloper.com/programming/video-sprucing-up-cameras-with-math" target="_blank" rel="noopener">Video: Sprucing up cameras with math</a>, Game Developer. A&nbsp;short write-up of&nbsp;the same talk and its free recording.</li>
+        <li><a href="https://bevy.org/examples/camera/2d-screen-shake/" target="_blank" rel="noopener">2D screen shake</a>, Bevy examples. A&nbsp;working version of&nbsp;the trauma model: trauma 0–1, linear decay, shake = trauma², Perlin noise with seed offsets, max angle and offset.</li>
+        <li><a href="https://en.wikipedia.org/wiki/Perlin_noise" target="_blank" rel="noopener">Perlin noise</a>, Wikipedia. Gradient noise: random slopes on a&nbsp;grid, smoothly interpolated between them.</li>
+        <li><a href="https://www.w3.org/WAI/WCAG21/Understanding/animation-from-interactions.html" target="_blank" rel="noopener">Understanding SC 2.3.3: Animation from Interactions</a>, W3C. Motion triggered by input should be possible to turn off. Vestibular disorders and <code>prefers-reduced-motion</code>.</li>
+      </ul>
+    </section>
+  </main>
+
+  <!--
+    1. Anticipation: present. 140 ms before impact the camera leans back against the meteor and pulls out a touch; the ground under it starts to glow.
+    2. Attack and recovery: present. Trauma jumps in one frame and drains over about half a second; the kick spring overshoots and settles.
+    3. Z axis: present. A punch-in zoom spring, meteors growing as they fall, nearer impacts bigger, rocks growing as they fly at you.
+    4. Changes what it passes over: present. A ghost of the last frame's position smears the view, and the flash lights the town and the ground.
+    5. Secondary motion: present. Sparks, rocks and dust from each impact, gone in about a second.
+    6. Falloff: present. The shockwave reaches near houses first and jolts them harder; far layers slide less than near ones.
+    7. Size: present. Small houses hop more than big ones, small sparks fly further, bigger meteors add more trauma.
+    8. Alive: present. Noise sampled per frame, random meteor sizes, paths and timing.
+    9. Impact felt in the frame: present. It is the subject: shake, flash and kick on every hit.
+  -->
+  <script>
+  (() => {
+    const embed = document.documentElement.classList.contains('fx-embed');
+
+    // ---------------------------------------------------------------- knobs
+    const KNOBS = [
+      { id: 'offset', label: 'Max offset',       min: 0,    max: 60, step: 1,    value: 24,  unit: ' px' },
+      { id: 'angle',  label: 'Max angle',        min: 0,    max: 8,  step: 0.1,  value: 2.5, unit: '°' },
+      { id: 'freq',   label: 'Noise frequency',  min: 1,    max: 40, step: 0.5,  value: 12,  unit: ' Hz' },
+      { id: 'decay',  label: 'Trauma decay',     min: 0.2,  max: 4,  step: 0.05, value: 1.2, unit: ' / s' },
+      { id: 'exp',    label: 'Exponent',         min: 1,    max: 3,  step: 0.1,  value: 2,   unit: '' },
+      { id: 'hit',    label: 'Trauma per hit',   min: 0.05, max: 1,  step: 0.01, value: 0.45, unit: '' },
+      { id: 'kick',   label: 'Directional kick', min: 0,    max: 40, step: 1,    value: 10,  unit: ' px' },
+      { id: 'on',     label: 'Shake',            value: 1, toggle: true },
+      { id: 'smooth', label: 'Smooth noise',     value: 1, toggle: true },
+      { id: 'roll',   label: 'Rotation',         value: 1, toggle: true },
+      { id: 'size',   label: 'Hit size matters', value: 1, toggle: true },
+    ];
+    const P = {};
+    let redraw = () => {};
+    const knobsEl = document.getElementById('knobs');
+    const classicBtn = document.getElementById('classic');
+    for (const k of KNOBS) {
+      if (k.toggle) {
+        // On/off knobs are buttons, not 0–1 sliders.
+        const btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 'fx-button';
+        const show = () => { btn.textContent = k.label + (P[k.id] ? ' on' : ' off'); btn.setAttribute('aria-pressed', String(!!P[k.id])); };
+        btn.onclick = () => { P[k.id] = P[k.id] ? 0 : 1; show(); redraw(); };
+        k.set = v => { P[k.id] = v; show(); };
+        k.set(k.value);
+        classicBtn.before(btn);
+        continue;
+      }
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.innerHTML = `<span>${k.label}</span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}">`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      const show = () => { P[k.id] = +input.value; out.textContent = P[k.id] + k.unit; input.setAttribute('aria-valuetext', out.textContent); };
+      input.addEventListener('input', () => { show(); redraw(); });
+      k.set = v => { input.value = v; show(); };
+      show();
+      knobsEl.append(row);
+    }
+    document.getElementById('reset').onclick = () => { for (const k of KNOBS) k.set(k.value); redraw(); };
+    // The first thing most people write: same hit every time, straight-line
+    // decay, white noise, sliding only.
+    classicBtn.onclick = () => {
+      const C = { exp: 1, kick: 0, on: 1, smooth: 0, roll: 0, size: 0 };
+      for (const k of KNOBS) if (k.id in C) k.set(C[k.id]);
+      redraw();
+    };
+
+    // ---------------------------------------------------------------- noise
+    const hash = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+    function perlin(x) {
+      const i = Math.floor(x), f = x - i;
+      const g0 = hash(i) * 2 - 1, g1 = hash(i + 1) * 2 - 1;
+      const u = f * f * f * (f * (f * 6 - 15) + 10);
+      return (g0 * f * (1 - u) + g1 * (f - 1) * u) * 2;          // about −1..1
+    }
+    const noise = (seed, x) => Math.max(-1, Math.min(1, (perlin(x + seed) + 0.5 * perlin(2 * x + seed + 50)) * 1.15));
+
+    // ---------------------------------------------------------------- state
+    const K_KICK = 520, Z_KICK = 0.42, K_ZOOM = 300, Z_ZOOM = 0.5, ANT = 0.14;
+    let trauma = 0, simT = 0, flash = 0, flashAt = { x: 0, y: 0 };
+    const kick = { x: 0, y: 0, vx: 0, vy: 0 }, zoom = { z: 0, v: 0 }, rest = { x: 0, y: 0, z: 0 };
+    let white = { x: 0, y: 0, a: 0 };
+    let meteors = [], sparks = [], dusts = [], craters = [], waves = [], fires = [];
+    let autoT = 0.1, queued = 0, userAt = -99;
+    const HN = 240, hist = { tr: new Float32Array(HN), sh: new Float32Array(HN), ox: new Float32Array(HN) };
+    let hi = 0, histAcc = 0;
+
+    // ---------------------------------------------------------------- scene
+    // Plain canvas 2D: the shake is one transform per layer, no per-pixel work.
+    const demo = document.getElementById('demo'), canvas = document.getElementById('cv');
+    const ctx = canvas.getContext('2d');
+    const far = document.createElement('canvas'), mid = document.createElement('canvas');
+    const near = document.createElement('canvas'), vig = document.createElement('canvas');
+    let W = 0, H = 0, DPR = 1, M = 0, sc = 1, houses = [];
+    let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const ridge = x => H * (0.655 + 0.022 * Math.sin(x / W * 5.3 + 0.7) + 0.01 * Math.sin(x / W * 13.1 + 2));
+    const groundTop = x => H * (0.765 + 0.012 * Math.sin(x / W * 3.1 + 1.2));
+
+    function layer(c, dpr, paint) {
+      c.width = Math.round((W + 2 * M) * dpr); c.height = Math.round((H + 2 * M) * dpr);
+      const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, M * dpr, M * dpr); paint(g);
+    }
+    function paintFar(g) {
+      const sky = g.createLinearGradient(0, -M, 0, H * 0.66);
+      sky.addColorStop(0, '#04050b'); sky.addColorStop(0.55, '#0e1228'); sky.addColorStop(0.86, '#2a2443'); sky.addColorStop(1, '#4b2e3c');
+      g.fillStyle = sky; g.fillRect(-M, -M, W + 2 * M, H + 2 * M);
+      for (let i = 0; i < 260; i++) {
+        const x = -M + rnd() * (W + 2 * M), y = -M + rnd() * (H * 0.6 + M), r = (0.3 + rnd() * rnd() * 1.1) * Math.max(0.7, sc);
+        g.fillStyle = `rgba(225,228,255,${0.25 + rnd() * 0.6})`;
+        g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+      }
+      const mx = W * 0.79, my = H * 0.2, mr = H * 0.045;
+      const halo = g.createRadialGradient(mx, my, mr, mx, my, mr * 6);
+      halo.addColorStop(0, 'rgba(240,226,200,0.22)'); halo.addColorStop(1, 'rgba(240,226,200,0)');
+      g.fillStyle = halo; g.fillRect(mx - mr * 6, my - mr * 6, mr * 12, mr * 12);
+      g.fillStyle = '#f2e8d2'; g.beginPath(); g.arc(mx, my, mr, 0, 7); g.fill();
+      g.fillStyle = 'rgba(180,170,150,0.35)';
+      for (const [dx, dy, r] of [[-0.3, -0.2, 0.22], [0.25, 0.3, 0.16], [0.1, -0.4, 0.1]]) { g.beginPath(); g.arc(mx + dx * mr, my + dy * mr, r * mr, 0, 7); g.fill(); }
+      for (const [base, amp, col, f] of [[0.57, 0.07, '#1b1d36', 1], [0.62, 0.05, '#14162b', 2.3]]) {
+        g.fillStyle = col; g.beginPath(); g.moveTo(-M, H + M);
+        for (let x = -M; x <= W + M; x += 6) {
+          const u = x / W * f;
+          g.lineTo(x, H * (base - amp * (Math.abs(Math.sin(u * 3.1 + f)) * 0.7 + 0.3 * Math.sin(u * 11.3))));
+        }
+        g.lineTo(W + M, H + M); g.fill();
+      }
+    }
+    function paintMid(g) {
+      g.fillStyle = '#0f1120'; g.beginPath(); g.moveTo(-M, H + M);
+      for (let x = -M; x <= W + M; x += 4) g.lineTo(x, ridge(x));
+      g.lineTo(W + M, H + M); g.fill();
+      g.strokeStyle = 'rgba(150,140,210,0.16)'; g.lineWidth = 1; g.beginPath();
+      for (let x = -M; x <= W + M; x += 4) x === -M ? g.moveTo(x, ridge(x)) : g.lineTo(x, ridge(x));
+      g.stroke();
+      // pines between the houses
+      g.fillStyle = '#0b0d18';
+      for (let i = 0; i < 46; i++) {
+        const x = -M + rnd() * (W + 2 * M), h = (8 + rnd() * 16) * sc, y = ridge(x) + 2 * sc;
+        g.beginPath(); g.moveTo(x, y - h); g.lineTo(x + h * 0.3, y); g.lineTo(x - h * 0.3, y); g.fill();
+      }
+    }
+    function paintNear(g) {
+      const top = H * 0.74;
+      const soil = g.createLinearGradient(0, top, 0, H + M);
+      soil.addColorStop(0, '#2b211a'); soil.addColorStop(0.35, '#1a140f'); soil.addColorStop(1, '#090706');
+      g.fillStyle = soil; g.beginPath(); g.moveTo(-M, H + M);
+      for (let x = -M; x <= W + M; x += 4) g.lineTo(x, groundTop(x));
+      g.lineTo(W + M, H + M); g.fill();
+      g.strokeStyle = 'rgba(210,150,110,0.12)'; g.beginPath();
+      for (let x = -M; x <= W + M; x += 4) x === -M ? g.moveTo(x, groundTop(x)) : g.lineTo(x, groundTop(x));
+      g.stroke();
+      // rocks and grass, bigger toward the viewer
+      for (let i = 0; i < 140; i++) {
+        const x = -M + rnd() * (W + 2 * M), d = rnd(), y = groundTop(x) + 4 + d * d * (H + M - groundTop(x));
+        const s = (0.6 + 3.2 * d) * sc;
+        if (rnd() < 0.55) {
+          g.fillStyle = `rgba(${60 + rnd() * 40},${48 + rnd() * 26},${38 + rnd() * 20},0.8)`;
+          g.beginPath(); g.ellipse(x, y, s * (1 + rnd()), s * 0.55, 0, 0, 7); g.fill();
+        } else {
+          g.strokeStyle = 'rgba(70,74,48,0.7)'; g.lineWidth = Math.max(0.6, s * 0.3); g.beginPath();
+          for (let b = -1; b <= 1; b++) { g.moveTo(x, y); g.lineTo(x + b * s * 1.2, y - s * (2 + rnd() * 2)); }
+          g.stroke();
+        }
+      }
+      // fence posts: straight verticals near the viewer make roll readable
+      const fy = x => H * 0.935 + Math.sin(x / W * 2.2) * H * 0.012;
+      g.strokeStyle = 'rgba(120,90,70,0.55)'; g.lineWidth = Math.max(1, 1.1 * sc);
+      for (const dy of [0.62, 0.3]) { g.beginPath(); for (let x = -M; x <= W + M; x += 8) { const y = fy(x) - dy * 34 * sc; x === -M ? g.moveTo(x, y) : g.lineTo(x, y); } g.stroke(); }
+      for (let x = -M; x <= W + M; x += 44 * sc) {
+        const y = fy(x), w = 5 * sc, h = 40 * sc;
+        g.fillStyle = '#1f150f'; g.fillRect(x - w / 2, y - h, w, h);
+        g.fillStyle = 'rgba(200,140,100,0.22)'; g.fillRect(x - w / 2, y - h, w * 0.3, h);
+      }
+    }
+    function makeHouses() {
+      houses = [];
+      for (let x = -M * 0.7; x < W + M * 0.7;) {
+        const w = (16 + rnd() * 24) * sc, h = (12 + rnd() * 26) * sc;
+        if (rnd() < 0.82) {
+          const cx = x + w / 2, base = ridge(cx) + 3 * sc, wins = [];
+          const cols = Math.max(1, Math.floor(w / (7 * sc))), rows = Math.max(1, Math.floor((h - 4 * sc) / (8 * sc)));
+          for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) wins.push([(c + 0.5) / cols, (r + 0.6) / (rows + 0.3), rnd() < 0.4, rnd()]);
+          houses.push({ x, cx, w, h, base, wins, gable: rnd() < 0.6, tone: 26 + rnd() * 12 });
+        }
+        x += w + (2 + rnd() * 12) * sc;
+      }
+    }
+    function paintVig() {
+      vig.width = canvas.width; vig.height = canvas.height;
+      const g = vig.getContext('2d'); g.scale(DPR, DPR);
+      const v = g.createRadialGradient(W / 2, H * 0.55, Math.min(W, H) * 0.35, W / 2, H * 0.55, Math.max(W, H) * 0.78);
+      v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.6)');
+      g.fillStyle = v; g.fillRect(0, 0, W, H);
+    }
+
+    function resize() {
+      const r = demo.getBoundingClientRect();
+      W = r.width; H = r.height; DPR = Math.min(2, devicePixelRatio || 1);
+      if (!W || !H) return;
+      canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+      // The card is small, so the scene's actors are drawn larger there.
+      sc = W / (embed ? 500 : 720); M = Math.ceil(0.22 * W);
+      seed = 11;
+      layer(far, Math.min(DPR, 1.25), paintFar);
+      layer(mid, DPR, paintMid);
+      layer(near, DPR, paintNear);
+      makeHouses(); paintVig();
+      for (const m of meteors) Object.assign(m, aim(m.u, m.v, m.side)); // keep aims on resize
+      draw();
+    }
+
+    // ---------------------------------------------------------------- meteors
+    function aim(u, v, side) {
+      const x = W * u, y = H * v, sx = x + side * W * 0.38, sy = -H * 0.18;
+      const dx = x - sx, dy = y - sy, L = Math.hypot(dx, dy);
+      return { x, y, sx, sy, dir: { x: dx / L, y: dy / L } };
+    }
+    function launch(u) {
+      u = u ?? 0.16 + 0.68 * Math.random();
+      const v = 0.8 + 0.085 * Math.random(), side = Math.random() < 0.5 ? -1 : 1;
+      meteors.push({ u, v, side, t: 0, dur: 0.42 + 0.14 * Math.random(), size: 0.6 + 0.7 * Math.random(), depth: (v - 0.8) / 0.085, ...aim(u, v, side) });
+    }
+    function impact(m) {
+      const f = P.size ? m.size : 1;
+      trauma = Math.min(1, trauma + P.hit * f);
+      const w = Math.sqrt(K_KICK), kp = P.kick * sc * f;
+      kick.vx += m.dir.x * kp * w * 1.5; kick.vy += m.dir.y * kp * w * 1.5;
+      zoom.v += P.kick / 10 * 0.5 * f;
+      flash = Math.min(1.3, flash + 0.6 * m.size); flashAt = { x: m.x, y: m.y };
+      const ps = m.size * sc * (0.8 + 0.4 * m.depth);
+      const n = Math.round(24 + 20 * m.size);
+      for (let i = 0; i < n; i++) {
+        const r = (0.6 + Math.random() * 2) * ps;
+        const sp = (240 + Math.random() * 340) * sc / Math.sqrt(r / ps);   // small ones fly further
+        const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.5 + m.dir.x * 0.5;
+        sparks.push({ x: m.x, y: m.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r, age: 0, life: 0.4 + Math.random() * 0.6, rock: false });
+      }
+      for (let i = 0; i < 4; i++) {
+        const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.8, sp = (150 + Math.random() * 170) * sc;
+        sparks.push({ x: m.x, y: m.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: (2.4 + Math.random() * 2.6) * ps, age: 0, life: 0.9 + Math.random() * 0.4, rock: true, spin: Math.random() * 6 });
+      }
+      for (let i = 0; i < 6; i++) dusts.push({ x: m.x + (Math.random() - 0.5) * 30 * ps, y: m.y - Math.random() * 8 * ps, r: 9 * ps, vr: (40 + Math.random() * 50) * ps, vx: (Math.random() - 0.5) * 40 * sc, vy: -(12 + Math.random() * 26) * sc, age: 0, life: 1.4 + Math.random() * 0.6 });
+      fires.push({ x: m.x, y: m.y, r: 62 * ps, age: 0 });
+      craters.push({ x: m.x, y: m.y, r: 15 * ps, age: 0 }); if (craters.length > 12) craters.shift();
+      waves.push({ x: m.x, y: m.y, ps, s: m.size * (0.7 + 0.5 * m.depth), age: 0 });
+    }
+
+    // ---------------------------------------------------------------- step
+    function step(dt) {
+      simT += dt;
+      autoT -= dt;
+      if (autoT <= 0) {
+        if (embed || simT - userAt > 4) { launch(); if (Math.random() < 0.3) queued = 0.16 + Math.random() * 0.12; }
+        autoT = embed ? 0.75 + Math.random() * 0.7 : 1.7 + Math.random() * 1.6;
+      }
+      if (queued > 0 && (queued -= dt) <= 0) launch();
+
+      rest.x = rest.y = rest.z = 0;
+      for (const m of meteors) {
+        m.t += dt;
+        const left = m.dur - m.t;
+        if (left < ANT && left > 0) {
+          const a = 1 - left / ANT, e = a * a * (3 - 2 * a), f = P.size ? m.size : 1;
+          rest.x -= m.dir.x * 0.35 * P.kick * sc * f * e; rest.y -= m.dir.y * 0.35 * P.kick * sc * f * e;
+          rest.z -= 0.006 * P.kick / 10 * f * e;
+        }
+      }
+      for (const m of meteors) if (m.t >= m.dur) impact(m);
+      meteors = meteors.filter(m => m.t < m.dur);
+
+      trauma = Math.max(0, trauma - P.decay * dt);
+      const ck = 2 * Z_KICK * Math.sqrt(K_KICK), cz = 2 * Z_ZOOM * Math.sqrt(K_ZOOM), h = dt / 4;
+      for (let i = 0; i < 4; i++) {
+        kick.vx += (-K_KICK * (kick.x - rest.x) - ck * kick.vx) * h; kick.x += kick.vx * h;
+        kick.vy += (-K_KICK * (kick.y - rest.y) - ck * kick.vy) * h; kick.y += kick.vy * h;
+        zoom.v += (-K_ZOOM * (zoom.z - rest.z) - cz * zoom.v) * h; zoom.z += zoom.v * h;
+      }
+      white = { x: Math.random() * 2 - 1, y: Math.random() * 2 - 1, a: Math.random() * 2 - 1 };
+      flash *= Math.exp(-dt * 8);
+
+      const grav = 900 * sc;
+      for (const s of sparks) { s.age += dt; s.vy += grav * dt; s.vx *= Math.exp(-dt * 1.2); s.x += s.vx * dt; s.y += s.vy * dt; }
+      sparks = sparks.filter(s => s.age < s.life);
+      for (const d of dusts) { d.age += dt; d.x += d.vx * dt; d.y += d.vy * dt; d.r += d.vr * dt; d.vr *= Math.exp(-dt * 2); }
+      dusts = dusts.filter(d => d.age < d.life);
+      for (const c of craters) c.age += dt;
+      craters = craters.filter(c => c.age < 9);
+      for (const f of fires) f.age += dt;
+      fires = fires.filter(f => f.age < 0.5);
+      for (const w of waves) w.age += dt;
+      waves = waves.filter(w => w.age < 1.1);
+
+      histAcc += dt;
+      while (histAcc >= 1 / 60) {
+        histAcc -= 1 / 60;
+        const c = camera();
+        hist.tr[hi] = trauma; hist.sh[hi] = c.s;
+        hist.ox[hi] = Math.max(-1, Math.min(1, c.x / (sc * Math.max(4, 0.5 * P.offset))));
+        hi = (hi + 1) % HN;
+      }
+    }
+
+    function camera() {
+      const s = Math.pow(trauma, P.exp);
+      if (!P.on) return { x: 0, y: 0, a: 0, z: 1, s };
+      const n = P.smooth
+        ? { x: noise(0, simT * P.freq), y: noise(100, simT * P.freq), a: noise(200, simT * P.freq) }
+        : white;
+      let x = P.offset * sc * s * n.x + kick.x, y = P.offset * sc * s * n.y + kick.y;
+      const L = Math.hypot(x, y), cap = M * 0.55;
+      if (L > cap) { x *= cap / L; y *= cap / L; }
+      return { x, y, a: P.roll ? P.angle * Math.PI / 180 * s * n.a : 0, z: 1 + Math.max(-0.02, Math.min(0.06, zoom.z)), s };
+    }
+
+    // ---------------------------------------------------------------- draw
+    function use(c, p) {
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      ctx.translate(W / 2, H / 2); ctx.rotate(c.a); ctx.scale(c.z, c.z);
+      ctx.translate(-W / 2 + c.x * p, -H / 2 + c.y * p);
+    }
+    const blit = img => ctx.drawImage(img, -M, -M, W + 2 * M, H + 2 * M);
+    function glow(x, y, r, col, a) {
+      if (a <= 0.003) return;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(1, `rgba(${col},0)`);
+      ctx.fillStyle = g; ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+    }
+
+    function drawHouses() {
+      for (const h of houses) {
+        let dy = 0, lit = 0;
+        for (const w of waves) {
+          const d = Math.abs(h.cx - w.x), t = w.age - d / (900 * sc);
+          if (t <= 0 || t > 1.1) continue;
+          const fall = Math.exp(-d / (W * 0.3));
+          dy -= 7 * sc * w.s * fall * (18 * sc / h.h) * Math.exp(-t * 7) * Math.sin(t * 26);
+          lit += fall * w.s * Math.exp(-t * 5);
+        }
+        const x = h.x, y = h.base + dy, top = y - h.h;
+        ctx.fillStyle = `hsl(232 22% ${h.tone * 0.5}%)`; ctx.fillRect(x, top, h.w, h.h);
+        ctx.fillStyle = `hsl(232 26% ${h.tone * 0.32}%)`;
+        ctx.beginPath();
+        if (h.gable) { ctx.moveTo(x - 2 * sc, top); ctx.lineTo(x + h.w / 2, top - h.w * 0.42); ctx.lineTo(x + h.w + 2 * sc, top); }
+        else ctx.rect(x - 1.5 * sc, top - 3 * sc, h.w + 3 * sc, 3 * sc);
+        ctx.fill();
+        const ww = 3 * sc, wh = 3.6 * sc;
+        for (const [u, v, on, ph] of h.wins) {
+          const a = on ? 0.62 + 0.07 * Math.sin(simT * 2 + ph * 9) + Math.min(0.38, lit) : Math.min(0.85, lit * 1.2 * ph);
+          if (a < 0.03) continue;
+          ctx.fillStyle = `rgba(255,${196 + 40 * ph | 0},120,${a})`;
+          ctx.fillRect(x + u * h.w - ww / 2, top + 3 * sc + v * (h.h - 5 * sc) - wh / 2, ww, wh);
+        }
+      }
+    }
+
+    function drawNearFx() {
+      for (const c of craters) {
+        ctx.fillStyle = `rgba(6,4,3,${0.55 * Math.min(1, (9 - c.age) / 3)})`;
+        ctx.beginPath(); ctx.ellipse(c.x, c.y, c.r * 1.5, c.r * 0.42, 0, 0, 7); ctx.fill();
+        glow(c.x, c.y, c.r * 1.6, '255,120,50', 0.8 * Math.exp(-c.age / 0.9));
+      }
+      for (const w of waves) {
+        const r = w.age * 700 * sc, a = 0.28 * (1 - w.age / 1.1) ** 2 * w.s;
+        ctx.strokeStyle = `rgba(255,200,150,${a})`; ctx.lineWidth = (1 + 4 * w.age) * w.ps;
+        ctx.beginPath(); ctx.ellipse(w.x, w.y, r, r * 0.16, 0, 0, 7); ctx.stroke();
+      }
+      ctx.globalCompositeOperation = 'lighter';
+      for (const f of fires) {
+        // fireball: grows fast, cools from white to orange, fades
+        const k = f.age / 0.5, r = f.r * (0.35 + 0.65 * (1 - (1 - k) ** 3)), a = (1 - k) ** 2;
+        glow(f.x, f.y - r * 0.3, r, '255,130,60', a);
+        glow(f.x, f.y - r * 0.2, r * 0.55, '255,200,130', a);
+        glow(f.x, f.y - r * 0.12, r * 0.25, '255,248,230', Math.min(1, 1.6 * a));
+      }
+      for (const m of meteors) {
+        const p = Math.min(1, m.t / m.dur), x = m.sx + (m.x - m.sx) * p, y = m.sy + (m.y - m.sy) * p;
+        const s = m.size * sc * (0.55 + 0.6 * p) * (0.8 + 0.4 * m.depth);
+        glow(m.x, m.y, 70 * s, '255,140,70', 0.45 * p ** 3);
+        const tl = 150 * s, tx = x - m.dir.x * tl, ty = y - m.dir.y * tl;
+        const tail = ctx.createLinearGradient(x, y, tx, ty);
+        tail.addColorStop(0, 'rgba(255,220,160,0.9)'); tail.addColorStop(0.3, 'rgba(255,130,60,0.45)'); tail.addColorStop(1, 'rgba(255,80,40,0)');
+        ctx.strokeStyle = tail; ctx.lineCap = 'round';
+        ctx.lineWidth = 7 * s; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(tx, ty); ctx.stroke();
+        glow(x, y, 26 * s, '255,170,90', 0.7);
+        ctx.fillStyle = '#fff6e2'; ctx.beginPath(); ctx.arc(x, y, 3.6 * s, 0, 7); ctx.fill();
+      }
+      for (const s of sparks) {
+        if (s.rock) continue;
+        const k = s.age / s.life, a = (1 - k) ** 1.5;
+        ctx.strokeStyle = `rgba(255,${(230 - 130 * k) | 0},${(150 - 110 * k) | 0},${a})`;
+        ctx.lineWidth = s.r; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - s.vx * 0.025, s.y - s.vy * 0.025); ctx.stroke();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      for (const s of sparks) {
+        if (!s.rock) continue;
+        const k = s.age / s.life, r = s.r * (1 + 1.2 * k);    // flying toward you
+        ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.spin + s.age * 7);
+        ctx.fillStyle = `rgba(24,16,12,${1 - k * k})`; ctx.fillRect(-r, -r * 0.7, 2 * r, 1.4 * r);
+        ctx.fillStyle = `rgba(255,130,60,${(1 - k) * 0.8})`; ctx.fillRect(-r, -r * 0.7, 2 * r, 0.35 * r);
+        ctx.restore();
+      }
+      for (const d of dusts) {
+        const k = d.age / d.life;
+        const g = ctx.createRadialGradient(d.x, d.y, 0, d.x, d.y, d.r);
+        g.addColorStop(0, `rgba(120,96,84,${0.32 * (1 - k)})`); g.addColorStop(1, 'rgba(120,96,84,0)');
+        ctx.fillStyle = g; ctx.fillRect(d.x - d.r, d.y - d.r, 2 * d.r, 2 * d.r);
+      }
+    }
+
+    function drawGraph() {
+      const small = W < 460, gw = Math.min(210, W * (small ? 0.42 : 0.32)), gh = gw * (small ? 0.46 : 0.4);
+      const gx = 10, gy = 10, pad = 7, ph = gh - (small ? 22 : 26);
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      ctx.fillStyle = 'rgba(8,9,14,0.62)'; ctx.strokeStyle = 'rgba(255,255,255,0.09)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.roundRect(gx, gy, gw, gh, 8); ctx.fill(); ctx.stroke();
+      const fs = small ? 8.5 : 10;
+      ctx.font = `500 ${fs}px Inter, system-ui, sans-serif`; ctx.textBaseline = 'top';
+      let lx = gx + pad;
+      for (const [txt, col] of [[`trauma ${trauma.toFixed(2)}`, 'rgba(255,255,255,0.85)'], ['shake', '#ffae5c'], ['offset x', '#6fd6c8']]) {
+        ctx.fillStyle = col; ctx.fillText(txt, lx, gy + pad - 1); lx += ctx.measureText(txt).width + (small ? 6 : 9);
+      }
+      const x0 = gx + pad, x1 = gx + gw - pad, bottom = gy + gh - pad, top = bottom - ph, mid = (top + bottom) / 2;
+      const X = i => x0 + (x1 - x0) * i / (HN - 1), at = (arr, i) => arr[(hi + i) % HN];
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.beginPath(); ctx.moveTo(x0, mid); ctx.lineTo(x1, mid); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x0, bottom);
+      for (let i = 0; i < HN; i++) ctx.lineTo(X(i), bottom - at(hist.sh, i) * ph);
+      ctx.lineTo(x1, bottom); ctx.closePath();
+      ctx.fillStyle = 'rgba(255,160,70,0.28)'; ctx.fill();
+      const line = (arr, col, f, w) => {
+        ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath();
+        for (let i = 0; i < HN; i++) { const y = f(at(arr, i)); i ? ctx.lineTo(X(i), y) : ctx.moveTo(X(i), y); }
+        ctx.stroke();
+      };
+      line(hist.sh, '#ffae5c', v => bottom - v * ph, 1.2);
+      line(hist.ox, '#6fd6c8', v => mid - v * ph / 2, 1);
+      line(hist.tr, 'rgba(255,255,255,0.85)', v => bottom - v * ph, 1.4);
+    }
+
+    let prev = null;
+    function draw(ghost = true) {
+      if (!W || !H) return;
+      const c = camera(), p = ghost && prev ? prev : c;
+      const moved = Math.hypot(c.x - p.x, c.y - p.y) + Math.abs(c.a - p.a) * W * 0.5 + Math.abs(c.z - p.z) * W;
+      const ga = Math.min(0.45, moved / 14);
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#05060b'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      use(c, 0.35); blit(far);
+      if (ga > 0.02) { ctx.globalAlpha = ga; use(p, 0.35); blit(far); ctx.globalAlpha = 1; }
+      use(c, 0.7); blit(mid); drawHouses();
+      use(c, 1); blit(near);
+      if (ga > 0.02) { ctx.globalAlpha = ga * 0.8; use(p, 1); blit(near); ctx.globalAlpha = 1; use(c, 1); }
+      drawNearFx();
+      ctx.globalCompositeOperation = 'lighter';
+      glow(flashAt.x, flashAt.y - H * 0.06, W * 0.55, '255,160,100', 0.42 * Math.min(1, flash));
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      ctx.fillStyle = `rgba(255,170,120,${0.2 * Math.min(1, flash)})`; ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(vig, 0, 0);
+      if (!embed) drawGraph();
+      prev = c;
+    }
+    redraw = () => { prev = null; draw(false); };
+
+    // ---------------------------------------------------------------- input
+    const drop = u => { launch(Math.max(0.06, Math.min(0.94, u))); userAt = simT; };
+    demo.addEventListener('pointerdown', e => {
+      if (e.button) return;
+      const r = demo.getBoundingClientRect();
+      drop((e.clientX - r.left) / r.width);
+    });
+    demo.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault(); drop(0.3 + Math.random() * 0.4);
+    });
+
+    // ------------------------------------------------------------- playback
+    const playBtn = document.getElementById('play');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    let playing = !reduced.matches, parentPaused = false, raf = null, last = 0;
+    function frame(now) {
+      const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
+      step(dt); draw();
+      raf = requestAnimationFrame(frame);
+    }
+    function sync() {
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed', String(playing));
+      if (!playing || parentPaused || document.hidden) {
+        if (raf !== null) cancelAnimationFrame(raf);
+        raf = null;
+      } else if (raf === null) {
+        last = performance.now(); raf = requestAnimationFrame(frame);
+      }
+    }
+    playBtn.onclick = () => { playing = !playing; sync(); };
+    document.addEventListener('visibilitychange', sync);
+    reduced.addEventListener('change', () => { if (reduced.matches) { playing = false; sync(); } });
+    if (embed) window.addEventListener('message', e => {
+      if (e.source !== window.parent) return;
+      const cmd = e.data && e.data.fx;
+      if (cmd !== 'pause' && cmd !== 'play') return;
+      parentPaused = cmd === 'pause'; sync();
+    });
+
+    resize();
+    new ResizeObserver(resize).observe(demo);
+    document.fonts.ready.then(() => redraw());
+    if (reduced.matches) {
+      // One still frame, just after an impact.
+      autoT = 99; launch(0.55); meteors[0].size = 1.2;
+      for (let i = 0; i < 60 && meteors.length; i++) step(1 / 60);
+      for (let i = 0; i < 4; i++) step(1 / 60);
+      redraw();
+    }
+    sync();
+  })();
+  </script>
+</body>
+
+</html>

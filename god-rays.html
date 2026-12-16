@@ -60,8 +60,8 @@
         <div>
           <p class="fx-cook-label">Looks bad</p>
           <ul>
-            <li>Blurring the whole picture. A&nbsp;white shirt or a&nbsp;bright floor tile starts throwing rays of its own. Give the blur just the lit glass.</li>
-            <li>Too few samples. Try 6, then 48. If you can count copies of the window down the wall, you need more.</li>
+            <li>Blurring the whole picture, or every pane at full strength. The streaks fill the room and the stone turns to mush. Give the blur only the glass the sun is behind, and keep dark air between the beams.</li>
+            <li>Too few samples with a&nbsp;fixed start. You get copies of the window stepping down the wall. Here each pixel starts its walk at a&nbsp;random point, so at 6 samples you see grain instead. Try 6, then 48.</li>
             <li>Every speck of dust lit all the time. Pause, then drag the light across a&nbsp;speck. It should disappear in the gap between beams.</li>
           </ul>
         </div>
@@ -89,10 +89,13 @@ start with M(x)
 for i = 1 to N, add
   M(x + i · step) · weight · decay^(i − 1)
 multiply the sum by exposure</div>
-      <p><strong>What the demo actually computes.</strong> The glass gets drawn separately, so the blur starts at zero. It takes a&nbsp;sample halfway along each step and stores the result at lower resolution. I&nbsp;scale the weight and the decay to keep the brightness close as you change the sample count. At 48 samples the two settings work just as above.</p>
-      <div class="fx-math">k = 48 / N
+      <p><strong>What the demo actually computes.</strong> The glass gets drawn separately, so the blur starts at zero. The mask is the glass times the glow of the sun behind it, so only panes near the sun throw strong shafts. Each pixel starts its walk at a&nbsp;different point inside the first step, picked from a&nbsp;fixed noise pattern. That turns the stepped copies of the window into fine grain, and four taps when reading the result smooth the grain out. The blur is stored at up to 960 pixels wide. I&nbsp;scale the weight and the decay to keep the brightness close as you change the sample count. At 48 samples the two settings work just as above.</p>
+      <div class="fx-math">k = 48 / N     j = noise(x), between 0 and 1
+d = distance from the sun on screen, in picture heights
+M(q) = glass(q)² · (0.06 + exp(−110 · d²))
+
 blur = sum over i = 0 … N − 1 of
-  M(x + (i + ½) · step) · weight · k · decay^(i · k)
+  M(x + (i + j) · step) · weight · k · decay^(i · k)
 
 r = distance to the sun on screen, in picture heights
 h = haze
@@ -114,7 +117,7 @@ shafts = blur · brightness · h · exp(−h · r) · 4π p(θ)</div>
           <tr id="knob-density"><td>Blur density</td><td>How far we walk towards the sun. At 50% we stop halfway. Short walks give short shafts.</td><td>None. This is the sampling distance. Haze controls the air.</td></tr>
           <tr id="knob-decay"><td>Decay</td><td>How much weight survives each step at 48 samples. At&nbsp;1 even the last sample counts in full.</td><td>Stands in for light lost along a&nbsp;path. The steps here are on a&nbsp;flat picture.</td></tr>
           <tr id="knob-weight"><td>Weight</td><td>How much light each sample adds to the shafts. Leaves the glass itself alone.</td><td>An&nbsp;artist’s scale for the share scattered towards you.</td></tr>
-          <tr id="knob-samples"><td>Samples <code>N</code></td><td>More readings give smoother streaks and take longer to draw.</td><td>None. It’s the number of places we look.</td></tr>
+          <tr id="knob-samples"><td>Samples <code>N</code></td><td>More readings give smoother streaks and take longer to draw. Too few look grainy.</td><td>None. It’s the number of places we look.</td></tr>
           <tr id="knob-dust"><td>Dust motes</td><td>How many individual flecks drift through the room. Leave it at zero to see just the haze.</td><td>Grains large enough to pick out against the wall.</td></tr>
           <tr id="knob-exposure"><td>Exposure</td><td>One extra stop doubles the light across the frame before it’s fitted to the display.</td><td>Doubling the time a&nbsp;camera shutter stays open.</td></tr>
           <tr id="knob-shafts"><td>Shafts</td><td>Switches the scattered light and motes off together. Keeps your settings.</td><td>The same view through perfectly clear air.</td></tr>
@@ -169,7 +172,7 @@ shafts = blur · brightness · h · exp(−h · r) · 4π p(θ)</div>
       { id: 'brightness', label: 'Sun brightness', min: 0,    max: 3,    step: 0.05,  value: 1,     unit: ' ×' },
       { id: 'density',    label: 'Blur density',   min: 10,   max: 100,  step: 1,     value: 86,    unit: '%' },
       { id: 'decay',      label: 'Decay',          min: 0.85, max: 1,    step: 0.005, value: 0.975, unit: '' },
-      { id: 'weight',     label: 'Weight',         min: 0,    max: 0.24, step: 0.005, value: 0.095, unit: '' },
+      { id: 'weight',     label: 'Weight',         min: 0,    max: 0.24, step: 0.005, value: 0.08,  unit: '' },
       { id: 'samples',    label: 'Samples',        min: 6,    max: 96,   step: 2,     value: 48,    unit: '' },
       { id: 'dust',       label: 'Dust motes',     min: 0,    max: 800,  step: 10,    value: 400,   unit: '' },
       { id: 'exposure',   label: 'Exposure',       min: -3,   max: 3,    step: 0.1,   value: 0,     unit: ' stops' },
@@ -376,25 +379,31 @@ shafts = blur · brightness · h · exp(−h · r) · 4π p(θ)</div>
     uniform sampler2D uGlass;
     uniform vec2 uSun;
     uniform int uSamples;
-    uniform float uDensity, uDecay;
+    uniform float uDensity, uDecay, uFocus;
     out vec4 colour;
 
     void main() {
       vec2 stride = (uSun - uv) * (uDensity / float(uSamples));
-      vec2 q = uv + 0.5 * stride;
+      // Start each pixel at a different point inside its first step, so the
+      // copies of the window smear into fine grain instead of stepped rings.
+      float jitter = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584))));
+      vec2 q = uv + jitter * stride;
       vec3 sum = vec3(0.0);
       float w = 1.0 / float(uSamples);
       for (int i = 0; i < 96; i++) {
         if (i >= uSamples) break;
         vec3 pane = textureLod(uGlass, q, 0.0).rgb;
+        // Only glass with the sun close behind it is bright enough to light
+        // the air. Panes far from the sun stay coloured but throw little.
+        vec2 d = (q - uSun) * vec2(1.6, 1.0);
+        float behind = 0.06 + exp(-dot(d, d) * uFocus);
         // Keep the clear centre from filling all the shadows with white.
-        vec2 d = (q - vec2(0.646, 0.3216)) * vec2(1.6, 1.0);
-        float transmission = mix(0.055, 1.0, smoothstep(0.045, 0.13, length(d)));
-        sum += pane * pane * (w * transmission);
+        vec2 c = (q - vec2(0.646, 0.3216)) * vec2(1.6, 1.0);
+        float transmission = mix(0.055, 1.0, smoothstep(0.045, 0.13, length(c)));
+        sum += pane * pane * (w * transmission * behind);
         w *= uDecay;
         q += stride;
       }
-      // Store the weighted mean before applying the 48 · weight gain.
       colour = vec4(sqrt(sum), 1.0);
     }`;
 
@@ -407,7 +416,12 @@ shafts = blur · brightness · h · exp(−h · r) · 4π p(θ)</div>
       return normalize(vec3((p - 0.5) * vec2(1.6, 1.0), 1.25));
     }
     vec3 air(vec2 p) {
-      vec3 b = textureLod(uBlur, p, 0.0).rgb;
+      // Four bilinear taps half a texel apart average out the start jitter.
+      vec2 t = 0.5 / vec2(textureSize(uBlur, 0));
+      vec3 b = 0.25 * (textureLod(uBlur, p + vec2(t.x, t.y), 0.0).rgb
+        + textureLod(uBlur, p + vec2(-t.x, t.y), 0.0).rgb
+        + textureLod(uBlur, p + vec2(t.x, -t.y), 0.0).rgb
+        + textureLod(uBlur, p - t, 0.0).rgb);
       float r = length((p - uSun) * vec2(1.6, 1.0));
       float mu = clamp(dot(view(p), view(uSun)), -1.0, 1.0);
       float gg = uBias * uBias;
@@ -482,7 +496,7 @@ shafts = blur · brightness · h · exp(−h · r) · 4π p(θ)</div>
       return { p, U };
     }
     const common = ['Blur', 'Sun', 'Bias', 'Haze', 'Gain', 'Exposure'];
-    const blur = program(VS, BLUR, ['Glass', 'Sun', 'Density', 'Decay', 'Samples']);
+    const blur = program(VS, BLUR, ['Glass', 'Sun', 'Density', 'Decay', 'Samples', 'Focus']);
     const room = program(VS, ROOM, [...common, 'Wall', 'Glass', 'Visitor', 'Brightness']);
     const dust = program(DUST_VS, DUST_FS, [...common, 'Scale']);
 
@@ -541,6 +555,8 @@ shafts = blur · brightness · h · exp(−h · r) · 4π p(θ)</div>
     }
 
     // ------------------------------------------------------------- drawing
+    // How tightly the sun's glow sits behind the glass: exp(-r² · FOCUS), r in picture heights.
+    const FOCUS = 110;
     let sunX = X + 23, sunY = Y - 15;
     let bw = 0, bh = 0, blurDirty = true, glassDirty = true;
     let shafts = true, automatic = embed, time = 0;
@@ -565,6 +581,7 @@ shafts = blur · brightness · h · exp(−h · r) · 4π p(θ)</div>
         gl.uniform1i(u.Glass, 1); gl.uniform2f(u.Sun, sunX/1000, sunY/625);
         gl.uniform1i(u.Samples, P.samples); gl.uniform1f(u.Density, P.density/100);
         gl.uniform1f(u.Decay, P.decay ** (48/P.samples));
+        gl.uniform1f(u.Focus, FOCUS);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         blurDirty = false;
@@ -669,7 +686,7 @@ shafts = blur · brightness · h · exp(−h · r) · 4π p(θ)</div>
       sheet.width = w; sheet.height = h;
       g.scale(w/1000, h/625);
       stone(); visitor();
-      bw = Math.min(w, 480); bh = Math.max(1, Math.round(bw*h/w));
+      bw = Math.min(w, 960); bh = Math.max(1, Math.round(bw*h/w));
       gl.activeTexture(gl.TEXTURE3);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, bw, bh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
       glassDirty = true; draw(); sync();

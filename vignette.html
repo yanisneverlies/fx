@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Vignette – fx – Labs – Yanis</title>
+  <meta name="description" content="The picture darkens toward its corners. Lenses do it on their own; editors add it to steer the eye." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="fx.css?v=3" />
+  <style>
+    #demo { cursor: crosshair; }
+    .fx-demo-note { right: 0.75rem; }
+    .vg-list { margin: 0.75rem 0; padding-left: 1.1rem; }
+    .vg-list li + li { margin-top: 0.375rem; }
+    .fx-table td:first-child { white-space: normal; }
+    @media (max-width: 32rem) {
+      .fx-demo-note { font-size: 0.625rem; }
+      .fx-table th, .fx-table td { padding-right: 0.4rem; overflow-wrap: break-word; hyphens: auto; }
+      .fx-table td:first-child { width: 6.5rem; }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="fx-shell">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 11 · Post-processing</p>
+    <h1 class="fx-title">Vignette</h1>
+    <p class="fx-def">The picture gets darker toward its corners. Every lens does a&nbsp;little of&nbsp;this on its own, and editors add more on purpose so the eye drifts away from the edges and settles on the subject.</p>
+
+    <div class="fx-demo" id="demo">
+      <canvas id="gl" aria-label="A sailing boat on a lake at sunset, on the left third of the frame. Reeds and branches crowd the edges, and the low sun glitters on the water at the right. The corners are gently darkened, with the brightest part of the frame around the boat."></canvas>
+      <p class="fx-demo-note" id="note">Drag to move the centre. Follow subject puts it back on the&nbsp;boat.</p>
+    </div>
+
+    <div class="fx-buttons" id="buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div>
+          <p class="fx-cook-label">Looks good</p>
+          <ul>
+            <li><strong>Small enough that you notice it leaving, not arriving.</strong> 25–45% at the corners (under half a&nbsp;stop to almost one) with a&nbsp;wide feather. Toggle it off: if the photo suddenly feels loose, it was doing its job.</li>
+            <li><strong>Centred on the subject</strong>, not the frame. An off-centre boat, face or product gets the brightest spot, and the falloff starts past&nbsp;it.</li>
+            <li>On photos with <strong>busy or bright edges</strong>: reeds, branches, a&nbsp;lamp at the border, a&nbsp;white sky in a&nbsp;corner. Those are what pull the eye out of the frame.</li>
+            <li>With <strong>highlight protection</strong> on, so the sun and its glitter stay bright where the shadows darken.</li>
+            <li>Applied <strong>in linear light</strong>, as a&nbsp;plain multiply. That’s how a&nbsp;lens loses light, so it reads as real.</li>
+          </ul>
+        </div>
+        <div>
+          <p class="fx-cook-label">Looks bad</p>
+          <ul>
+            <li>A <strong>heavy black oval</strong>: amount near 100%, feather near zero. It stops being light and becomes a&nbsp;frame drawn on the picture.</li>
+            <li>A centred vignette on an off-centre subject. Turn off Follow subject and drag the centre to the right: the boat sits in the dark while empty water gets the light.</li>
+            <li>Highlights turned to grey mud. A setting sun with no protection becomes a&nbsp;dull disc.</li>
+            <li>On flat graphics, product shots on white, UI screenshots and text. There’s no depth to sell, so it just looks dirty.</li>
+            <li>Multiplied on gamma-encoded values. The same amount comes on sooner and harder, and the corners go muddy.</li>
+            <li>A strong vignette on top of a&nbsp;wide lens that already falls off. Check the raw corners first.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section">
+      <h2 class="fx-h">What’s going on</h2>
+      <p><strong>Simplest version.</strong> Less light reaches the corners of the sensor than the middle. A&nbsp;lens does this by itself, which is why old photos and cheap cameras have dark corners. Because a&nbsp;darker border makes us look inward, editors fake the same falloff on purpose.</p>
+      <p><strong>Four real causes.</strong> Photographers split lens vignetting into four kinds:</p>
+      <ul class="vg-list">
+        <li><strong>Mechanical.</strong> Something in front of the lens blocks light coming in at an&nbsp;angle: a&nbsp;lens hood made for a&nbsp;longer lens, stacked filters. The corners can go fully black with a&nbsp;hard edge.</li>
+        <li><strong>Optical.</strong> Inside a&nbsp;long lens barrel, the front elements shade the rear ones for light coming in off axis. The opening the corner sees is a&nbsp;cat’s-eye shape, smaller than the round one the middle sees. Stopping down two or three stops mostly cures&nbsp;it.</li>
+        <li><strong>Natural.</strong> Nothing is blocked. Light reaching the corners just arrives at a&nbsp;slant and from further away. This is the cos⁴ law, and stopping down does not fix&nbsp;it.</li>
+        <li><strong>Pixel.</strong> A digital sensor’s pixels sit at the bottom of little wells under microlenses. Light arriving at a&nbsp;slant is caught less well than light coming straight down, so a&nbsp;sensor adds its own falloff on top.</li>
+      </ul>
+      <p><strong>The cos⁴ law.</strong> Take a&nbsp;point on the sensor that sees the scene at an&nbsp;angle <code>θ</code> off the lens axis. Compared with the middle, three things go against it:</p>
+      <div class="fx-math">E(θ) = E₀ · cos⁴θ
+
+cos θ    seen from off axis, the round opening looks narrower
+cos² θ   it is d / cos θ away, not d: inverse square
+cos θ    light lands on the sensor at a slant, spread wider
+
+tan θ = r / f    r: distance from image centre, f: focal length</div>
+      <p>At 15° off axis you keep about 87% of the light, at 30° about 56%. A&nbsp;wide-angle lens with a&nbsp;corner at 42° keeps only about 30%, almost two stops darker, before any blocking. Lens designers fight this, which is why real lenses usually do a&nbsp;bit better than the bare&nbsp;law.</p>
+      <p><strong>How editors fake it.</strong> Tools like Lightroom don’t trace rays. They build a&nbsp;mask that is 0 in the middle and 1 at the edges, and darken by it. Midpoint says where the falloff starts, feather how soft it is, roundness whether it follows the frame’s shape, a&nbsp;circle, or a&nbsp;rounded rectangle:</p>
+      <div class="fx-math">d = ‖ (p − c) / s ‖ₙ              distance from the centre c
+m = smoothstep(R − w, R + w, d)    mask: 0 inside, 1 outside
+h = H · smoothstep(0.55, 1, Y)     highlight protection
+g = 1 − A · m · (1 − h)            gain
+colour′ = colour · g
+
+c: centre   s: frame half-size, or a circle   n: 2 for an oval, more is squarer
+R: midpoint   w: feather   Y: pixel brightness   H: protection   A: amount</div>
+      <p><strong>Linear light vs gamma.</strong> Pixel values are stored gamma-encoded: a&nbsp;stored value <code>v</code> shows roughly <code>v^2.2</code> worth of light. Multiplying the stored value by <code>g</code> multiplies the light by <code>g^2.2</code>. A&nbsp;gain of 0.6 meant as “lose 40%” becomes “lose 68%”. Gamma-space vignettes come on sooner, bite harder, and sink the shadows first. A&nbsp;lens multiplies light, so the honest place for the multiply is linear light, then encode.</p>
+      <div class="fx-math">linear:  out = encode( decode(v) · g )
+gamma:   out = v · g  =  encode( decode(v) · g^2.2 )</div>
+      <p><strong>What the demo actually computes.</strong> The sky, hills, water, reeds and boat are painted once into three canvases. A&nbsp;WebGL shader decodes them to linear light with a&nbsp;2.2 power curve, ripples the water with scrolling value noise, adds sun glitter (which can go brighter than white), floats the boat and its reflection, and sways the reeds. Then it applies the artistic mask exactly as above, with <code>R = 0.2 + midpoint</code> and <code>w = 0.015 + 0.6 · feather</code>, measured in half-frame units. Lens falloff multiplies in <code>cos⁴θ</code> with <code>tan θ = (r / r_corner) · tan(FOV / 2)</code>, always around the frame centre, because the lens axis doesn’t care where your subject is. Follow subject pulls the centre to the boat with a&nbsp;loose spring, so it trails and overshoots a&nbsp;little. Only the cos⁴ term is physics; the optical, mechanical and pixel kinds are not modelled, and the artistic mask is an&nbsp;art model, like the editors’.</p>
+    </section>
+
+    <section class="fx-section">
+      <h2 class="fx-h">Knobs</h2>
+      <table class="fx-table">
+        <thead><tr><th>Knob</th><th>What changes on screen</th><th>Real-world cause</th></tr></thead>
+        <tbody>
+          <tr><td>Amount <code>A</code></td><td>How dark the edges get. 40% is about three quarters of a&nbsp;stop.</td><td>None; an&nbsp;editing choice. Like burning the edges of a&nbsp;print in the darkroom.</td></tr>
+          <tr><td>Midpoint <code>R</code></td><td>How far from the centre the darkening starts. Low eats into the subject; high leaves only the corners.</td><td>Where the burn starts. In a&nbsp;lens: the angle at which blocking begins.</td></tr>
+          <tr><td>Feather <code>w</code></td><td>How soft the edge of the falloff is. Zero draws a&nbsp;visible oval.</td><td>Real falloff is always soft; a&nbsp;hard edge only happens with a&nbsp;hood or filter right in the light path.</td></tr>
+          <tr><td>Roundness</td><td>Below 0 the shape goes toward a&nbsp;rounded rectangle; 0 follows the frame’s oval; above 0 becomes a&nbsp;circle.</td><td>Lenses cast a&nbsp;round image; a&nbsp;rectangular falloff is purely a&nbsp;look.</td></tr>
+          <tr><td>Highlight protection <code>H</code></td><td>Keeps the sun and glitter bright inside the dark zone.</td><td>None in a&nbsp;lens: it loses light evenly. Copies Lightroom’s Highlight Priority.</td></tr>
+          <tr><td>Lens field of view</td><td>How strong the cos⁴ falloff is when Lens falloff is on. Wider is darker at the corners.</td><td>Shorter focal length: corners see the scene at a&nbsp;bigger angle <code>θ</code>.</td></tr>
+          <tr><td>Lens falloff (cos⁴)</td><td>Adds natural vignetting, centred on the frame, ignoring highlights.</td><td>The cos⁴ law of a&nbsp;real lens.</td></tr>
+          <tr><td>Follow subject</td><td>The centre springs to the boat and tracks it. Dragging the demo turns it off.</td><td>A radial filter placed on the subject instead of the frame centre.</td></tr>
+          <tr><td>Linear light</td><td>Off multiplies gamma-encoded values: the same amount looks heavier and muddier.</td><td>Light adds and multiplies linearly; stored pixels don’t.</td></tr>
+          <tr><td>Falloff map</td><td>Shows the result as brightness bands (warm is where the eye lands) with blue lines every 10% of gain.</td><td>A way to see the gain <code>g</code> and the brightness it leaves.</td></tr>
+          <tr><td>Vignette</td><td>Turns the whole effect off to compare.</td><td>A lens with no falloff, which doesn’t exist.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="fx-section">
+      <h2 class="fx-h">Sources</h2>
+      <ul class="fx-sources">
+        <li><a href="https://en.wikipedia.org/wiki/Vignetting" target="_blank" rel="noopener">Vignetting</a>, Wikipedia: the four kinds (mechanical, optical, natural, pixel), the cos⁴ figures at 15° and 30°, and adding it in post to keep the eye in.</li>
+        <li><a href="https://wp.optics.arizona.edu/jgreivenkamp/wp-content/uploads/sites/11/2019/08/502-11-Radiative-Transfer.pdf" target="_blank" rel="noopener">Greivenkamp, OPTI-502 notes: Radiative Transfer</a>, University of Arizona: the camera equation, and how obliquity factors off axis give the cos⁴ fall of image irradiance.</li>
+        <li><a href="https://www.digitalcameraworld.com/uk/tutorials/lightroom-tutorial-6-draw-viewers-attention-with-a-vignette-effect" target="_blank" rel="noopener">Draw viewers’ attention with a&nbsp;vignette effect</a>, Digital Camera World: what amount, midpoint, roundness, feather and highlights do in Lightroom, and the radial filter for off-centre subjects.</li>
+        <li><a href="https://developer.nvidia.com/gpugems/gpugems3/part-iv-image-effects/chapter-24-importance-being-linear" target="_blank" rel="noopener">Gritz and d’Eon, The importance of being linear</a>, GPU Gems 3: why lighting and blending maths belongs in linear light, not on gamma-encoded values.</li>
+      </ul>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+  Anticipation: absent on purpose. A vignette is a grade on a still frame; nothing strikes.
+  Attack and recovery: present. The centre chases the boat on an underdamped spring: quick pull, small overshoot, settle.
+  Z axis: absent on purpose. The falloff is flat over the frame; depth comes from the scene's haze and the reflection.
+  Changes what it passes over: present. It multiplies the pixels under it, and highlight protection lets the glitter through.
+  Secondary motion: present. Sun glitter, water ripples, swaying reeds and a bobbing boat ride along.
+  Falloff: present. It is the effect: gain drops with distance from the centre.
+  Size matters: n/a. There is no force acting on objects.
+  Alive: present. Water and glitter come from scrolling noise every frame; the boat drifts on mixed sines.
+  Impact in the frame: absent on purpose. No impact.
+  --> */
+  (() => {
+    const embed = document.documentElement.classList.contains('fx-embed');
+    const demo = document.getElementById('demo');
+    const canvas = document.getElementById('gl');
+    const note = document.getElementById('note');
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+
+    // ---------------------------------------------------------------- knobs
+    const KNOBS = [
+      { id: 'amt',     label: 'Amount',               min: 0,   max: 100, step: 1, value: embed ? 65 : 40, unit: ' %' },
+      { id: 'mid',     label: 'Midpoint',             min: 0,   max: 100, step: 1, value: embed ? 35 : 45, unit: '' },
+      { id: 'feather', label: 'Feather',              min: 0,   max: 100, step: 1, value: 70,  unit: '' },
+      { id: 'round',   label: 'Roundness',            min: -100, max: 100, step: 1, value: 0,  unit: '' },
+      { id: 'hl',      label: 'Highlight protection', min: 0,   max: 100, step: 1, value: 60,  unit: ' %' },
+      { id: 'fov',     label: 'Lens field of view',   min: 30,  max: 120, step: 1, value: 84,  unit: '°' },
+      { id: 'on',      label: 'Vignette',             value: 1, toggle: true },
+      { id: 'follow',  label: 'Follow subject',       value: 1, toggle: true },
+      { id: 'nat',     label: 'Lens falloff (cos⁴)',  value: 0, toggle: true },
+      { id: 'lin',     label: 'Linear light',         value: 1, toggle: true },
+      { id: 'map',     label: 'Falloff map',          value: 0, toggle: true },
+    ];
+    const P = {};
+    const knobsEl = document.getElementById('knobs');
+    const buttons = document.getElementById('buttons');
+    const resetBtn = document.getElementById('reset');
+    for (const k of KNOBS) {
+      if (k.toggle) {
+        // On/off knobs are buttons, not 0–1 sliders.
+        const btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 'fx-button';
+        const input = { value: k.value };
+        const show = () => {
+          P[k.id] = +input.value;
+          btn.textContent = k.label + (P[k.id] ? ' on' : ' off');
+          btn.setAttribute('aria-pressed', String(!!P[k.id]));
+        };
+        btn.onclick = () => { input.value = P[k.id] ? 0 : 1; show(); changed(k.id); };
+        show(); k.input = input; k.show = show;
+        buttons.insertBefore(btn, resetBtn);
+        continue;
+      }
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.innerHTML = `<span>${k.label}</span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}">`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      const show = () => { P[k.id] = +input.value; out.textContent = P[k.id] + k.unit; input.setAttribute('aria-valuetext', out.textContent); };
+      input.addEventListener('input', () => { show(); changed(k.id); });
+      show(); k.input = input; k.show = show;
+      knobsEl.append(row);
+    }
+    resetBtn.onclick = () => { for (const k of KNOBS) { k.input.value = k.value; k.show(); } changed('follow'); };
+
+    // ---------------------------------------------------------------- scene
+    // Painted once per resize. Sky, hills and water go in one canvas, the
+    // reeds and branch (with alpha) in another so they can sway, and the boat
+    // in a third so it can drift and bob over the water.
+    const HZ = 0.56;                         // horizon, from the top
+    const SUN = [0.86, 0.43];
+    function layer(w, h, dpr) {
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(w * dpr)); c.height = Math.max(1, Math.round(h * dpr));
+      const g = c.getContext('2d'); g.scale(dpr, dpr);
+      return [c, g];
+    }
+    function rng(s) { return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+
+    function hills(g, w, hy, h, colour, base, amp, f, ph) {
+      g.fillStyle = colour;
+      g.beginPath(); g.moveTo(0, hy + 1);
+      for (let x = 0; x <= w + 4; x += 4) {
+        const u = x / w;
+        g.lineTo(x, hy - h * (base + amp * (0.6 * Math.sin(u * f + ph) + 0.3 * Math.sin(u * f * 2.7 + ph * 2) + 0.1 * Math.sin(u * f * 7.3))));
+      }
+      g.lineTo(w, hy + 1); g.fill();
+    }
+
+    function paintBg(w, h, dpr) {
+      const [c, g] = layer(w, h, dpr);
+      const hy = h * HZ, sx = w * SUN[0], sy = h * SUN[1], rnd = rng(11);
+      const sky = g.createLinearGradient(0, 0, 0, hy);
+      sky.addColorStop(0, '#1b2648'); sky.addColorStop(0.42, '#544b72');
+      sky.addColorStop(0.76, '#c97c68'); sky.addColorStop(1, '#f4c088');
+      g.fillStyle = sky; g.fillRect(0, 0, w, hy + 1);
+      let glow = g.createRadialGradient(sx, sy, 0, sx, sy, h * 0.75);
+      glow.addColorStop(0, 'rgba(255,236,190,1)'); glow.addColorStop(0.07, 'rgba(255,212,150,0.85)');
+      glow.addColorStop(0.3, 'rgba(250,160,110,0.3)'); glow.addColorStop(1, 'rgba(250,160,110,0)');
+      g.fillStyle = glow; g.fillRect(0, 0, w, hy + 1);
+      // streaky clouds, lit from below on the sun side
+      for (let i = 0; i < 46; i++) {
+        const y = h * (0.05 + 0.33 * rnd()), x = w * (rnd() * 1.2 - 0.1), len = w * (0.08 + 0.28 * rnd()), th = h * (0.005 + 0.016 * rnd());
+        const near = Math.max(0, 1 - Math.hypot(x - sx, (y - sy) * 2) / (w * 0.6));
+        g.fillStyle = `rgba(${48 + 40 * near},${40 + 20 * near},${78},${0.35 + 0.3 * rnd()})`;
+        g.beginPath(); g.ellipse(x, y, len / 2, th, 0, 0, 7); g.fill();
+        g.fillStyle = `rgba(255,${170 + 50 * near},${130 + 40 * near},${0.12 + 0.5 * near * rnd() + 0.1 * (y / hy)})`;
+        g.beginPath(); g.ellipse(x + len * 0.04, y + th * 0.55, len * 0.42, th * 0.45, 0, 0, 7); g.fill();
+      }
+      g.fillStyle = '#fff4dc'; g.beginPath(); g.arc(sx, sy, h * 0.028, 0, 7); g.fill();
+      // hills, far to near
+      hills(g, w, hy, h, 'rgba(140,104,128,0.85)', 0.075, 0.05, 5.1, 0.4);
+      hills(g, w, hy, h, '#5b4565', 0.035, 0.035, 8.3, 2.1);
+      // treeline and a cabin on the far left shore
+      g.fillStyle = '#211d30';
+      for (let x = -4; x < w * 0.5; x += w * 0.006 + rnd() * w * 0.006) {
+        const th = h * (0.025 + 0.05 * rnd()) * (1 - x / (w * 0.55)) + h * 0.006, tw = th * 0.32;
+        g.beginPath(); g.moveTo(x - tw, hy + 1); g.lineTo(x, hy - th); g.lineTo(x + tw, hy + 1); g.fill();
+      }
+      const cx = w * 0.17, cw = w * 0.03, ch = h * 0.022;
+      g.fillRect(cx, hy - ch, cw, ch);
+      g.beginPath(); g.moveTo(cx - cw * 0.15, hy - ch); g.lineTo(cx + cw / 2, hy - ch * 1.9); g.lineTo(cx + cw * 1.15, hy - ch); g.fill();
+      g.fillStyle = '#ffcf7a'; g.fillRect(cx + cw * 0.3, hy - ch * 0.7, cw * 0.18, ch * 0.35);
+      // water: the sky mirrored and darker
+      const wat = g.createLinearGradient(0, hy, 0, h);
+      wat.addColorStop(0, '#e4ad80'); wat.addColorStop(0.25, '#9a6a78'); wat.addColorStop(0.6, '#3e3758'); wat.addColorStop(1, '#151a32');
+      g.fillStyle = wat; g.fillRect(0, hy, w, h - hy);
+      g.save(); g.translate(0, 2 * hy); g.scale(1, -1); g.globalAlpha = 0.55;
+      hills(g, w, hy, h, '#4a3754', 0.075, 0.05, 5.1, 0.4);
+      g.fillStyle = '#17151f';
+      g.beginPath(); g.moveTo(-4, hy + 1); for (let x = -4; x <= w * 0.5; x += 3) g.lineTo(x, hy - (h * 0.04 * (1 - x / (w * 0.55)) + h * 0.006) * (0.8 + 0.2 * Math.sin(x * 0.9))); g.lineTo(w * 0.5, hy + 1); g.fill();
+      g.restore();
+      glow = g.createRadialGradient(sx, hy, 0, sx, hy, h * 0.5);
+      glow.addColorStop(0, 'rgba(255,214,160,0.7)'); glow.addColorStop(1, 'rgba(255,190,140,0)');
+      g.save(); g.translate(sx, hy); g.scale(0.55, 1.4); g.translate(-sx, -hy);
+      g.fillStyle = glow; g.fillRect(0, hy, w * 2, h); g.restore();
+      for (let i = 0; i < 220; i++) {
+        const v = rnd(), y = hy + (h - hy) * v * v, x = w * rnd(), len = w * (0.01 + 0.08 * v) * (0.5 + rnd());
+        const near = Math.exp(-Math.pow((x - sx) / (w * 0.18), 2));
+        g.fillStyle = near > 0.3 ? `rgba(255,214,170,${0.1 + 0.25 * near})` : `rgba(170,150,200,${0.06 + 0.08 * rnd()})`;
+        g.fillRect(x, y, len, Math.max(0.6, 1.4 * v));
+      }
+      return c;
+    }
+
+    function paintFg(w, h, dpr) {
+      const [c, g] = layer(w, h, dpr);
+      const rnd = rng(5);
+      g.lineCap = 'round';
+      const reed = (x, base, len, lean, lit) => {
+        const tx = x + lean * len, ty = base - len;
+        g.strokeStyle = '#17140f'; g.lineWidth = Math.max(1, len * 0.012);
+        g.beginPath(); g.moveTo(x, base); g.quadraticCurveTo(x + lean * len * 0.2, base - len * 0.6, tx, ty); g.stroke();
+        g.strokeStyle = `rgba(255,170,110,${lit})`; g.lineWidth = Math.max(0.6, len * 0.004);
+        g.beginPath(); g.moveTo(x + 1, base); g.quadraticCurveTo(x + lean * len * 0.2 + 1, base - len * 0.6, tx + 1, ty); g.stroke();
+        if (rnd() > 0.72) {
+          g.fillStyle = '#2a1c12';
+          g.beginPath(); g.ellipse(tx, ty + len * 0.06, len * 0.016 + 1, len * 0.06, Math.atan(lean), 0, 7); g.fill();
+        }
+      };
+      for (let i = 0; i < 90; i++) {
+        const u = Math.pow(rnd(), 1.6), x = w * (-0.04 + 0.3 * u);
+        reed(x, h + 4, h * (0.18 + 0.42 * rnd()) * (1 - u * 0.65), 0.08 + 0.28 * rnd() - 0.1, 0.12);
+      }
+      for (let i = 0; i < 70; i++) {
+        const u = Math.pow(rnd(), 1.5), x = w * (1.04 - 0.24 * u);
+        reed(x, h + 4, h * (0.14 + 0.34 * rnd()) * (1 - u * 0.6), -0.1 - 0.2 * rnd() + 0.08, 0.45);
+      }
+      // a branch hanging in from the top-left corner
+      g.strokeStyle = '#141712'; g.lineWidth = h * 0.016;
+      g.beginPath(); g.moveTo(-10, h * 0.1); g.bezierCurveTo(w * 0.1, h * 0.02, w * 0.22, h * 0.06, w * 0.36, h * 0.0); g.stroke();
+      for (let i = 0; i < 150; i++) {
+        const t = rnd(), x = -10 + t * w * 0.37, y = h * (0.1 - 0.08 * t) + h * 0.03 * Math.sin(t * 3) + rnd() * h * (0.03 + 0.2 * (1 - t) * rnd());
+        const r = h * (0.012 + 0.018 * rnd()), a = 1.2 + rnd() * 1.2;
+        g.fillStyle = rnd() > 0.5 ? '#16211a' : '#1f2b1d';
+        g.beginPath(); g.ellipse(x, y, r * 0.45, r, a, 0, 7); g.fill();
+      }
+      // a few leaves poking into the top-right corner, lit by the sun
+      for (let i = 0; i < 28; i++) {
+        const x = w * (0.9 + 0.12 * rnd()), y = h * 0.12 * rnd() * rnd(), r = h * (0.014 + 0.016 * rnd());
+        g.fillStyle = rnd() > 0.4 ? '#2a2a1a' : '#6b5032';
+        g.beginPath(); g.ellipse(x, y, r * 0.5, r, 2 + rnd(), 0, 7); g.fill();
+      }
+      return c;
+    }
+
+    // Boat sprite. Waterline sits at 86% of its height.
+    function paintBoat(bw, bh, dpr) {
+      const [c, g] = layer(bw, bh, dpr);
+      const X = (u) => u * bw, Y = (v) => v * bh;
+      // hull
+      g.fillStyle = '#2c2124';
+      g.beginPath(); g.moveTo(X(0.1), Y(0.8)); g.quadraticCurveTo(X(0.5), Y(0.83), X(0.9), Y(0.77));
+      g.lineTo(X(0.8), Y(0.9)); g.quadraticCurveTo(X(0.5), Y(0.93), X(0.22), Y(0.9)); g.closePath(); g.fill();
+      g.strokeStyle = '#ffc48a'; g.lineWidth = Math.max(1, bh * 0.012);
+      g.beginPath(); g.moveTo(X(0.42), Y(0.818)); g.quadraticCurveTo(X(0.7), Y(0.81), X(0.9), Y(0.77)); g.stroke();
+      // mast
+      g.strokeStyle = '#3b2c26'; g.lineWidth = Math.max(1, bh * 0.012);
+      g.beginPath(); g.moveTo(X(0.48), Y(0.82)); g.lineTo(X(0.48), Y(0.05)); g.stroke();
+      // mainsail, lit from the right
+      let s = g.createLinearGradient(X(0.48), 0, X(0.84), 0);
+      s.addColorStop(0, '#d8b7a4'); s.addColorStop(1, '#fff3e0');
+      g.fillStyle = s;
+      g.beginPath(); g.moveTo(X(0.495), Y(0.07)); g.quadraticCurveTo(X(0.7), Y(0.4), X(0.86), Y(0.72)); g.lineTo(X(0.495), Y(0.74)); g.closePath(); g.fill();
+      g.strokeStyle = 'rgba(120,80,70,0.35)'; g.lineWidth = Math.max(0.5, bh * 0.004);
+      for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(X(0.495), Y(0.07 + i * 0.165)); g.lineTo(X(0.495 + i * 0.085), Y(0.07 + i * 0.165 + 0.02)); g.stroke(); }
+      // jib
+      g.fillStyle = '#c99d8c';
+      g.beginPath(); g.moveTo(X(0.465), Y(0.12)); g.lineTo(X(0.465), Y(0.74)); g.lineTo(X(0.16), Y(0.76)); g.closePath(); g.fill();
+      // sailor in a red coat
+      g.fillStyle = '#c93b22';
+      g.beginPath(); g.ellipse(X(0.33), Y(0.75), X(0.045), Y(0.065), -0.15, 0, 7); g.fill();
+      g.fillStyle = '#ff9a62'; g.beginPath(); g.ellipse(X(0.35), Y(0.745), X(0.015), Y(0.05), -0.15, 0, 7); g.fill();
+      g.fillStyle = '#e8b08c'; g.beginPath(); g.arc(X(0.335), Y(0.665), X(0.024), 0, 7); g.fill();
+      g.fillStyle = '#25303f'; g.beginPath(); g.arc(X(0.33), Y(0.655), X(0.026), Math.PI, 0); g.fill();
+      return c;
+    }
+
+    // ---------------------------------------------------------------- GL
+    // WebGL2: decoding to linear light, the gain and highlight protection are
+    // per-pixel maths at DPR 2, which a 2D canvas can't do at 60 fps.
+    const gl = canvas.getContext('webgl2', { antialias: false, alpha: false });
+    if (!gl) { note.textContent = 'This demo needs WebGL2.'; return; }
+    const VS = `#version 300 es
+    void main(){ vec2 p = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.); gl_Position = vec4(p, 0., 1.); }`;
+    const FS = `#version 300 es
+    precision highp float;
+    uniform sampler2D uBg, uFg, uBoat;
+    uniform vec2 uRes, uSun, uBoatP, uBoatS, uC;
+    uniform float uDpr, uT, uHz, uTilt, uAmt, uMid, uFeather, uRound, uHl, uFov, uNat, uLin, uMap, uOn, uMark;
+    out vec4 o;
+    float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+    float vn(vec2 x){ vec2 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
+      return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+    vec3 dec(vec3 c){ return pow(c, vec3(2.2)); }
+    vec3 enc(vec3 c){ return pow(clamp(c, 0., 1.), vec3(1. / 2.2)); }
+    vec4 boat(vec2 px){
+      vec2 l = px - uBoatP; float c = cos(uTilt), s = sin(uTilt);
+      l = vec2(c * l.x + s * l.y, -s * l.x + c * l.y);
+      vec2 uv = l / uBoatS + vec2(.5, .86);
+      if (any(lessThan(uv, vec2(0.))) || any(greaterThan(uv, vec2(1.)))) return vec4(0.);
+      return texture(uBoat, uv);
+    }
+    vec3 over(vec3 col, vec4 s, float k){ return s.a > .001 ? mix(col, dec(s.rgb / s.a) * k, s.a) : col; }
+    void main(){
+      vec2 px = vec2(gl_FragCoord.x, uRes.y * uDpr - gl_FragCoord.y) / uDpr;
+      float hy = uRes.y * uHz, t = uT;
+      float dy = (px.y - hy) / (uRes.y - hy);
+      vec2 sp = px, rip = vec2(0.);
+      if (dy > 0.) {
+        float wy = 1. / (dy + .06);
+        rip = vec2((vn(vec2(px.x * .003 * wy, wy * 9. - t * .9)) - .5) * (2. + 10. * dy),
+                   (vn(vec2(px.x * .008 * wy + 7., wy * 21. - t * 1.7)) - .5) * (1. + 4. * dy));
+        sp = vec2(px.x + rip.x, max(px.y + rip.y, hy + .5));
+      }
+      vec3 col = dec(texture(uBg, sp / uRes).rgb);
+      if (dy > 0.) {
+        float wy = 1. / (dy + .06), sc = 1. + dy * 6.;
+        float dx = (px.x - uSun.x) / (uRes.x * (.02 + .2 * dy));
+        float g = vn(vec2(px.x * .25 / sc, wy * 14. - t * 1.3)) * vn(vec2(px.x * .11 / sc + 3.1, wy * 6. + t * .7));
+        col += vec3(3.2, 2.2, 1.2) * smoothstep(.4, .72, g) * exp(-dx * dx) * (1. - .5 * dy);
+        float wl = uBoatP.y;
+        if (px.y > wl) {
+          vec4 r = boat(vec2(px.x + rip.x * 1.6, 2. * wl - px.y + rip.y * 2.));
+          r *= .75 * smoothstep(uBoatS.y * .8, 0., px.y - wl);
+          col = over(col, r, .45);
+        }
+      }
+      col = over(col, boat(px), 1.);
+      float sway = (1. - abs(px.y / uRes.y - .5) * 2.) * (1. + 3. * vn(vec2(t * .35, 1.)));
+      col = over(col, texture(uFg, (px + vec2(sin(t * 1.3 + px.x * .013 + px.y * .004) * sway, 0.)) / uRes), 1.);
+
+      // ---- vignette
+      float Y = dot(col, vec3(.2126, .7152, .0722));
+      vec2 hf = uRes * .5;
+      vec2 s = uRound > 0. ? mix(hf, vec2(hf.y), uRound) : hf;
+      float n = 2. + max(-uRound, 0.) * 6.;
+      vec2 q = abs(px - uC) / s;
+      float d = pow(pow(q.x, n) + pow(q.y, n), 1. / n);
+      float w = .015 + .6 * uFeather, R = .2 + uMid;
+      float m = smoothstep(R - w, R + w, d);
+      float prot = uHl * smoothstep(.55, 1., Y);
+      float tn = length((px - hf) / length(hf)) * tan(uFov * .5);
+      float c2 = 1. / (1. + tn * tn);
+      float gN = mix(1., c2 * c2, uNat);
+      float gT = mix(1., (1. - uAmt * m * (1. - prot)) * gN, uOn);
+      float gC = mix(1., (1. - uAmt * m) * gN, uOn);       // without protection, for the contour lines
+      vec3 outc = uLin > .5 ? enc(col * gT) : enc(col) * gT;
+
+      if (uMap > .5) {
+        float Yo = dot(outc, vec3(.2126, .7152, .0722));
+        float band = floor(Yo * 7.) / 6.;
+        vec3 heat = mix(vec3(.05, .06, .12), vec3(1., .82, .5), band);
+        float g10 = gC * 10.;
+        float fw = fwidth(g10);
+        float line = (1. - smoothstep(0., 1.2, abs(fract(g10 + .5) - .5) / max(fw, 1e-4))) * step(1e-4, fw);
+        outc = mix(outc * .2 + heat * .8, vec3(.45, .82, 1.), line * .9 * step(gC, .999));
+      }
+      float ring = 1. - smoothstep(.6, 1.6, abs(length(px - uC) - 9.));
+      ring = max(ring, 1. - smoothstep(1., 2., length(px - uC)));
+      o = vec4(mix(outc, vec3(1.), ring * uMark * .9), 1.);
+    }`;
+    function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+    const prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+    gl.useProgram(prog);
+    gl.bindVertexArray(gl.createVertexArray());
+    const U = {};
+    for (const n of ['uBg', 'uFg', 'uBoat', 'uRes', 'uSun', 'uBoatP', 'uBoatS', 'uC', 'uDpr', 'uT', 'uHz', 'uTilt', 'uAmt', 'uMid', 'uFeather', 'uRound', 'uHl', 'uFov', 'uNat', 'uLin', 'uMap', 'uOn', 'uMark']) U[n] = gl.getUniformLocation(prog, n);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    const texs = ['uBg', 'uFg', 'uBoat'].map((name, i) => {
+      const tx = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tx);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.uniform1i(U[name], i);
+      return tx;
+    });
+    const upload = (i, c) => { gl.activeTexture(gl.TEXTURE0 + i); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); };
+
+    // ---------------------------------------------------------------- state
+    let W = 0, H = 0, DPR = 1, BW = 0, BH = 0, t = 0;
+    const C = { x: 0, y: 0, vx: 0, vy: 0 };      // vignette centre, css px
+    let drag = null, mark = 0;
+    const boatScale = () => embed ? 1.5 : 1;
+    function boatPos(time) {
+      const bx = embed
+        ? W * (0.42 + 0.16 * Math.sin(time * 0.85) + 0.02 * Math.sin(time * 2.1))
+        : W * (0.33 + 0.06 * Math.sin(time * 0.21) + 0.025 * Math.sin(time * 0.53 + 1));
+      const by = H * (HZ + 0.11) + H * 0.006 * Math.sin(time * 1.6) + H * 0.003 * Math.sin(time * 2.9 + 2);
+      return { x: bx, y: by, tilt: 0.035 * Math.sin(time * 1.3) + 0.015 * Math.sin(time * 2.3 + 1) };
+    }
+    const target = (b) => ({ x: b.x, y: b.y - BH * 0.42 });
+
+    function resize() {
+      const r = demo.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const first = !W;
+      const oldW = W, oldH = H;
+      DPR = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height;
+      canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      BH = H * 0.36 * boatScale(); BW = BH * 0.95;
+      upload(0, paintBg(W, H, DPR)); upload(1, paintFg(W, H, DPR)); upload(2, paintBoat(BW, BH, DPR));
+      if (first || P.follow) { const c = target(boatPos(t)); C.x = c.x; C.y = c.y; }
+      else { C.x *= W / oldW; C.y *= H / oldH; }
+      draw();
+    }
+
+    function draw() {
+      if (!W) return;
+      const b = boatPos(t);
+      gl.uniform2f(U.uRes, W, H); gl.uniform1f(U.uDpr, DPR); gl.uniform1f(U.uT, t); gl.uniform1f(U.uHz, HZ);
+      gl.uniform2f(U.uSun, W * SUN[0], H * SUN[1]);
+      gl.uniform2f(U.uBoatP, b.x, b.y); gl.uniform2f(U.uBoatS, BW, BH); gl.uniform1f(U.uTilt, b.tilt);
+      gl.uniform2f(U.uC, C.x, C.y);
+      gl.uniform1f(U.uAmt, P.amt / 100); gl.uniform1f(U.uMid, P.mid / 100); gl.uniform1f(U.uFeather, P.feather / 100);
+      gl.uniform1f(U.uRound, P.round / 100); gl.uniform1f(U.uHl, P.hl / 100); gl.uniform1f(U.uFov, P.fov * Math.PI / 180);
+      gl.uniform1f(U.uNat, P.nat); gl.uniform1f(U.uLin, P.lin); gl.uniform1f(U.uMap, P.map); gl.uniform1f(U.uOn, P.on);
+      gl.uniform1f(U.uMark, embed ? 0 : Math.max(mark, P.map && P.on ? 1 : 0));
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+
+    // Underdamped spring: the centre trails the boat and overshoots a little.
+    function stepCentre(dt) {
+      if (drag || !P.follow) return;
+      const g = target(boatPos(t)), k = 38, c = 2 * 0.42 * Math.sqrt(k);
+      const n = Math.ceil(dt / 0.008), h = dt / n;
+      for (let i = 0; i < n; i++) {
+        C.vx += (k * (g.x - C.x) - c * C.vx) * h; C.vy += (k * (g.y - C.y) - c * C.vy) * h;
+        C.x += C.vx * h; C.y += C.vy * h;
+      }
+    }
+
+    function changed(id) {
+      if (id === 'follow' && P.follow) { C.vx = C.vy = 0; if (!running()) { const g = target(boatPos(t)); C.x = g.x; C.y = g.y; } }
+      draw();
+    }
+
+    // ---------------------------------------------------------------- drag
+    const followKnob = KNOBS.find(k => k.id === 'follow');
+    const setC = (e) => { const r = demo.getBoundingClientRect(); C.x = Math.max(0, Math.min(W, e.clientX - r.left)); C.y = Math.max(0, Math.min(H, e.clientY - r.top)); C.vx = C.vy = 0; };
+    if (!embed) {
+      demo.addEventListener('pointerdown', (e) => {
+        demo.setPointerCapture(e.pointerId); drag = e.pointerId; mark = 1;
+        if (P.follow) { followKnob.input.value = 0; followKnob.show(); }
+        setC(e); draw();
+      });
+      demo.addEventListener('pointermove', (e) => { if (drag === e.pointerId) { setC(e); draw(); } });
+      const up = (e) => { if (drag === e.pointerId) { drag = null; mark = 0; draw(); } };
+      demo.addEventListener('pointerup', up); demo.addEventListener('pointercancel', up);
+    }
+
+    // ---------------------------------------------------------------- clock
+    const playBtn = document.getElementById('play');
+    let playing = !reduce.matches, raf = 0, last = 0;
+    const running = () => playing && !document.hidden;
+    function frame(now) {
+      raf = 0;
+      if (!running()) return;
+      const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
+      t += dt; stepCentre(dt); draw();
+      raf = requestAnimationFrame(frame);
+    }
+    function sync() {
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed', String(playing));
+      cancelAnimationFrame(raf); raf = 0;
+      if (running()) { last = performance.now(); raf = requestAnimationFrame(frame); }
+    }
+    playBtn.onclick = () => { playing = !playing; sync(); };
+    document.addEventListener('visibilitychange', sync);
+    reduce.addEventListener('change', () => { if (reduce.matches) { playing = false; sync(); } });
+    if (embed) window.addEventListener('message', (e) => {
+      if (e.data && (e.data.fx === 'play' || e.data.fx === 'pause')) { playing = e.data.fx === 'play'; sync(); }
+    });
+
+    if (!playing) t = 3.2;                       // a still with the boat nicely placed
+    new ResizeObserver(resize).observe(demo);
+    sync();
+  })();
+  </script>
+</body>
+
+</html>

@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Particle systems – fx – Labs – Yanis</title>
+  <meta name="description" content="Fire, sparks and fireflies from one emitter and the same dozen numbers: thousands of tiny short-lived sprites." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="fx.css?v=3" />
+  <style>
+    #demo { cursor: grab; }
+    #demo.dragging { cursor: grabbing; }
+    #demo:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .fx-presets { margin-top: 1.25rem; }
+    .fx-presets-label { width: 100%; color: var(--muted); font-size: 0.75rem; }
+    .fx-ramp { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.375rem 0.75rem; margin-top: 1rem; font-size: 0.8125rem; color: var(--soft); }
+    .fx-ramp output { color: var(--muted); }
+    .fx-ramp i { grid-column: 1 / -1; display: block; height: 10px; border-radius: 5px; box-shadow: 0 0 0 1px var(--line); }
+        .fx-table td:first-child { white-space: normal; }
+  </style>
+</head>
+
+<body>
+  <main class="fx-shell">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 14 · VFX</p>
+    <h1 class="fx-title">Particle systems</h1>
+    <p class="fx-def">Thousands of tiny dots, each born, pushed about and gone in a&nbsp;second or two. None of&nbsp;them is interesting alone. Together, with the right numbers, they read as fire, sparks, smoke or&nbsp;a&nbsp;swarm of&nbsp;fireflies.</p>
+
+    <div class="fx-demo" id="demo" tabindex="0" role="application" aria-label="A dark brick wall and floor lit by a particle emitter. Drag to move the emitter, tap for a burst. Enter makes a burst.">
+      <canvas id="gl" aria-hidden="true"></canvas>
+      <p class="fx-demo-note" id="note">Drag to move the emitter. Tap for a&nbsp;burst.</p>
+    </div>
+
+    <div class="fx-buttons" id="toggles">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+
+    <div class="fx-buttons fx-presets" id="presets" role="group" aria-label="Presets">
+      <span class="fx-presets-label">Presets: same knobs, different numbers</span>
+    </div>
+
+    <div class="fx-ramp"><span>Colour over life</span><output id="rampName"></output><i id="ramp"></i></div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div>
+          <p class="fx-cook-label">Looks good</p>
+          <ul>
+            <li>On a&nbsp;<strong>dark</strong> background, with hot particles added as light. Where many overlap, red clips first and the core turns yellow, then white. That’s free and it’s exactly how fire looks.</li>
+            <li>With <strong>variance</strong> on everything. Lifetime ±30%, speed ±35%, size ±40%. The same value for every particle gives you a&nbsp;neat, fake fountain.</li>
+            <li>Size and colour that change over a&nbsp;particle’s life. A&nbsp;flame puff should grow and cool; a&nbsp;spark should shrink and dim.</li>
+            <li>Lighting what’s around it. Even a&nbsp;cheap glow on the wall and floor sells that the fire is in the room.</li>
+            <li>A&nbsp;little curl noise. Enough to bend a&nbsp;plume, not enough to scatter it.</li>
+          </ul>
+        </div>
+        <div>
+          <p class="fx-cook-label">Looks bad</p>
+          <ul>
+            <li>Additive particles on a&nbsp;light background. They have nowhere to go but white, and the whole effect washes out.</li>
+            <li>Too many big additive puffs in one place. Everything clips to a&nbsp;flat white blob. Turn down the size or the rate before you add more.</li>
+            <li>Round dots for fast sparks. At 60&nbsp;fps they strobe. Stretch them along their velocity.</li>
+            <li>Plain noise used as a&nbsp;velocity. Particles drain into a&nbsp;few lines and clump. Use the curl of&nbsp;the noise instead.</li>
+            <li>Always on, behind text or UI. Constant motion in the corner of&nbsp;the eye wears people out. Use it for a&nbsp;moment: a&nbsp;success burst, a&nbsp;hover, a&nbsp;level-up.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section">
+      <h2 class="fx-h">What’s going on</h2>
+      <p><strong>Simplest version.</strong> Keep a&nbsp;list of&nbsp;dots. Every frame: add a&nbsp;few new ones at the emitter, give each a&nbsp;speed and a&nbsp;direction, move them all, delete the old ones, draw what’s left. That’s the whole technique.</p>
+      <p><strong>Where it comes from.</strong> William Reeves at Lucasfilm named it in 1983, for the wall of&nbsp;fire in the Genesis sequence of&nbsp;<em>Star Trek&nbsp;II</em>. Fire, smoke and clouds have no surface you can model with polygons, so he modelled them as a&nbsp;cloud of&nbsp;points instead. His frame loop is the one above, in five steps. The final shots used over 750,000 particles. His key idea was that every attribute is a&nbsp;mean plus some random spread:</p>
+      <div class="fx-math">each frame: spawn → assign attributes → kill the expired → move → render
+
+N = mean + rand(−1, 1) · variance        same rule for speed, size, lifetime, colour</div>
+      <p><strong>Emission.</strong> A&nbsp;rate in particles per second times the frame time is rarely a&nbsp;whole number. Keep the remainder for next frame, or low rates stutter.</p>
+      <div class="fx-math">debt += rate · dt
+spawn floor(debt) particles, debt −= that
+each one: position in a disc of radius r, angle = up ± spread / 2,
+          speed = s · (1 ± 0.35), lifetime = L · (1 ± 0.3)</div>
+      <p><strong>Moving them.</strong> Newton: acceleration is force over mass, velocity changes by acceleration, position by velocity. On a&nbsp;computer you take small steps <code>dt</code>. The order of&nbsp;the two lines matters more than it looks.</p>
+      <div class="fx-math">explicit Euler:        x += v · dt;  v += a · dt     gains energy, drifts, blows up
+semi-implicit Euler:   v += a · dt;  x += v · dt     same cost, stays stable</div>
+      <p>Semi-implicit (also called symplectic) Euler uses the new velocity to move. It’s what most game physics uses. A&nbsp;second rule: don’t step by whatever the frame took. A&nbsp;120&nbsp;Hz screen would then give a&nbsp;different fire from a&nbsp;60&nbsp;Hz one. Step a&nbsp;fixed <code>dt</code> and run as many steps as the frame needs.</p>
+      <p><strong>Forces.</strong> Gravity pulls down. Hot gas is lighter than the air around it, so fire gets negative gravity, which is buoyancy. Air pushes back on anything moving through it, and the push depends on the speed <em>relative to the air</em>, not to the ground. Slow small things feel drag in proportion to speed; fast big ones feel it in proportion to speed squared.</p>
+      <div class="fx-math">a = g + k · (u(x, t) − v)                 linear drag, u = air velocity
+a = g + k · |u − v| (u − v) / v_ref       quadratic drag
+terminal speed (still air, linear): |v| = g / k</div>
+      <p><strong>Swirl without clumps.</strong> If you make the air velocity <code>u</code> straight from noise, it has spots where air flows in from all sides and nowhere out. Particles pile up there in streaks. Bridson’s curl noise fixes it: treat the noise as a&nbsp;potential <code>ψ</code> and turn its slope 90°. The flow then runs along the contour lines of&nbsp;<code>ψ</code>, so nothing converges.</p>
+      <div class="fx-math">u = T · ( ∂ψ/∂y, −∂ψ/∂x ),   ψ = noise(x / scale, y / scale, t)
+∇ · u = ∂²ψ/∂x∂y − ∂²ψ/∂y∂x = 0           divergence-free: no sources, no sinks</div>
+      <p><strong>Looks over life.</strong> Give each particle an age <code>t</code> from 0 to 1. Look up its colour on a&nbsp;gradient and its size on a&nbsp;curve. Fire: white, yellow, orange, red, then grey smoke that grows. Sparks: white to dark red, shrinking.</p>
+      <p><strong>Additive vs alpha.</strong> Reeves drew every particle as a&nbsp;point light: it adds light to the pixel, nothing hides anything, so there’s no sorting. That’s additive blending. Smoke blocks light, so it needs ordinary alpha blending. With premultiplied colour, one blend mode covers both, and a&nbsp;glow value slides between them:</p>
+      <div class="fx-math">additive:     dst = dst + src · α
+alpha:        dst = src · α + dst · (1 − α)
+mixed:        dst = src · α + dst · (1 − α · (1 − glow))</div>
+      <p><strong>What the demo actually computes.</strong> Up to 6,000 particles live in typed arrays, reused round-robin, so nothing is allocated per frame. Physics runs at a&nbsp;fixed 120 steps a&nbsp;second with semi-implicit Euler. The air velocity is the curl of&nbsp;two octaves of&nbsp;value noise, sliding in different directions so it keeps changing shape. Particles feel it through drag, and the drag is divided by the square root of&nbsp;their size, so big puffs react less than small sparks. That root is an&nbsp;art choice; real drag over mass falls faster. Each particle gets a&nbsp;random depth that scales its size, brightness and, in a&nbsp;burst, its speed. Particles hitting the floor bounce at 35% speed. The wall and floor are lit by the summed colour of&nbsp;the additive particles, centred where they are. Each frame, WebGL draws one soft quad per particle, stretched along its velocity by the stretch knob times 1/30&nbsp;s. A&nbsp;tap pulls particles in for 0.1&nbsp;s, then fires a&nbsp;burst with a&nbsp;flash and a&nbsp;short shake. The motion is real integration; the look is an&nbsp;art model.</p>
+    </section>
+
+    <section class="fx-section">
+      <h2 class="fx-h">Knobs</h2>
+      <table class="fx-table">
+        <thead><tr><th>Knob</th><th>What changes on screen</th><th>Real-world cause</th></tr></thead>
+        <tbody>
+          <tr id="knob-rate"><td>Rate</td><td>New particles per second. Density of&nbsp;the effect.</td><td>How much fuel burns, how hard the grinder bites.</td></tr>
+          <tr id="knob-life"><td>Lifetime</td><td>How long each lives, ±30%. With rate, sets how many are on screen: rate × lifetime.</td><td>How long gas stays hot enough to glow, an&nbsp;ember to burn.</td></tr>
+          <tr id="knob-speed"><td>Speed</td><td>Launch speed, ±35%.</td><td>Pressure behind the jet, energy of&nbsp;the impact.</td></tr>
+          <tr id="knob-spread"><td>Spread</td><td>Width of&nbsp;the cone of&nbsp;launch directions. 360° sends them everywhere.</td><td>Nozzle shape, how rough the struck surface is.</td></tr>
+          <tr id="knob-radius"><td>Emitter radius</td><td>Size of&nbsp;the disc new particles appear in.</td><td>Size of&nbsp;the source: a&nbsp;match vs a&nbsp;bonfire. Reeves’ “generation shape”.</td></tr>
+          <tr id="knob-gravity"><td>Gravity</td><td>Constant pull. Negative lifts, like buoyancy.</td><td>Weight minus buoyancy. Hot gas floats, sparks and water fall.</td></tr>
+          <tr id="knob-drag"><td>Drag</td><td>How quickly particles lose speed and get carried by the air. At zero, turbulence does nothing.</td><td>Air resistance, compared with the particle’s mass.</td></tr>
+          <tr id="knob-turb"><td>Turbulence</td><td>Speed of&nbsp;the swirling air.</td><td>Eddies in the air: rising heat, wind around corners.</td></tr>
+          <tr id="knob-tscale"><td>Turbulence scale</td><td>Size of&nbsp;the eddies. Small is jittery, large is slow bends.</td><td>Size of&nbsp;the structures that make the swirl.</td></tr>
+          <tr id="knob-size"><td>Size</td><td>Sprite radius at birth, ±40%.</td><td>Size of&nbsp;a&nbsp;glowing pocket of&nbsp;gas, a&nbsp;droplet, an&nbsp;ember.</td></tr>
+          <tr id="knob-grow"><td>Size over life</td><td>End size as a&nbsp;multiple of&nbsp;the start. Above 1 puffs grow, below 1 sparks shrink.</td><td>Smoke expands as it mixes. Embers burn down.</td></tr>
+          <tr id="knob-stretch"><td>Stretch</td><td>Streaks each particle along its velocity. Fast ones get long, slow ones stay round.</td><td>Motion blur: the shutter is open while the spark moves.</td></tr>
+          <tr id="knob-glow"><td>Glow</td><td>1 adds light (additive). 0 paints over (alpha). Also how much the wall and floor light up.</td><td>Whether the particle emits light or only blocks it.</td></tr>
+          <tr id="knob-quad"><td>Quadratic drag</td><td>Drag grows with speed squared. Fast particles brake hard, slow ones drift further.</td><td>Fast or big objects in air: turbulent wake instead of&nbsp;smooth flow.</td></tr>
+          <tr id="knob-bare"><td>Bare dots</td><td>Turns off everything but the motion: one size, one colour, alpha, no light. Compare.</td><td>None. It’s the effect with the look taken away.</td></tr>
+        </tbody>
+      </table>
+      <p>Distances are in percent of&nbsp;the demo’s height, so the presets look the same at any size. The colour-over-life ramp isn’t a&nbsp;slider; each preset carries&nbsp;one.</p>
+    </section>
+
+    <section class="fx-section">
+      <h2 class="fx-h">Sources</h2>
+      <ul class="fx-sources">
+        <li><a href="https://www.cs.princeton.edu/courses/archive/spr15/cos426/papers/Reeves83.pdf" target="_blank" rel="noopener">William Reeves, Particle Systems: A&nbsp;Technique for Modeling a&nbsp;Class of&nbsp;Fuzzy Objects</a> (ACM TOG, 1983): the five-step frame loop, mean plus variance, particles as additive point lights, motion-blurred streaks, the Genesis numbers.</li>
+        <li><a href="https://www.cs.ubc.ca/~rbridson/docs/bridson-siggraph2007-curlnoise.pdf" target="_blank" rel="noopener">Bridson, Hourihan and Nordenstam, Curl-Noise for Procedural Fluid Flow</a> (SIGGRAPH 2007): the 2D potential, why plain noise velocity makes sinks, why the curl is divergence-free.</li>
+        <li><a href="https://gafferongames.com/post/integration_basics/" target="_blank" rel="noopener">Glenn Fiedler, Integration Basics</a>: explicit vs semi-implicit Euler, and why the second one stays stable.</li>
+        <li><a href="https://en.wikipedia.org/wiki/Drag_(physics)" target="_blank" rel="noopener">Drag (physics)</a>, Wikipedia: drag proportional to speed at low Reynolds number, to speed squared at high, and terminal velocity.</li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/globalCompositeOperation" target="_blank" rel="noopener">MDN, globalCompositeOperation</a>: <code>lighter</code> (additive) vs <code>source-over</code> (alpha), the same choice as the blend modes here.</li>
+      </ul>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+  Anticipation: present. A tap pulls nearby particles in and chokes emission for 0.1 s before the burst.
+  Attack and recovery: present. Sprites grow in over 60 ms and fade over their life; the burst flash hits in one frame and decays over ~0.3 s.
+  Z axis: present. Each particle has a random depth that scales size and brightness; burst sparks fly toward you, bigger and faster.
+  Changes what it passes over: present. The additive particles light the brick wall and floor; smoke darkens the lit wall behind it.
+  Secondary motion: present. Particles bounce and skid on the floor; bursts throw short-lived sparks.
+  Falloff: present. The wall and floor glow fades with distance from the hot particles.
+  Size matters: present. Drag response is divided by the square root of size, so big puffs drift and small sparks whip about.
+  Alive: present. Random attributes per particle and a curl-noise flow that keeps changing; no two frames repeat.
+  Impact in the frame: present. A burst flashes the room and shakes the view for about 0.2 s.
+  --> */
+  (() => {
+    const embed = new URLSearchParams(location.search).has('embed');
+    const demo = document.getElementById('demo');
+    const canvas = document.getElementById('gl');
+    const note = document.getElementById('note');
+    const playBtn = document.getElementById('play');
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    if (embed) demo.tabIndex = -1;
+
+    // ---------------------------------------------------------------- knobs
+    const KNOBS = [
+      { id: 'rate',    label: 'Rate',             min: 0,    max: 600, step: 1,    value: 300, unit: ' /s' },
+      { id: 'life',    label: 'Lifetime',         min: 0.2,  max: 6,   step: 0.1,  value: 1.6, unit: ' s' },
+      { id: 'speed',   label: 'Speed',            min: 0,    max: 120, step: 1,    value: 10,  unit: ' %/s' },
+      { id: 'spread',  label: 'Spread',           min: 0,    max: 360, step: 1,    value: 30,  unit: '°' },
+      { id: 'radius',  label: 'Emitter radius',   min: 0,    max: 40,  step: 0.5,  value: 4,   unit: ' %' },
+      { id: 'gravity', label: 'Gravity',          min: -80,  max: 140, step: 1,    value: -55, unit: ' %/s²' },
+      { id: 'drag',    label: 'Drag',             min: 0,    max: 5,   step: 0.05, value: 1,   unit: ' /s' },
+      { id: 'turb',    label: 'Turbulence',       min: 0,    max: 80,  step: 1,    value: 30,  unit: ' %/s' },
+      { id: 'tscale',  label: 'Turbulence scale', min: 3,    max: 40,  step: 0.5,  value: 10,  unit: ' %' },
+      { id: 'size',    label: 'Size',             min: 0.2,  max: 9,   step: 0.05, value: 2.2, unit: ' %' },
+      { id: 'grow',    label: 'Size over life',   min: 0.1,  max: 4,   step: 0.05, value: 3.2, unit: ' ×' },
+      { id: 'stretch', label: 'Stretch',          min: 0,    max: 3,   step: 0.05, value: 0,   unit: ' ×' },
+      { id: 'glow',    label: 'Glow',             min: 0,    max: 1,   step: 0.01, value: 1,   unit: '' },
+      { id: 'quad',    label: 'Quadratic drag',   value: 0, toggle: true },
+      { id: 'bare',    label: 'Bare dots',        value: 0, toggle: true },
+    ];
+    // Ramp stops: [t, r, g, b, alpha, additive]
+    const PRESETS = [
+      { name: 'Fire and smoke', ramp: 'white, yellow, orange, red, grey smoke',
+        v: { rate: 300, life: 1.6, speed: 10, spread: 30, radius: 4, gravity: -55, drag: 1, turb: 30, tscale: 10, size: 2.2, grow: 3.2, stretch: 0, glow: 1 },
+        stops: [[0, 1, .85, .6, .04, 1], [.1, 1, .66, .26, .13, 1], [.36, 1, .36, .07, .14, 1], [.52, .7, .16, .04, .1, .7], [.64, .3, .27, .25, .17, 0], [1, .2, .19, .19, 0, 0]] },
+      { name: 'Sparks', ramp: 'white, yellow, orange, dark red',
+        v: { rate: 220, life: 1.5, speed: 70, spread: 50, radius: 1, gravity: 80, drag: 0.4, turb: 6, tscale: 20, size: 0.55, grow: 0.4, stretch: 2, glow: 1 },
+        stops: [[0, 1, 1, .92, 1, 1], [.2, 1, .85, .42, 1, 1], [.6, 1, .42, .1, .9, 1], [1, .6, .08, .02, 0, 1]] },
+      { name: 'Magic', ramp: 'ice white, blue, violet',
+        v: { rate: 200, life: 2.4, speed: 30, spread: 360, radius: 3, gravity: -6, drag: 1.6, turb: 50, tscale: 14, size: 0.8, grow: 0.3, stretch: 1, glow: 1 },
+        stops: [[0, .9, .95, 1, 1, 1], [.25, .45, .7, 1, .9, 1], [.6, .68, .32, 1, .7, 1], [1, .4, .1, .6, 0, 1]] },
+      { name: 'Fountain', ramp: 'pale blue to deep blue, half lit',
+        v: { rate: 320, life: 1.8, speed: 95, spread: 16, radius: 0.5, gravity: 110, drag: 0.2, turb: 3, tscale: 20, size: 0.9, grow: 0.6, stretch: 1.5, glow: 0.4 },
+        stops: [[0, .85, .95, 1, .9, 1], [.5, .5, .75, 1, .7, 1], [1, .3, .5, .9, 0, 1]] },
+      { name: 'Fireflies', ramp: 'yellow-green pulse',
+        v: { rate: 14, life: 5, speed: 6, spread: 180, radius: 25, gravity: -1, drag: 1.5, turb: 30, tscale: 18, size: 0.9, grow: 1, stretch: 0, glow: 1 },
+        stops: [[0, .8, 1, .4, 0, 1], [.15, .85, 1, .45, 1, 1], [.4, .75, 1, .4, .35, 1], [.6, .85, 1, .45, 1, 1], [1, .3, .6, .1, 0, 1]] },
+    ];
+    // Lookup tables: 64 samples × [r, g, b, a, add] per preset
+    const LUT = PRESETS.map(p => {
+      const t = new Float32Array(64 * 5);
+      for (let i = 0; i < 64; i++) {
+        const x = i / 63; let j = 0;
+        while (j < p.stops.length - 2 && x > p.stops[j + 1][0]) j++;
+        const a = p.stops[j], b = p.stops[j + 1], f = Math.min(1, Math.max(0, (x - a[0]) / (b[0] - a[0])));
+        for (let c = 0; c < 5; c++) t[i * 5 + c] = a[c + 1] + (b[c + 1] - a[c + 1]) * f;
+      }
+      return t;
+    });
+
+    const P = {};
+    let preset = 0;
+    const knobsEl = document.getElementById('knobs');
+    const toggleRow = document.getElementById('toggles');
+    for (const k of KNOBS) {
+      if (k.toggle) {
+        const btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 'fx-button'; btn.textContent = k.label;
+        const input = { value: k.value };
+        const show = () => { P[k.id] = +input.value; btn.setAttribute('aria-pressed', String(!!P[k.id])); };
+        btn.onclick = () => { input.value = P[k.id] ? 0 : 1; show(); if (!playing) draw(); };
+        show(); k.input = input; k.show = show;
+        toggleRow.insertBefore(btn, document.getElementById('reset'));
+        continue;
+      }
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.innerHTML = `<span>${k.label}</span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}">`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      const show = () => { P[k.id] = +input.value; out.textContent = P[k.id] + k.unit; };
+      input.addEventListener('input', () => { show(); if (!playing) draw(); });
+      show(); k.input = input; k.show = show;
+      knobsEl.append(row);
+    }
+    const presetsEl = document.getElementById('presets');
+    const presetBtns = PRESETS.map((p, i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'fx-button'; b.textContent = p.name;
+      b.onclick = () => { setPreset(i); if (!playing) draw(); };
+      presetsEl.append(b);
+      return b;
+    });
+    function setPreset(i) {
+      preset = i;
+      for (const k of KNOBS) if (!k.toggle) { k.input.value = PRESETS[i].v[k.id]; k.show(); }
+      presetBtns.forEach((b, j) => b.setAttribute('aria-pressed', String(i === j)));
+      const s = PRESETS[i].stops.map(([t, r, g, b, a]) => {
+        const m = 0.3 + 0.7 * Math.min(1, a * 6);
+        return `rgb(${r * 255 * m | 0} ${g * 255 * m | 0} ${b * 255 * m | 0}) ${t * 100}%`;
+      });
+      document.getElementById('ramp').style.background = `linear-gradient(90deg, ${s.join(', ')})`;
+      document.getElementById('rampName').textContent = PRESETS[i].ramp;
+    }
+    document.getElementById('reset').onclick = () => {
+      for (const k of KNOBS) if (k.toggle) { k.input.value = k.value; k.show(); }
+      setPreset(preset); if (!playing) draw();
+    };
+    setPreset(0);
+
+    // ---------------------------------------------------------- curl noise
+    // Value noise with analytic derivatives; NX, NY hold the last slope.
+    const PERM = new Uint8Array(512), VAL = new Float32Array(256);
+    { let s = 1234567; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
+      const p = [...Array(256).keys()];
+      for (let i = 255; i > 0; i--) { const j = r() * (i + 1) | 0; [p[i], p[j]] = [p[j], p[i]]; }
+      for (let i = 0; i < 512; i++) PERM[i] = p[i & 255];
+      for (let i = 0; i < 256; i++) VAL[i] = r() * 2 - 1; }
+    let NX = 0, NY = 0;
+    function noiseD(x, y) {
+      const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+      const ux = fx * fx * fx * (fx * (fx * 6 - 15) + 10), uy = fy * fy * fy * (fy * (fy * 6 - 15) + 10);
+      const dx = 30 * fx * fx * (fx * (fx - 2) + 1), dy = 30 * fy * fy * (fy * (fy - 2) + 1);
+      const X = ix & 255, Y = iy & 255;
+      const a = VAL[PERM[PERM[X] + Y]], b = VAL[PERM[PERM[X + 1] + Y]];
+      const c = VAL[PERM[PERM[X] + Y + 1]], d = VAL[PERM[PERM[X + 1] + Y + 1]];
+      const k1 = b - a, k2 = c - a, k4 = a - b - c + d;
+      NX = dx * (k1 + k4 * uy); NY = dy * (k2 + k4 * ux);
+    }
+    // Air velocity at (x, y) in noise units: curl of psi = (dpsi/dy, -dpsi/dx).
+    let UX = 0, UY = 0;
+    function curl(x, y, t) {
+      noiseD(x + 0.13 * t, y + 0.37 * t); let gx = NX, gy = NY;   // drifts up with the plume
+      noiseD(x * 2.03 - 0.29 * t + 17.1, y * 2.03 + 0.11 * t + 5.3);
+      gx += NX; gy += NY;     // second octave: twice as fine, half as strong (×2.03 × 0.5)
+      UX = gy * 0.6; UY = -gx * 0.6;
+    }
+
+    // ------------------------------------------------------------ particles
+    const MAX = 6000;
+    const X = new Float32Array(MAX), Y = new Float32Array(MAX), VX = new Float32Array(MAX), VY = new Float32Array(MAX);
+    const AGE = new Float32Array(MAX), LIFE = new Float32Array(MAX), SZ = new Float32Array(MAX), DEP = new Float32Array(MAX);
+    const RAMP = new Uint8Array(MAX), ALIVE = new Uint8Array(MAX);
+    const STRIDE = 9, INST = new Float32Array(MAX * STRIDE);
+    let head = 0, debt = 0, simT = 0;
+    let W = 0, H = 0, U = 1, DPR = 1, floorY = 0;
+    const em = { x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0 };
+    let charge = 0, flash = 0, shake = 0, burstQueued = false;
+
+    function spawn(n, burst) {
+      const sp = Math.max(P.spread, burst ? 160 : 0) * Math.PI / 180;
+      for (let i = 0; i < n; i++) {
+        const j = head; head = (head + 1) % MAX;
+        const r = Math.sqrt(Math.random()) * P.radius * U, ra = Math.random() * 6.2832;
+        X[j] = em.x + Math.cos(ra) * r; Y[j] = em.y + Math.sin(ra) * r;
+        const ang = -Math.PI / 2 + (Math.random() - 0.5) * sp;
+        let dep = burst ? 0.8 + Math.random() * 1.1 : 0.75 + Math.random() * 0.5;
+        let s = P.speed * U * (1 + 0.35 * (Math.random() * 2 - 1));
+        if (burst) s = (s + 18 * U) * 1.6 * Math.sqrt(dep);
+        VX[j] = Math.cos(ang) * s + em.vx * 0.3; VY[j] = Math.sin(ang) * s + em.vy * 0.3;
+        AGE[j] = 0; LIFE[j] = P.life * (1 + 0.3 * (Math.random() * 2 - 1)) * (burst ? 0.8 : 1);
+        SZ[j] = (1 + 0.4 * (Math.random() * 2 - 1)) * dep * (burst ? 0.8 : 1);
+        DEP[j] = dep; RAMP[j] = preset; ALIVE[j] = 1;
+      }
+    }
+
+    const STEP = 1 / 120;
+    function step(dt) {
+      simT += dt;
+      // emitter: a stiff, critically damped spring toward the pointer
+      const k = 260, c = 2 * Math.sqrt(k);
+      em.vx += (k * (em.tx - em.x) - c * em.vx) * dt; em.vy += (k * (em.ty - em.y) - c * em.vy) * dt;
+      em.x += em.vx * dt; em.y += em.vy * dt;
+
+      if (charge > 0) { charge -= dt; if (charge <= 0) { charge = 0; spawn(Math.round(60 + P.rate * 0.3), true); flash = 1; shake = 1; } }
+      debt += P.rate * dt * (charge > 0 ? 0.15 : 1);
+      if (debt >= 1) { const n = Math.floor(debt); debt -= n; spawn(n, false); }
+
+      const g = P.gravity * U, turb = P.turb * U, inv = 1 / (P.tscale * U), quad = P.quad, vref = 1 / (20 * U);
+      const pull = charge > 0, pr2 = (30 * U) ** 2;
+      for (let i = 0; i < MAX; i++) {
+        if (!ALIVE[i]) continue;
+        if ((AGE[i] += dt) >= LIFE[i]) { ALIVE[i] = 0; continue; }
+        let x = X[i], y = Y[i], vx = VX[i], vy = VY[i];
+        curl(x * inv, y * inv, simT);
+        // drag toward the air velocity; bigger particles respond less
+        const kd = P.drag / Math.sqrt(Math.max(0.25, SZ[i] * P.size));
+        let wx = UX * turb - vx, wy = UY * turb - vy;
+        if (quad) { const m = Math.hypot(wx, wy) * vref; wx *= m; wy *= m; }
+        let ax = kd * wx, ay = g + kd * wy;
+        if (pull) { const ex = em.x - x, ey = em.y - y; if (ex * ex + ey * ey < pr2) { ax += ex * 14 - vx * 4; ay += ey * 14 - vy * 4; } }
+        vx += ax * dt; vy += ay * dt;          // semi-implicit Euler: velocity first,
+        x += vx * dt; y += vy * dt;            // then position with the new velocity
+        if (y > floorY) { y = floorY - (y - floorY) * 0.35; vy = -Math.abs(vy) * 0.35; vx *= 0.75; }
+        X[i] = x; Y[i] = y; VX[i] = vx; VY[i] = vy;
+      }
+      flash *= Math.exp(-dt / 0.09);
+      shake *= Math.exp(-dt / 0.07);
+    }
+
+    // ------------------------------------------------------------------- GL
+    // WebGL2: thousands of blended, stretched sprites at DPR 2 plus a per-pixel lit wall.
+    const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, premultipliedAlpha: true });
+    if (!gl) { note.textContent = 'This demo needs WebGL2.'; return; }
+    function program(vs, fs) {
+      const p = gl.createProgram();
+      for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+        const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh);
+        if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+        gl.attachShader(p, sh);
+      }
+      gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+      return p;
+    }
+    const BG = program(`#version 300 es
+    void main(){ vec2 p = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.); gl_Position = vec4(p, 0., 1.); }`,
+    `#version 300 es
+    precision highp float;
+    uniform vec2 uRes, uLight, uShake; uniform float uDpr, uFloor, uU, uFlash; uniform vec3 uCol;
+    out vec4 o;
+    float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+    void main(){
+      vec2 px = vec2(gl_FragCoord.x, uRes.y * uDpr - gl_FragCoord.y) / uDpr - uShake;
+      vec3 alb; float lit;
+      vec2 d = px - uLight;
+      if (px.y < uFloor) {
+        // brick wall a little way behind the emitter
+        vec2 b = vec2(px.x / (uU * 9.), px.y / (uU * 4.2));
+        float row = floor(b.y); b.x += 0.5 * mod(row, 2.);
+        vec2 f = fract(b), id = floor(b);
+        float m = smoothstep(0., .035, f.x) * smoothstep(1., .965, f.x) * smoothstep(0., .08, f.y) * smoothstep(1., .92, f.y);
+        float v = h21(id);
+        alb = mix(vec3(.06, .055, .05), vec3(.20, .12, .09) * (.7 + .6 * v), m);
+        alb *= .85 + .3 * h21(floor(px / 2.));
+        lit = 1. / (1. + dot(d, d) / pow(uU * 30., 2.));
+        lit *= .6 + .4 * smoothstep(uFloor - uU * 40., uFloor, px.y);
+      } else {
+        float z = (px.y - uFloor) / max(1., uRes.y - uFloor);           // 0 at the wall, 1 at you
+        alb = vec3(.16, .14, .13) * (.8 + .4 * h21(floor(px / vec2(3., 1.5))));
+        alb = mix(alb, alb * 1.4, smoothstep(.98, 1., fract(px.x / (uU * 16.) + (px.x - uRes.x * .5) / uU * z * .012)));
+        vec2 e = vec2(d.x, (px.y - uFloor) * 3.5 + (uFloor - uLight.y) * .8);
+        lit = 1.2 / (1. + dot(e, e) / pow(uU * 22., 2.));
+      }
+      vec3 col = alb * (vec3(.12) + uCol * lit * 1.6 + uFlash * (uCol + .3) * .8);
+      vec2 q = px / uRes - .5; col *= 1. - .9 * dot(q, q);
+      o = vec4(col, 1.);
+    }`);
+    const SP = program(`#version 300 es
+    layout(location = 0) in vec2 corner;
+    layout(location = 1) in vec2 aPos;
+    layout(location = 2) in vec2 aDir;
+    layout(location = 3) in float aSize;
+    layout(location = 4) in vec4 aCol;
+    uniform vec2 uRes, uShake;
+    out vec2 vUV; out float vH; out vec4 vCol;
+    void main(){
+      float L = length(aDir);
+      vec2 ax = L > .001 ? aDir / L : vec2(1., 0.), pe = vec2(-ax.y, ax.x);
+      float h = .5 * L / aSize;
+      vec2 c = aPos - aDir * .5 + ax * corner.x * aSize * (1. + h) + pe * corner.y * aSize;
+      vUV = vec2(corner.x * (1. + h), corner.y); vH = h;
+      vCol = aCol / (1. + .6 * h);                  // spread the same light along the streak
+      vec2 p = (c + uShake) / uRes * 2. - 1.;
+      gl_Position = vec4(p.x, -p.y, 0., 1.);
+    }`, `#version 300 es
+    precision mediump float;
+    in vec2 vUV; in float vH; in vec4 vCol; out vec4 o;
+    void main(){
+      float d = length(vec2(max(abs(vUV.x) - vH, 0.), vUV.y));
+      float f = max(0., 1. - d * d); f *= f;
+      o = vCol * f;
+    }`);
+    const UB = {}, US = {};
+    for (const n of ['uRes', 'uLight', 'uShake', 'uDpr', 'uFloor', 'uU', 'uFlash', 'uCol']) UB[n] = gl.getUniformLocation(BG, n);
+    for (const n of ['uRes', 'uShake']) US[n] = gl.getUniformLocation(SP, n);
+    const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    const ibuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, ibuf);
+    gl.bufferData(gl.ARRAY_BUFFER, INST.byteLength, gl.DYNAMIC_DRAW);
+    [[1, 2, 0], [2, 2, 2], [3, 1, 4], [4, 4, 5]].forEach(([loc, n, off]) => {
+      gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, gl.FLOAT, false, STRIDE * 4, off * 4); gl.vertexAttribDivisor(loc, 1);
+    });
+    const emptyVao = gl.createVertexArray();
+
+    const light = { r: 0, g: 0, b: 0, x: 0, y: 0 };
+    function draw() {
+      if (!W) return;
+      // build instances oldest first, and sum the light the hot ones give off
+      let n = 0, lr = 0, lg = 0, lb = 0, lx = 0, ly = 0, lw = 0;
+      const bare = P.bare, shutter = P.stretch / 30, base = P.size * U, minS = 0.75;
+      for (let c = 0; c < MAX; c++) {
+        const i = (head + c) % MAX;
+        if (!ALIVE[i]) continue;
+        const t = AGE[i] / LIFE[i], L = LUT[RAMP[i]], q = Math.min(63, t * 63 | 0) * 5;
+        let s, r, g, b, a, out;
+        if (bare) { s = 0.45 * U; r = g = b = a = 0.8; out = 0.8; }
+        else {
+          const add = L[q + 4] * P.glow, dep = DEP[i];
+          a = L[q + 3] * Math.min(1.4, 0.6 + 0.5 * dep);
+          s = base * SZ[i] * (1 + (P.grow - 1) * Math.sqrt(t)) * Math.min(1, AGE[i] / 0.06);
+          r = L[q] * a; g = L[q + 1] * a; b = L[q + 2] * a; out = a * (1 - add);
+          const e = add * a; lr += L[q] * e; lg += L[q + 1] * e; lb += L[q + 2] * e;
+          lx += X[i] * e; ly += Y[i] * e; lw += e;
+        }
+        if (s < minS) { const k = (s / minS) ** 2; r *= k; g *= k; b *= k; out *= k; s = minS; }
+        const o = n * STRIDE;
+        INST[o] = X[i]; INST[o + 1] = Y[i];
+        INST[o + 2] = bare ? 0 : VX[i] * shutter; INST[o + 3] = bare ? 0 : VY[i] * shutter;
+        INST[o + 4] = s; INST[o + 5] = r; INST[o + 6] = g; INST[o + 7] = b; INST[o + 8] = out;
+        n++;
+      }
+      const gain = bare ? 0 : 1 / 30;
+      const kL = 0.25;
+      light.r += (Math.min(1.6, lr * gain) - light.r) * kL; light.g += (Math.min(1.6, lg * gain) - light.g) * kL; light.b += (Math.min(1.6, lb * gain) - light.b) * kL;
+      if (lw > 1e-3) { light.x += (lx / lw - light.x) * 0.3; light.y += (ly / lw - light.y) * 0.3; }
+      else { light.x = em.x; light.y = em.y; }
+      const sx = shake * U * 0.9 * Math.sin(simT * 97), sy = shake * U * 0.9 * Math.sin(simT * 131 + 1);
+
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.disable(gl.BLEND);
+      gl.useProgram(BG); gl.bindVertexArray(emptyVao);
+      gl.uniform2f(UB.uRes, W, H); gl.uniform1f(UB.uDpr, DPR); gl.uniform1f(UB.uFloor, floorY); gl.uniform1f(UB.uU, U);
+      gl.uniform2f(UB.uLight, light.x, light.y); gl.uniform2f(UB.uShake, sx, sy);
+      gl.uniform1f(UB.uFlash, bare ? 0 : flash); gl.uniform3f(UB.uCol, light.r, light.g, light.b);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (n) {
+        gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.useProgram(SP); gl.bindVertexArray(vao);
+        gl.uniform2f(US.uRes, W, H); gl.uniform2f(US.uShake, sx, sy);
+        gl.bindBuffer(gl.ARRAY_BUFFER, ibuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, INST, 0, n * STRIDE);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+      }
+    }
+
+    // ------------------------------------------------------------- autopilot
+    // Embed: the emitter wanders in a loop, bursts every 1.5 s, and cycles presets every 3 s.
+    let autoT = 0, nextBurst = 0.5, user = false;
+    function home() { em.tx = W * 0.5; em.ty = H * 0.64; }
+    function auto(dt) {
+      autoT += dt;
+      if (embed) {
+        const p = Math.floor(autoT / 3) % PRESETS.length;
+        if (p !== preset) setPreset(p);
+        em.tx = W * (0.5 + 0.2 * Math.sin(autoT * 0.9));
+        em.ty = H * (0.62 + 0.06 * Math.sin(autoT * 1.7));
+      }
+      if (!user && autoT >= nextBurst) { burst(); nextBurst = autoT + (embed ? 1.5 : 1e9); }
+    }
+    function burst() { charge = 0.1; }
+
+    function resize() {
+      const r = demo.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const first = !W;
+      DPR = Math.min(2, devicePixelRatio || 1);
+      const sx = first ? 1 : r.width / W, sy = first ? 1 : r.height / H;
+      W = r.width; H = r.height; U = H / 100; floorY = H * 0.84;
+      canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+      if (first) {
+        home(); em.x = em.tx; em.y = em.ty;
+        // warm up so the first frame, and the reduced-motion still, already has a fire going
+        for (let t = 0; t < 2; t += STEP) step(STEP);
+      } else {
+        for (let i = 0; i < MAX; i++) { X[i] *= sx; Y[i] *= sy; }
+        em.x *= sx; em.y *= sy; em.tx *= sx; em.ty *= sy;
+      }
+      draw();
+    }
+    new ResizeObserver(resize).observe(demo);
+
+    // ---------------------------------------------------------------- input
+    let down = null;
+    const toLocal = (e) => { const r = demo.getBoundingClientRect(); return [e.clientX - r.left, Math.min(floorY - U, e.clientY - r.top)]; };
+    demo.addEventListener('pointerdown', (e) => {
+      if (embed) return;
+      demo.setPointerCapture(e.pointerId); demo.classList.add('dragging');
+      user = true; down = { x: e.clientX, y: e.clientY, moved: false };
+      [em.tx, em.ty] = toLocal(e);
+    });
+    demo.addEventListener('pointermove', (e) => {
+      if (!down || !demo.hasPointerCapture(e.pointerId)) return;
+      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) down.moved = true;
+      [em.tx, em.ty] = toLocal(e);
+      if (!playing) draw();
+    });
+    const up = () => {
+      if (!down) return;
+      demo.classList.remove('dragging');
+      if (!down.moved) { burst(); if (!playing) { playing = true; sync(); } }
+      down = null;
+    };
+    demo.addEventListener('pointerup', up);
+    demo.addEventListener('pointercancel', () => { down = null; demo.classList.remove('dragging'); });
+    demo.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); burst(); } });
+
+    // ----------------------------------------------------------- clock loop
+    let playing = !reduce.matches, rafId = 0, last = 0, acc = 0;
+    function frame(now) {
+      rafId = 0;
+      if (!playing || document.hidden) return;
+      const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
+      auto(dt);
+      acc += dt;
+      while (acc >= STEP) { step(STEP); acc -= STEP; }
+      draw();
+      rafId = requestAnimationFrame(frame);
+    }
+    function sync() {
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed', String(playing));
+      cancelAnimationFrame(rafId); rafId = 0;
+      if (playing && !document.hidden) { last = performance.now(); rafId = requestAnimationFrame(frame); }
+    }
+    playBtn.onclick = () => { playing = !playing; sync(); };
+    document.addEventListener('visibilitychange', sync);
+    reduce.addEventListener('change', () => { if (reduce.matches) { playing = false; sync(); } });
+    if (embed) window.addEventListener('message', (e) => {
+      if (e.source !== window.parent) return;
+      if (e.data?.fx === 'play' || e.data?.fx === 'pause') { playing = e.data.fx === 'play'; sync(); }
+    });
+    sync();
+  })();
+  </script>
+</body>
+
+</html>
