@@ -12,7 +12,10 @@
   <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
   <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
   <link rel="stylesheet" href="../../styles.css" />
-  <link rel="stylesheet" href="fx.css?v=3" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=6" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
   <style>
     #demo { background: radial-gradient(120% 90% at 50% 40%, #1c1f27 0%, #0d0d0f 70%); cursor: pointer; }
     .sg-shake, .sg-grid { position: absolute; inset: 0; }
@@ -46,7 +49,7 @@
 </head>
 
 <body>
-  <main class="fx-shell">
+  <main class="fx-shell fx-page">
     <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
 
     <p class="fx-kicker">fx 05 · Web motion</p>
@@ -84,77 +87,113 @@
 
     <div class="fx-controls" id="knobs"></div>
 
-    <section class="fx-section">
+    <section class="fx-section" id="cooking">
       <h2 class="fx-h">Cooking advice</h2>
       <div class="fx-cook">
-        <div>
-          <p class="fx-cook-label">Looks good</p>
-          <ul>
-            <li>A&nbsp;<strong>list or grid appearing</strong>: cards fading in one after another, top to bottom, in the order you’d read them.</li>
-            <li>A&nbsp;<strong>ripple from the touch point</strong>: tiles near your finger react first, so the response clearly comes from what you did.</li>
-            <li>A&nbsp;<strong>reveal or onboarding step</strong> where the order is the message: title, then picture, then button.</li>
-            <li>Small per-step delays and a&nbsp;short total, so the group still reads as one gesture, not a&nbsp;queue.</li>
-          </ul>
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">4</span></p>
+          <ol class="fx-tips">
+            <li><p>A&nbsp;<strong>list or grid appearing</strong>: cards fading in one after another, top to bottom, in the order you’d read them.</p></li>
+            <li><p>A&nbsp;<strong>ripple from the touch point</strong>: tiles near your finger react first, so the response clearly comes from what you did.</p></li>
+            <li><p>A&nbsp;<strong>reveal or onboarding step</strong> where the order is the message: title, then picture, then button.</p></li>
+            <li><p>Small per-step delays and a&nbsp;short total, so the group still reads as one gesture, not a&nbsp;queue.</p></li>
+          </ol>
         </div>
-        <div>
-          <p class="fx-cook-label">Looks bad</p>
-          <ul>
-            <li>Long lists: with a&nbsp;fixed step, the 40th item waits 40 steps. Cap the total, or stagger only the first few.</li>
-            <li>Things people do all day (opening a&nbsp;menu, switching tabs). The cascade is charming once and slow the hundredth time.</li>
-            <li>When the order means nothing. A&nbsp;random cascade reads as flicker, not as a&nbsp;wave.</li>
-            <li>Big per-step delays. The group falls apart into separate animations and people wait for the last one before they can act.</li>
-          </ul>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">4</span></p>
+          <ol class="fx-tips">
+            <li><p>Long lists: with a&nbsp;fixed step, the 40th item waits 40 steps. Cap the total, or stagger only the first few.</p></li>
+            <li><p>Things people do all day (opening a&nbsp;menu, switching tabs). The cascade is charming once and slow the hundredth time.</p></li>
+            <li><p>When the order means nothing. A&nbsp;random cascade reads as flicker, not as a&nbsp;wave.</p></li>
+            <li><p>Big per-step delays. The group falls apart into separate animations and people wait for the last one before they can act.</p></li>
+          </ol>
         </div>
       </div>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="how">
       <h2 class="fx-h">What’s going on</h2>
-      <p><strong>Simplest version.</strong> Every item plays the same animation. The only thing that changes is when it starts. Item 0 starts now, item 1 starts a&nbsp;moment later, item 2 a&nbsp;moment after that. That fixed gap is the <strong>step delay</strong>.</p>
-      <p><strong>Why it feels right.</strong> No law of physics makes interfaces do this. Stagger copies two things you see in the real world. First, a&nbsp;push does not reach everything at once: a&nbsp;wave is a&nbsp;disturbance that can only travel at a&nbsp;finite speed, so nearby things respond before distant ones. Second, animators noticed long ago that loosely connected parts of a&nbsp;body don’t start and stop together. Disney’s principles call this <strong>overlapping action</strong> (parts moving at different rates) and <strong>follow through</strong> (parts that keep moving after the main body stops). A group that moves in perfect lockstep looks like one stiff object.</p>
-      <p><strong>It also points.</strong> The order of the cascade tells the eye where to look first: down the list in reading order, or outward from the thing you just touched.</p>
-      <p><strong>Add a&nbsp;distance.</strong> In a&nbsp;list, “a moment later” just means “one more index”. In a&nbsp;grid you pick an&nbsp;origin and give each tile a&nbsp;distance <code>d</code> from it: the straight-line distance (circles spread out), the number of grid steps (diamonds spread out), or the gap in list index (a&nbsp;reading-order sweep). Then multiply by the step delay.</p>
-      <div class="fx-math">delay_i = Δ · d_i                  Δ = step delay, d_i = distance from origin
-total   = max(delay_i) + duration  when the last item finishes</div>
-      <p><strong>The wave speed.</strong> If neighbouring items sit <code>s</code> pixels apart and each step adds <code>Δ</code> milliseconds, the front moves <code>s</code> pixels every <code>Δ</code> ms. A&nbsp;smaller step is a&nbsp;faster wave.</p>
-      <div class="fx-math">front speed = s / Δ                e.g. 64 px apart, Δ = 40 ms → 1.6 px per ms</div>
-      <p><strong>Bend the spacing.</strong> Divide each distance by the largest one so it runs from 0 to 1, then raise it to a&nbsp;power <code>p</code> before scaling back. At <code>p = 1</code> the gaps are even. Below 1, the gaps are wide near the origin and shrink toward the far edge, so the front leaves slowly and speeds up. Above 1, the near items start almost together and the gaps grow, so the front bursts out and then slows down. The total time is the same either way.</p>
-      <div class="fx-math">u_i     = d_i / d_max              0 at the origin, 1 for the farthest item
-delay_i = Δ · d_max · u_i^p</div>
-      <p><strong>Cap the total.</strong> To promise the whole thing ends within <code>C</code> ms, shrink every delay by the same factor so the last item still finishes on time. Order and shape stay the same; only the wave gets faster.</p>
-      <div class="fx-math">k       = min(1, (C − duration) / max(delay_i))
-delay_i ← k · delay_i</div>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+      <p>Every item plays the same animation. The only thing that changes is when it starts. Item 0 starts now, item 1 starts a&nbsp;moment later, item 2 a&nbsp;moment after that. That fixed gap is the <strong>step delay</strong>.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Why it feels right</h3>
+      <p>No law of physics makes interfaces do this. Stagger copies two things you see in the real world. First, a&nbsp;push does not reach everything at once: a&nbsp;wave is a&nbsp;disturbance that can only travel at a&nbsp;finite speed, so nearby things respond before distant ones. Second, animators noticed long ago that loosely connected parts of a&nbsp;body don’t start and stop together. Disney’s principles call this <strong>overlapping action</strong> (parts moving at different rates) and <strong>follow through</strong> (parts that keep moving after the main body stops). A group that moves in perfect lockstep looks like one stiff object.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">It also points</h3>
+      <p>The order of the cascade tells the eye where to look first: down the list in reading order, or outward from the thing you just touched.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Add a&nbsp;distance</h3>
+      <p>In a&nbsp;list, “a moment later” just means “one more index”. In a&nbsp;grid you pick an&nbsp;origin and give each tile a&nbsp;distance <span class="tex">d</span> from it: the straight-line distance (circles spread out), the number of grid steps (diamonds spread out), or the gap in list index (a&nbsp;reading-order sweep). Then multiply by the step delay.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq"><div class="tex-d">\text{delay}_i = \Delta\cdot d_i</div><p><span class="tex">\Delta</span> = step delay, <span class="tex">d_i</span> = distance from origin.</p></div>
+  <div class="fx-eq is-result"><div class="tex-d">\text{total} = \max_i(\text{delay}_i) + \text{duration}</div><p>When the last item finishes.</p></div>
+</div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">The wave speed</h3>
+      <p>If neighbouring items sit <span class="tex">s</span> pixels apart and each step adds <span class="tex">Δ</span> milliseconds, the front moves <span class="tex">s</span> pixels every <span class="tex">Δ</span> ms. A&nbsp;smaller step is a&nbsp;faster wave.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq is-result"><div class="tex-d">\text{front speed} = \frac{s}{\Delta}</div><p>E.g. 64 px apart, <span class="tex">\Delta</span> = 40 ms → 1.6 px per ms.</p></div>
+</div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Bend the spacing</h3>
+      <p>Divide each distance by the largest one so it runs from 0 to 1, then raise it to a&nbsp;power <span class="tex">p</span> before scaling back. At <code>p = 1</code> the gaps are even. Below 1, the gaps are wide near the origin and shrink toward the far edge, so the front leaves slowly and speeds up. Above 1, the near items start almost together and the gaps grow, so the front bursts out and then slows down. The total time is the same either way.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq"><div class="tex-d">u_i = \frac{d_i}{d_{\max}}</div><p>0 at the origin, 1 for the farthest item.</p></div>
+  <div class="fx-eq is-result"><div class="tex-d">\text{delay}_i = \Delta\cdot d_{\max}\cdot u_i^{\,p}</div></div>
+</div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Cap the total</h3>
+      <p>To promise the whole thing ends within <span class="tex">C</span> ms, shrink every delay by the same factor so the last item still finishes on time. Order and shape stay the same; only the wave gets faster.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq"><div class="tex-d">k = \min\!\left(1,\ \frac{C - \text{duration}}{\max_i \text{delay}_i}\right)</div></div>
+  <div class="fx-eq is-result"><div class="tex-d">\text{delay}_i \leftarrow k\cdot\text{delay}_i</div></div>
+</div>
       <p>Libraries wrap this up for you. Motion’s <code>stagger()</code>, for example, takes the step and options for where to start (<code>from: "first" | "center" | "last" | "edges" | "random"</code> or an&nbsp;index), a&nbsp;<code>grid</code> to measure two-dimensional distance, and an&nbsp;<code>ease</code> that redistributes the delays like the curve above. In plain JavaScript, the Web Animations API’s <code>element.animate(keyframes, { duration, delay })</code> is enough: compute <code>delay</code> per element.</p>
-      <p><strong>What the demo actually computes.</strong> Exactly the delays above, then one <code>element.animate()</code> call per tile with that delay. Nothing is simulated; the tile motion is a&nbsp;hand-tuned keyframe shape, an&nbsp;art model. Each tile sinks back a&nbsp;little (anticipation), pops toward you with a&nbsp;tilt led by the edge nearest the origin while its shadow spreads and it brightens, dips past rest and settles. Farther tiles get a&nbsp;smaller kick (<code>lift_i</code> below) and a&nbsp;slightly longer motion (up to 25% longer), so the far edge feels like an&nbsp;echo of the hit. The click also flashes at the origin and gives the stage a&nbsp;short decaying shake. The faint ring behind the tiles is drawn where the front should be at each moment. Animations are additive, so clicking again mid-ripple stacks a&nbsp;second wave on the first.</p>
-      <div class="fx-math">delay_i ← 0               “No stagger”: same tiles, all at once
-dur_i   = D · (1 + 0.25 · u_i)
-lift_i  = A · (1 − F · u_i)</div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+      <p>Exactly the delays above, then one <code>element.animate()</code> call per tile with that delay. Nothing is simulated; the tile motion is a&nbsp;hand-tuned keyframe shape, an&nbsp;art model. Each tile sinks back a&nbsp;little (anticipation), pops toward you with a&nbsp;tilt led by the edge nearest the origin while its shadow spreads and it brightens, dips past rest and settles. Farther tiles get a&nbsp;smaller kick (<code>lift_i</code> below) and a&nbsp;slightly longer motion (up to 25% longer), so the far edge feels like an&nbsp;echo of the hit. The click also flashes at the origin and gives the stage a&nbsp;short decaying shake. The faint ring behind the tiles is drawn where the front should be at each moment. Animations are additive, so clicking again mid-ripple stacks a&nbsp;second wave on the first.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq"><div class="tex-d">\text{delay}_i \leftarrow 0</div><p>“No stagger”: same tiles, all at once.</p></div>
+  <div class="fx-eq"><div class="tex-d">\text{dur}_i = D\,(1 + 0.25\,u_i)</div></div>
+  <div class="fx-eq"><div class="tex-d">\text{lift}_i = A\,(1 - F u_i)</div></div>
+</div>
+        </li>
+      </ol>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="knob-notes">
       <h2 class="fx-h">Knobs</h2>
       <table class="fx-table">
         <thead><tr><th>Knob</th><th>What changes on screen</th><th>Real-world cause</th></tr></thead>
         <tbody>
-          <tr><td>Step delay <code>Δ</code></td><td>The gap between neighbours. Small is a&nbsp;fast wave, large is a&nbsp;slow queue. 0 is the same as “No stagger”.</td><td>How fast the push travels through the material: front speed is spacing / <code>Δ</code>.</td></tr>
-          <tr><td>Tile duration <code>D</code></td><td>How long each tile’s own sink-pop-settle takes.</td><td>How stiff and heavy each piece is: light, stiff things snap back quickly.</td></tr>
-          <tr><td>Amplitude <code>A</code></td><td>How far tiles lift toward you at the origin.</td><td>How hard the hit was.</td></tr>
-          <tr><td>Falloff <code>F</code></td><td>How much weaker the far tiles react. 0 is equal everywhere, 1 is nothing at the far edge.</td><td>Energy spreads out and is lost as a&nbsp;wave travels, so distant things move less.</td></tr>
-          <tr><td>Delay curve <code>p</code></td><td>1 is even spacing. Below 1 the front leaves slowly and speeds up; above 1 it bursts out and slows down.</td><td>No direct one. A wave that speeds up or slows down as it spreads; mostly a&nbsp;taste choice.</td></tr>
-          <tr><td>Total time cap <code>C</code></td><td>With “Cap total time” on, all delays shrink so the last tile finishes by <code>C</code> ms.</td><td>None. It’s a&nbsp;design budget: the user shouldn’t wait for the decoration.</td></tr>
+          <tr><td>Step delay <span class="tex">Δ</span></td><td>The gap between neighbours. Small is a&nbsp;fast wave, large is a&nbsp;slow queue. 0 is the same as “No stagger”.</td><td>How fast the push travels through the material: front speed is spacing / <span class="tex">Δ</span>.</td></tr>
+          <tr><td>Tile duration <span class="tex">D</span></td><td>How long each tile’s own sink-pop-settle takes.</td><td>How stiff and heavy each piece is: light, stiff things snap back quickly.</td></tr>
+          <tr><td>Amplitude <span class="tex">A</span></td><td>How far tiles lift toward you at the origin.</td><td>How hard the hit was.</td></tr>
+          <tr><td>Falloff <span class="tex">F</span></td><td>How much weaker the far tiles react. 0 is equal everywhere, 1 is nothing at the far edge.</td><td>Energy spreads out and is lost as a&nbsp;wave travels, so distant things move less.</td></tr>
+          <tr><td>Delay curve <span class="tex">p</span></td><td>1 is even spacing. Below 1 the front leaves slowly and speeds up; above 1 it bursts out and slows down.</td><td>No direct one. A wave that speeds up or slows down as it spreads; mostly a&nbsp;taste choice.</td></tr>
+          <tr><td>Total time cap <span class="tex">C</span></td><td>With “Cap total time” on, all delays shrink so the last tile finishes by <span class="tex">C</span> ms.</td><td>None. It’s a&nbsp;design budget: the user shouldn’t wait for the decoration.</td></tr>
         </tbody>
       </table>
       <p style="margin-top: 0.75rem; color: var(--muted); font-size: 0.8125rem;">The defaults are my rule of thumb, not a&nbsp;standard: keep the step small (tens of ms), keep the total short on anything people do often, and in lists stagger only the first handful of items.</p>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="sources">
       <h2 class="fx-h">Sources</h2>
-      <ul class="fx-sources">
-        <li><a href="https://en.wikipedia.org/wiki/Twelve_basic_principles_of_animation" target="_blank" rel="noopener">Twelve basic principles of animation</a>, Wikipedia: Johnston and Thomas, <em>The Illusion of Life</em> (1981); anticipation, follow through and overlapping action.</li>
-        <li><a href="https://en.wikipedia.org/wiki/Wave" target="_blank" rel="noopener">Wave</a>, Wikipedia: a&nbsp;wave as a&nbsp;response to effects that can only propagate at a&nbsp;finite speed.</li>
-        <li><a href="https://motion.dev/docs/stagger" target="_blank" rel="noopener">Motion, stagger</a>: the usual library options (<code>from</code>, <code>grid</code>, <code>ease</code>, <code>startDelay</code>).</li>
-        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Element/animate" target="_blank" rel="noopener">MDN, Element.animate()</a> and <a href="https://developer.mozilla.org/en-US/docs/Web/API/KeyframeEffect/KeyframeEffect" target="_blank" rel="noopener">KeyframeEffect options</a>: <code>delay</code>, <code>duration</code>, <code>easing</code>, <code>composite: "add"</code>.</li>
-      </ul>
+      <ol class="fx-refs">
+        <li><a href="https://en.wikipedia.org/wiki/Twelve_basic_principles_of_animation" target="_blank" rel="noopener">Twelve basic principles of animation</a><span class="fx-src-host">en.wikipedia.org</span><p>Johnston and Thomas, <em>The Illusion of Life</em> (1981); anticipation, follow through and overlapping action.</p></li>
+        <li><a href="https://en.wikipedia.org/wiki/Wave" target="_blank" rel="noopener">Wave</a><span class="fx-src-host">en.wikipedia.org</span><p>A&nbsp;wave as a&nbsp;response to effects that can only propagate at a&nbsp;finite speed.</p></li>
+        <li><a href="https://motion.dev/docs/stagger" target="_blank" rel="noopener">Motion, stagger</a><span class="fx-src-host">motion.dev</span><p>The usual library options (<code>from</code>, <code>grid</code>, <code>ease</code>, <code>startDelay</code>).</p></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Element/animate" target="_blank" rel="noopener">MDN, Element.animate()</a><span class="fx-src-host">developer.mozilla.org</span><p>And <a href="https://developer.mozilla.org/en-US/docs/Web/API/KeyframeEffect/KeyframeEffect" target="_blank" rel="noopener">KeyframeEffect options</a>: <code>delay</code>, <code>duration</code>, <code>easing</code>, <code>composite: "add"</code>.</p></li>
+      </ol>
     </section>
   </main>
 

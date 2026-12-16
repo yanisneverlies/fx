@@ -13,7 +13,7 @@
   <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
   <link rel="stylesheet" href="../../styles.css" />
   <link rel="stylesheet" href="vendor/katex/katex.min.css" />
-  <link rel="stylesheet" href="fx.css?v=4" />
+  <link rel="stylesheet" href="fx.css?v=6" />
   <script defer src="vendor/katex/katex.min.js"></script>
   <script defer src="fx-page.js"></script>
 </head>
@@ -45,19 +45,19 @@
         <div class="fx-verdict is-good">
           <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">4</span></p>
           <ol class="fx-tips">
-            <li><p><strong>Fine detail and straight edges.</strong> Poles, skylines, text on a&nbsp;sign, a&nbsp;grid. Straight lines are what make the bend visible.</p></li>
-            <li><p><strong>Tied to a&nbsp;source.</strong> Above a&nbsp;road, a&nbsp;flame, an&nbsp;exhaust, a&nbsp;hot card. Strong at the source, fading away from it.</p><button class="fx-try" type="button" data-preset="source">Show me</button></li>
-            <li><p><strong>Small and slow.</strong> 2–5&nbsp;px of&nbsp;push, large blobs, a&nbsp;lazy rise. Real shimmer is subtle.</p><button class="fx-try" type="button" data-preset="subtle">Show me</button></li>
-            <li><p><strong>A&nbsp;short burst.</strong> For a&nbsp;state change (“overheated”, a&nbsp;rocket firing), then gone.</p><button class="fx-try" type="button" data-preset="burst">Show me</button></li>
+            <li><p><strong class="lead">Fine detail and straight edges.</strong> Poles, skylines, text on a&nbsp;sign, a&nbsp;grid. Straight lines are what make the bend visible.</p></li>
+            <li><p><strong class="lead">Tied to a&nbsp;source.</strong> Above a&nbsp;road, a&nbsp;flame, an&nbsp;exhaust, a&nbsp;hot card. Strong at the source, fading away from it.</p><button class="fx-try" type="button" data-preset="source">Show me</button></li>
+            <li><p><strong class="lead">Small and slow.</strong> 2–5&nbsp;px of&nbsp;push, large blobs, a&nbsp;lazy rise. Real shimmer is subtle.</p><button class="fx-try" type="button" data-preset="subtle">Show me</button></li>
+            <li><p><strong class="lead">A&nbsp;short burst.</strong> For a&nbsp;state change (“overheated”, a&nbsp;rocket firing), then gone.</p><button class="fx-try" type="button" data-preset="burst">Show me</button></li>
           </ol>
         </div>
         <div class="fx-verdict is-bad">
           <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">4</span></p>
           <ol class="fx-tips">
-            <li><p><strong>Flat colour or soft gradients.</strong> Nothing to bend, so it’s either invisible or just looks like noise. Watch the plain sky in the demo: it never moves.</p></li>
-            <li><p><strong>Over text someone has to&nbsp;read.</strong> The sign by the road is the test: if you have to squint, it’s too much.</p><button class="fx-try" type="button" data-preset="text">Show me</button></li>
-            <li><p><strong>Same strength everywhere.</strong> With no falloff it reads as a&nbsp;bumpy glass filter, not hot air.</p><button class="fx-try" type="button" data-preset="flat">Show me</button></li>
-            <li><p><strong>Fast and small-scale.</strong> It turns into water or a&nbsp;broken TV. Full-screen and always on, it can make people queasy, so honour reduced&nbsp;motion.</p><button class="fx-try" type="button" data-preset="fizz">Show me</button></li>
+            <li><p><strong class="lead">Flat colour or soft gradients.</strong> Nothing to bend, so it’s either invisible or just looks like noise. Watch the plain sky in the demo: it never moves.</p></li>
+            <li><p><strong class="lead">Over text someone has to&nbsp;read.</strong> The sign by the road is the test: if you have to squint, it’s too much.</p><button class="fx-try" type="button" data-preset="text">Show me</button></li>
+            <li><p><strong class="lead">Same strength everywhere.</strong> With no falloff it reads as a&nbsp;bumpy glass filter, not hot air.</p><button class="fx-try" type="button" data-preset="flat">Show me</button></li>
+            <li><p><strong class="lead">Fast and small-scale.</strong> It turns into water or a&nbsp;broken TV. Full-screen and always on, it can make people queasy, so honour reduced&nbsp;motion.</p><button class="fx-try" type="button" data-preset="fizz">Show me</button></li>
           </ol>
         </div>
       </div>

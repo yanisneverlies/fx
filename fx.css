@@ -569,7 +569,7 @@ code {
   font-variant-numeric: tabular-nums;
 }
 .fx-tips p { font-size: 0.875rem !important; line-height: 1.55 !important; }
-.fx-tips strong { display: block; margin-bottom: 0.1rem; font-size: 0.9375rem; }
+.fx-tips strong.lead { display: block; margin-bottom: 0.1rem; font-size: 0.9375rem; }
 
 .fx-try {
   margin-top: 0.1rem;
@@ -710,3 +710,16 @@ code {
 .fx-tips, .fx-steps, .fx-refs { list-style: none; padding: 0; margin-left: 0; }
 .fx-tips li { grid-template-columns: 1fr; }
 .fx-try { justify-self: start; margin-top: 0; }
+.fx-eq.is-long, .fx-eq:not(:has(> p)), .fx-eq.is-text, .fx-eq.is-code { grid-template-columns: 1fr; }
+.fx-eq.is-text > p { color: var(--soft) !important; font-size: 0.875rem !important; }
+.fx-eq.is-code pre { margin: 0; color: var(--text); font: 0.8125rem/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre; overflow-x: auto; }
+.fx-page .fx-math { box-shadow: inset 0 0 0 1px var(--line); border-radius: 12px; white-space: pre; }
+.fx-step > .fx-table, .fx-step > table, .fx-step > div:not(.fx-eqs) { margin-top: 0.75rem; }
+.fx-step .fx-eqs + p, .fx-step p + p { margin-top: 0.75rem; }
+.fx-tips p .tex, .fx-refs .tex { font-size: 0.95em; }
+@media (max-width: 40rem) {
+  .fx-step { padding-left: 2.25rem; }
+  .fx-step::before { width: 1.5rem; height: 1.5rem; font-size: 0.6875rem; }
+  .fx-step::after { left: calc(0.75rem - 0.5px); top: 1.6rem; }
+  .fx-eq { padding: 0.8rem 0.9rem; }
+}

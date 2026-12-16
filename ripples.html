@@ -11,7 +11,10 @@
   <link rel="icon" href="../../favicon.ico" sizes="any" />
   <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="../../styles.css" />
-  <link rel="stylesheet" href="fx.css?v=3" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=6" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
   <style>
     #demo { cursor: crosshair; touch-action: none; }
     #demo:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
@@ -26,7 +29,7 @@
 </head>
 
 <body>
-  <main class="fx-shell">
+  <main class="fx-shell fx-page">
     <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
 
     <p class="fx-kicker">fx 08 · VFX</p>
@@ -46,72 +49,99 @@
 
     <div class="fx-controls" id="knobs"></div>
 
-    <section class="fx-section">
+    <section class="fx-section" id="cooking">
       <h2 class="fx-h">Cooking advice</h2>
       <div class="fx-cook">
-        <div>
-          <p class="fx-cook-label">Looks good</p>
-          <ul>
-            <li>Over <strong>straight lines</strong>. Drop a&nbsp;pebble on the nose of&nbsp;a&nbsp;koi and watch the seams in the tiles beside&nbsp;it.</li>
-            <li>On a&nbsp;dark floor with one bright patch of&nbsp;sky. Leave room for a&nbsp;thin white glint on one side of&nbsp;the ring.</li>
-            <li>Two taps a&nbsp;hand’s width apart, half a&nbsp;second apart. Watch the rings pass right through each other.</li>
-            <li>For a&nbsp;wake, drag faster than the rings spread. Turn wave speed down to 15% per second and try the same stroke again.</li>
-          </ul>
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">4</span></p>
+          <ol class="fx-tips">
+            <li><p>Over <strong>straight lines</strong>. Drop a&nbsp;pebble on the nose of&nbsp;a&nbsp;koi and watch the seams in the tiles beside&nbsp;it.</p></li>
+            <li><p>On a&nbsp;dark floor with one bright patch of&nbsp;sky. Leave room for a&nbsp;thin white glint on one side of&nbsp;the ring.</p></li>
+            <li><p>Two taps a&nbsp;hand’s width apart, half a&nbsp;second apart. Watch the rings pass right through each other.</p></li>
+            <li><p>For a&nbsp;wake, drag faster than the rings spread. Turn wave speed down to 15% per second and try the same stroke again.</p></li>
+          </ol>
         </div>
-        <div>
-          <p class="fx-cook-label">Looks bad</p>
-          <ul>
-            <li>On a&nbsp;flat fill with the light turned down. You can shift a&nbsp;blue pixel as far as you like and still get the same blue.</li>
-            <li>Too much refraction. If a&nbsp;tile folds over the next one, back off until the seam moves just a&nbsp;few pixels as the ring passes.</li>
-            <li>Tiny drops on a&nbsp;coarse grid. The rings start to look square. Widen the drop or give it more cells.</li>
-            <li>Constant rain with damping near zero. Every old wave is still bouncing about when the next one arrives.</li>
-          </ul>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">4</span></p>
+          <ol class="fx-tips">
+            <li><p>On a&nbsp;flat fill with the light turned down. You can shift a&nbsp;blue pixel as far as you like and still get the same blue.</p></li>
+            <li><p>Too much refraction. If a&nbsp;tile folds over the next one, back off until the seam moves just a&nbsp;few pixels as the ring passes.</p></li>
+            <li><p>Tiny drops on a&nbsp;coarse grid. The rings start to look square. Widen the drop or give it more cells.</p></li>
+            <li><p>Constant rain with damping near zero. Every old wave is still bouncing about when the next one arrives.</p></li>
+          </ol>
         </div>
       </div>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="how">
       <h2 class="fx-h">What’s going on</h2>
-      <p><strong>Simplest version.</strong> Push a&nbsp;patch of water down. It comes back up, overshoots and pulls its neighbours along. The dip travels out in all directions. The tiles stay put.</p>
-      <p><strong>Where two rings cross.</strong> Add their heights. Two crests make a&nbsp;taller crest. A&nbsp;crest and an&nbsp;equal dip cancel for an&nbsp;instant, then both carry on. That’s interference. Try it near an&nbsp;edge, where you can meet your own wave coming back.</p>
-      <p><strong>How much push?</strong> Call the height above still water <code>h</code>. A&nbsp;patch in a&nbsp;hollow accelerates up. One on a&nbsp;hump accelerates down. The more sharply the surface curves, the harder the push. That’s the first term on the right of&nbsp;the 2D wave equation.</p>
-      <div class="fx-math">∂²h/∂t² = c² ∇²h − γ ∂h/∂t
-∇²h = ∂²h/∂x² + ∂²h/∂y²
-
-c = wave speed
-γ = damping rate</div>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+      <p>Push a&nbsp;patch of water down. It comes back up, overshoots and pulls its neighbours along. The dip travels out in all directions. The tiles stay put.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Where two rings cross</h3>
+      <p>Add their heights. Two crests make a&nbsp;taller crest. A&nbsp;crest and an&nbsp;equal dip cancel for an&nbsp;instant, then both carry on. That’s interference. Try it near an&nbsp;edge, where you can meet your own wave coming back.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">How much push?</h3>
+      <p>Call the height above still water <span class="tex">h</span>. A&nbsp;patch in a&nbsp;hollow accelerates up. One on a&nbsp;hump accelerates down. The more sharply the surface curves, the harder the push. That’s the first term on the right of&nbsp;the 2D wave equation.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq is-result is-long"><div class="tex-d">\frac{\partial^2 h}{\partial t^2} = c^2\,\nabla^2 h - \gamma\,\frac{\partial h}{\partial t}</div><p><span class="tex">c</span> = wave speed, <span class="tex">\gamma</span> = damping rate.</p></div>
+  <div class="fx-eq"><div class="tex-d">\nabla^2 h = \frac{\partial^2 h}{\partial x^2} + \frac{\partial^2 h}{\partial y^2}</div></div>
+</div>
       <p>The last term pushes against the up and down motion. Real water loses energy through friction. Without that loss, waves in a&nbsp;closed pond like this one would keep bouncing back and forth.</p>
-      <p><strong>How to run it.</strong> Lay a&nbsp;square grid over the pond. Keep two heights per cell, now and one tick ago. Their difference tells you how far the water moved. Carry that motion forward and correct it using the four neighbours. These little subtractions stand in for derivatives, hence <strong>finite differences</strong>. A&nbsp;cell is <code>Δx</code> wide and a&nbsp;tick lasts <code>Δt</code> seconds.</p>
-      <div class="fx-math">L = left + right + up + down − 4h
-r = c Δt / Δx         cells travelled per tick
-b = γ Δt / 2
-
-next = h + ((1 − b)(h − old) + r² L) / (1 + b)</div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">How to run it</h3>
+      <p>Lay a&nbsp;square grid over the pond. Keep two heights per cell, now and one tick ago. Their difference tells you how far the water moved. Carry that motion forward and correct it using the four neighbours. These little subtractions stand in for derivatives, hence <strong>finite differences</strong>. A&nbsp;cell is <code>Δx</code> wide and a&nbsp;tick lasts <code>Δt</code> seconds.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq"><div class="tex-d">L = \text{left} + \text{right} + \text{up} + \text{down} - 4h</div></div>
+  <div class="fx-eq"><div class="tex-d">r = \frac{c\,\Delta t}{\Delta x}</div><p>Cells travelled per tick.</p></div>
+  <div class="fx-eq"><div class="tex-d">b = \frac{\gamma\,\Delta t}{2}</div></div>
+  <div class="fx-eq is-result"><div class="tex-d">\text{next} = h + \frac{(1 - b)(h - \text{old}) + r^2 L}{1 + b}</div></div>
+</div>
       <p>Write each new height over the old one, then swap the two buffers. At a&nbsp;wall, use the edge cell itself for the missing neighbour. That leaves zero slope across the wall and the wave reflects.</p>
-      <p><strong>How big a&nbsp;tick?</strong> Make the wave too fast for the grid and tiny errors grow into spikes. The stability limit for this square grid is the Courant–Friedrichs–Lewy condition, or&nbsp;CFL.</p>
-      <div class="fx-math">c Δt / Δx ≤ 1 / √2 ≈ 0.707
-fastest setting here: 0.42 × 384 / 240 = 0.672</div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">How big a&nbsp;tick?</h3>
+      <p>Make the wave too fast for the grid and tiny errors grow into spikes. The stability limit for this square grid is the Courant–Friedrichs–Lewy condition, or&nbsp;CFL.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq is-result"><div class="tex-d">\frac{c\,\Delta t}{\Delta x} \le \frac{1}{\sqrt 2} \approx 0.707</div></div>
+  <div class="fx-eq"><div class="tex-d">\frac{0.42 \times 384}{240} = 0.672</div><p>Fastest setting here.</p></div>
+</div>
       <p>So twice as many cells across means half the time per tick for the same safety margin. We take 240 ticks a&nbsp;second, four per frame at 60&nbsp;fps.</p>
-      <p><strong>Why the tiles bend.</strong> Pause a&nbsp;ring and look at its crest. Right on top, the surface is level. Either side, it tilts in opposite directions. The direction sticking straight out of&nbsp;the surface is its <strong>normal</strong>. Measure the angles from that line and Snell’s law tells you how much a&nbsp;ray bends as it enters water.</p>
-      <div class="fx-math">slope = ∇h = (∂h/∂x, ∂h/∂y)
-normal = unit(−∂h/∂x, −∂h/∂y, 1)
-n_air sin θ_air = n_water sin θ_water
-
-Looking straight down, for small slopes:
-floor offset ≈ depth × (1 − n_air / n_water) × ∇h
-             ≈ depth × 0.25 × ∇h</div>
-      <p>Here <code>n</code> is the refractive index. For small angles the sine is close to the angle in radians. That leaves about a&nbsp;quarter of&nbsp;the tilt after the bend. The deeper the tiles, the further sideways the ray travels. Some light also reflects. Tilt the normal towards a&nbsp;bright patch of&nbsp;sky and you get a&nbsp;glint.</p>
-      <p><strong>What the demo actually computes.</strong> A&nbsp;tap puts a&nbsp;dent with a&nbsp;raised lip into both height buffers. A&nbsp;smaller second dent and two little splashes follow. A&nbsp;drag lays down weaker dents. The grid runs the update above. For each pixel we subtract heights one cell either side, divide by two cell widths and use that slope to shift a&nbsp;painting of&nbsp;the tiles. We cap the slope used for the shift at 0.28 so a&nbsp;hard hit can’t pull in half the floor. The normal reflects the view into a&nbsp;made-up sky with one bright spot. The waves are simulated. The lighting is an&nbsp;art model.</p>
-      <p><strong>What’s missing.</strong> In deep water, gravity pulls long waves flat and the longer ones travel faster. For very short ripples, surface tension takes over and the shorter ones travel faster. Those are <strong>capillary waves</strong>. Speed changing with wavelength is called dispersion. This pond has one speed setting. The grid introduces some dispersion of&nbsp;its own, which is a&nbsp;numerical error. It doesn’t model the switch from gravity to surface tension.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Why the tiles bend</h3>
+      <p>Pause a&nbsp;ring and look at its crest. Right on top, the surface is level. Either side, it tilts in opposite directions. The direction sticking straight out of&nbsp;the surface is its <strong>normal</strong>. Measure the angles from that line and Snell’s law tells you how much a&nbsp;ray bends as it enters water.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq is-long"><div class="tex-d">\text{slope} = \nabla h = \left(\frac{\partial h}{\partial x}, \frac{\partial h}{\partial y}\right)</div></div>
+  <div class="fx-eq is-long"><div class="tex-d">\text{normal} = \operatorname{unit}\!\left(-\frac{\partial h}{\partial x}, -\frac{\partial h}{\partial y}, 1\right)</div></div>
+  <div class="fx-eq"><div class="tex-d">n_{\text{air}}\sin\theta_{\text{air}} = n_{\text{water}}\sin\theta_{\text{water}}</div><p>Snell’s law.</p></div>
+  <div class="fx-eq is-result is-long"><div class="tex-d">\text{floor offset} \approx \text{depth}\cdot\left(1 - \frac{n_{\text{air}}}{n_{\text{water}}}\right)\nabla h \approx 0.25\cdot\text{depth}\cdot\nabla h</div><p>Looking straight down, for small slopes.</p></div>
+</div>
+      <p>Here <span class="tex">n</span> is the refractive index. For small angles the sine is close to the angle in radians. That leaves about a&nbsp;quarter of&nbsp;the tilt after the bend. The deeper the tiles, the further sideways the ray travels. Some light also reflects. Tilt the normal towards a&nbsp;bright patch of&nbsp;sky and you get a&nbsp;glint.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+      <p>A&nbsp;tap puts a&nbsp;dent with a&nbsp;raised lip into both height buffers. A&nbsp;smaller second dent and two little splashes follow. A&nbsp;drag lays down weaker dents. The grid runs the update above. For each pixel we subtract heights one cell either side, divide by two cell widths and use that slope to shift a&nbsp;painting of&nbsp;the tiles. We cap the slope used for the shift at 0.28 so a&nbsp;hard hit can’t pull in half the floor. The normal reflects the view into a&nbsp;made-up sky with one bright spot. The waves are simulated. The lighting is an&nbsp;art model.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What’s missing</h3>
+      <p>In deep water, gravity pulls long waves flat and the longer ones travel faster. For very short ripples, surface tension takes over and the shorter ones travel faster. Those are <strong>capillary waves</strong>. Speed changing with wavelength is called dispersion. This pond has one speed setting. The grid introduces some dispersion of&nbsp;its own, which is a&nbsp;numerical error. It doesn’t model the switch from gravity to surface tension.</p>
+        </li>
+      </ol>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="knob-notes">
       <h2 class="fx-h">Knobs</h2>
       <table class="fx-table">
         <thead><tr><th>Knob</th><th>What changes on screen</th><th>Real-world cause</th></tr></thead>
         <tbody>
-          <tr id="knob-speed"><td>Wave speed <code>c</code></td><td>How quickly a&nbsp;ring reaches the wall.</td><td>In shallow water, long waves travel faster in deeper water.</td></tr>
-          <tr id="knob-damping"><td>Damping <code>γ</code></td><td>How soon you lose sight of&nbsp;the echoes. Zero lets them keep going.</td><td>Viscosity and friction at the bottom and sides.</td></tr>
+          <tr id="knob-speed"><td>Wave speed <span class="tex">c</span></td><td>How quickly a&nbsp;ring reaches the wall.</td><td>In shallow water, long waves travel faster in deeper water.</td></tr>
+          <tr id="knob-damping"><td>Damping <span class="tex">γ</span></td><td>How soon you lose sight of&nbsp;the echoes. Zero lets them keep going.</td><td>Viscosity and friction at the bottom and sides.</td></tr>
           <tr id="knob-size"><td>Drop size</td><td>Width of&nbsp;the dent. Bigger gives you broader, gentler rings at the same strength.</td><td>How wide a&nbsp;patch the pebble pushes down.</td></tr>
           <tr id="knob-strength"><td>Drop strength</td><td>Depth of&nbsp;the dent. A&nbsp;deeper dent throws up steeper sides.</td><td>How hard the pebble hits.</td></tr>
           <tr id="knob-bend"><td>Refraction</td><td>How far the tiles slide under a&nbsp;slope. Set it to zero to see just the reflections.</td><td>Distance down to the floor. Here you can change that depth independently of&nbsp;wave speed.</td></tr>
@@ -122,14 +152,14 @@ floor offset ≈ depth × (1 − n_air / n_water) × ∇h
       <p>All percentages use the long side of&nbsp;the pond. Drop size is the width scale of&nbsp;the dent, with a&nbsp;minimum of&nbsp;1.5 cells.</p>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="sources">
       <h2 class="fx-h">Sources</h2>
-      <ul class="fx-sources">
-        <li><a href="https://hplgit.github.io/fdm-book/doc/pub/wave/html/wave-solarized.html" target="_blank" rel="noopener">Langtangen and Linge, Finite difference methods for wave equations</a> (2016) covers centred differences, damping, reflecting boundaries and the 2D stability limit.</li>
-        <li><a href="https://web.mit.edu/fluids-modules/waves/www/material/chap-3.pdf#page=5" target="_blank" rel="noopener">Akylas and Mei, Progressive waves over constant depth</a> (MIT, PDF) plots wave speed against wavelength for gravity and capillary waves.</li>
-        <li><a href="https://www.pbr-book.org/4ed/Reflection_Models/Specular_Reflection_and_Transmission" target="_blank" rel="noopener">Physically Based Rendering, §9.3</a> explains reflection about the normal and Snell’s law.</li>
-        <li><a href="https://developer.nvidia.com/gpugems/gpugems2/part-ii-shading-lighting-and-shadows/chapter-19-generic-refraction-simulation" target="_blank" rel="noopener">Tiago Sousa, Generic Refraction Simulation</a> (GPU Gems 2) shows how to fake the bent ray by shifting where you read a&nbsp;texture.</li>
-      </ul>
+      <ol class="fx-refs">
+        <li><a href="https://hplgit.github.io/fdm-book/doc/pub/wave/html/wave-solarized.html" target="_blank" rel="noopener">Langtangen and Linge, Finite difference methods for wave equations</a><span class="fx-src-host">2016</span><p>Covers centred differences, damping, reflecting boundaries and the 2D stability limit.</p></li>
+        <li><a href="https://web.mit.edu/fluids-modules/waves/www/material/chap-3.pdf#page=5" target="_blank" rel="noopener">Akylas and Mei, Progressive waves over constant depth</a><span class="fx-src-host">MIT, PDF</span><p>Plots wave speed against wavelength for gravity and capillary waves.</p></li>
+        <li><a href="https://www.pbr-book.org/4ed/Reflection_Models/Specular_Reflection_and_Transmission" target="_blank" rel="noopener">Physically Based Rendering, §9.3</a><span class="fx-src-host">pbr-book.org</span><p>Explains reflection about the normal and Snell’s law.</p></li>
+        <li><a href="https://developer.nvidia.com/gpugems/gpugems2/part-ii-shading-lighting-and-shadows/chapter-19-generic-refraction-simulation" target="_blank" rel="noopener">Tiago Sousa, Generic Refraction Simulation</a><span class="fx-src-host">GPU Gems 2</span><p>Shows how to fake the bent ray by shifting where you read a&nbsp;texture.</p></li>
+      </ol>
     </section>
   </main>
 

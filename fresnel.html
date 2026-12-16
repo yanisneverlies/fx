@@ -11,7 +11,10 @@
   <link rel="icon" href="../../favicon.ico" sizes="any" />
   <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="../../styles.css" />
-  <link rel="stylesheet" href="fx.css?v=3" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=6" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
   <style>
     #demo {
       background: radial-gradient(ellipse 45% 65% at 27% 45%, #21333d, #11161b 60%, transparent),
@@ -50,7 +53,7 @@
 </head>
 
 <body>
-  <main class="fx-shell">
+  <main class="fx-shell fx-page">
     <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
 
     <p class="fx-kicker">fx 07 · Light</p>
@@ -78,78 +81,112 @@
 
     <div class="fx-controls" id="knobs"></div>
 
-    <section class="fx-section">
+    <section class="fx-section" id="cooking">
       <h2 class="fx-h">Cooking advice</h2>
       <div class="fx-cook">
-        <div>
-          <p class="fx-cook-label">Looks good</p>
-          <ul>
-            <li>On&nbsp;<strong>curved, glossy things</strong>. Give a&nbsp;button a&nbsp;rounded lip and put a&nbsp;bright window to&nbsp;one side. As&nbsp;you turn it, the reflection wraps round the lip.</li>
-            <li>On&nbsp;dark stone, wet paint or&nbsp;water. Leave enough contrast to&nbsp;see the sky take over from the colour underneath.</li>
-            <li>Start with an&nbsp;index of&nbsp;1.33 for water or&nbsp;1.50 for glass. Pause at&nbsp;80° and switch Fresnel off. Watch how much of&nbsp;the rim you lose.</li>
-          </ul>
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p>On&nbsp;<strong>curved, glossy things</strong>. Give a&nbsp;button a&nbsp;rounded lip and put a&nbsp;bright window to&nbsp;one side. As&nbsp;you turn it, the reflection wraps round the lip.</p></li>
+            <li><p>On&nbsp;dark stone, wet paint or&nbsp;water. Leave enough contrast to&nbsp;see the sky take over from the colour underneath.</p></li>
+            <li><p>Start with an&nbsp;index of&nbsp;1.33 for water or&nbsp;1.50 for glass. Pause at&nbsp;80° and switch Fresnel off. Watch how much of&nbsp;the rim you lose.</p></li>
+          </ol>
         </div>
-        <div>
-          <p class="fx-cook-label">Looks bad</p>
-          <ul>
-            <li>A&nbsp;white outline all the way round. If&nbsp;one side faces a&nbsp;dark wall, let that bit of&nbsp;the rim go&nbsp;dark.</li>
-            <li>On&nbsp;a&nbsp;flat card facing you. Every pixel sees much the same angle. Round the edges or&nbsp;tilt the card.</li>
-            <li>Turning the exponent down to&nbsp;1 to&nbsp;get more shine. The reflection spreads across the face and washes out the detail. Try a&nbsp;brighter window first.</li>
-          </ul>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p>A&nbsp;white outline all the way round. If&nbsp;one side faces a&nbsp;dark wall, let that bit of&nbsp;the rim go&nbsp;dark.</p></li>
+            <li><p>On&nbsp;a&nbsp;flat card facing you. Every pixel sees much the same angle. Round the edges or&nbsp;tilt the card.</p></li>
+            <li><p>Turning the exponent down to&nbsp;1 to&nbsp;get more shine. The reflection spreads across the face and washes out the detail. Try a&nbsp;brighter window first.</p></li>
+          </ol>
         </div>
       </div>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="how">
       <h2 class="fx-h">What’s going on</h2>
-      <p><strong>Simplest version.</strong> Follow the white ring. It&nbsp;stays on&nbsp;one spot on&nbsp;the stone. When the spot faces you, its polish reflects about 4% of&nbsp;the light at&nbsp;the default setting. Turn it&nbsp;to&nbsp;80° and it&nbsp;reflects nearly 39%. Right at&nbsp;the edge it&nbsp;approaches 100%.</p>
-      <p><strong>Which angle?</strong> Imagine a&nbsp;pin sticking straight out of&nbsp;the stone at&nbsp;the ring. That’s the surface <strong>normal</strong>. The angle <code>θ</code> is&nbsp;between the pin and the line to&nbsp;your eye. Looking straight down the pin is&nbsp;0°. Looking along the surface is&nbsp;90°, or&nbsp;<strong>grazing</strong>. The fraction of&nbsp;light reflected is&nbsp;the <strong>reflectance</strong>, <code>F</code>.</p>
-      <p><strong>Why the angle matters.</strong> Light is&nbsp;a&nbsp;wave. Where air meets glass, the parts of&nbsp;its electric and magnetic fields that run along the surface have to&nbsp;match on&nbsp;both sides. The incoming and reflected waves together have to&nbsp;match the wave going into the glass. Tilt the glass and you change how much of&nbsp;each field lies along it. That changes how much has to&nbsp;bounce back. These matching rules are Maxwell’s <strong>boundary conditions</strong>.</p>
-      <p><strong>Why two equations?</strong> The incoming ray and the pin make a&nbsp;plane. Split the electric field into two directions, one across that plane (<strong>s</strong>, perpendicular) and one in&nbsp;it (<strong>p</strong>, parallel). The two polarisations reflect by&nbsp;different amounts. At&nbsp;one angle the p&nbsp;reflection even vanishes. For unpolarised light, average the two reflected fractions.</p>
-      <p><strong>Exact Fresnel.</strong> Take a&nbsp;smooth boundary between air and a&nbsp;clear, non-magnetic material such as&nbsp;glass, a&nbsp;dielectric. Call its refractive index relative to&nbsp;air <code>n</code>. The incoming ray makes the same angle <code>θ</code> as&nbsp;the reflection. Snell’s law gives the angle inside, <code>θₜ</code>. Square each wave amplitude ratio to&nbsp;get the fraction of&nbsp;power reflected.</p>
-      <div class="fx-math">sin θₜ = sin θ / n
-c = cos θ       t = cos θₜ = √(1 − (1 − c²) / n²)
-
-Rₛ = ((c − n·t) / (c + n·t))²
-Rₚ = ((n·c − t) / (n·c + t))²
-F  = (Rₛ + Rₚ) / 2</div>
-      <p><strong>Face-on.</strong> Both cosines are 1. Both polarisations give the same answer. This starting value is&nbsp;called <code>F₀</code>.</p>
-      <div class="fx-math">F₀ = ((n − 1) / (n + 1))²
-water   n = 1.33    F₀ ≈ 2%
-glass   n = 1.50    F₀ = 4%</div>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+      <p>Follow the white ring. It&nbsp;stays on&nbsp;one spot on&nbsp;the stone. When the spot faces you, its polish reflects about 4% of&nbsp;the light at&nbsp;the default setting. Turn it&nbsp;to&nbsp;80° and it&nbsp;reflects nearly 39%. Right at&nbsp;the edge it&nbsp;approaches 100%.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Which angle?</h3>
+      <p>Imagine a&nbsp;pin sticking straight out of&nbsp;the stone at&nbsp;the ring. That’s the surface <strong>normal</strong>. The angle <span class="tex">θ</span> is&nbsp;between the pin and the line to&nbsp;your eye. Looking straight down the pin is&nbsp;0°. Looking along the surface is&nbsp;90°, or&nbsp;<strong>grazing</strong>. The fraction of&nbsp;light reflected is&nbsp;the <strong>reflectance</strong>, <span class="tex">F</span>.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Why the angle matters</h3>
+      <p>Light is&nbsp;a&nbsp;wave. Where air meets glass, the parts of&nbsp;its electric and magnetic fields that run along the surface have to&nbsp;match on&nbsp;both sides. The incoming and reflected waves together have to&nbsp;match the wave going into the glass. Tilt the glass and you change how much of&nbsp;each field lies along it. That changes how much has to&nbsp;bounce back. These matching rules are Maxwell’s <strong>boundary conditions</strong>.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Why two equations?</h3>
+      <p>The incoming ray and the pin make a&nbsp;plane. Split the electric field into two directions, one across that plane (<strong>s</strong>, perpendicular) and one in&nbsp;it (<strong>p</strong>, parallel). The two polarisations reflect by&nbsp;different amounts. At&nbsp;one angle the p&nbsp;reflection even vanishes. For unpolarised light, average the two reflected fractions.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Exact Fresnel</h3>
+      <p>Take a&nbsp;smooth boundary between air and a&nbsp;clear, non-magnetic material such as&nbsp;glass, a&nbsp;dielectric. Call its refractive index relative to&nbsp;air <span class="tex">n</span>. The incoming ray makes the same angle <span class="tex">θ</span> as&nbsp;the reflection. Snell’s law gives the angle inside, <span class="tex">θ_θ</span>. Square each wave amplitude ratio to&nbsp;get the fraction of&nbsp;power reflected.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq"><div class="tex-d">\sin\theta_t = \frac{\sin\theta}{n}</div></div>
+  <div class="fx-eq"><div class="tex-d">c = \cos\theta, \qquad t = \cos\theta_t = \sqrt{1 - \frac{1 - c^2}{n^2}}</div></div>
+  <div class="fx-eq is-long"><div class="tex-d">R_s = \left(\frac{c - nt}{c + nt}\right)^2 \qquad R_p = \left(\frac{nc - t}{nc + t}\right)^2</div></div>
+  <div class="fx-eq is-result"><div class="tex-d">F = \frac{R_s + R_p}{2}</div></div>
+</div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Face-on</h3>
+      <p>Both cosines are 1. Both polarisations give the same answer. This starting value is&nbsp;called <span class="tex">F_F</span>.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq"><div class="tex-d">F_0 = \left(\frac{n - 1}{n + 1}\right)^2</div></div>
+  <div class="fx-eq is-long"><div class="tex-d">\text{water: } n = 1.33 \Rightarrow F_0 \approx 2\%\qquad \text{glass: } n = 1.50 \Rightarrow F_0 = 4\%</div></div>
+</div>
       <p>At&nbsp;one wavelength a&nbsp;single real index works for clear glass, but metals absorb light so&nbsp;quickly that you need a&nbsp;complex index to&nbsp;describe their often coloured reflections.</p>
-      <p><strong>Schlick’s shortcut.</strong> Keep the same two ends and fit a&nbsp;curve between them. Raising to&nbsp;the fifth power keeps the reflection low across the face and saves most of&nbsp;the climb for the rim.</p>
-      <div class="fx-math">F ≈ F₀ + (1 − F₀) · (1 − cos θ)⁵</div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Schlick’s shortcut</h3>
+      <p>Keep the same two ends and fit a&nbsp;curve between them. Raising to&nbsp;the fifth power keeps the reflection low across the face and saves most of&nbsp;the climb for the rim.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq is-result"><div class="tex-d">F \approx F_0 + (1 - F_0)\,(1 - \cos\theta)^5</div><p>Schlick’s approximation.</p></div>
+</div>
       <p>With <code>n = 1.50</code> at&nbsp;60°, that gives 7.00% against 8.92% exact. At&nbsp;80° it&nbsp;goes the other way, 40.99% against 38.77%. Try an&nbsp;exponent of&nbsp;3 or&nbsp;8 and look at&nbsp;the gap. Five is&nbsp;a&nbsp;useful fit. It&nbsp;isn’t a&nbsp;law of&nbsp;optics.</p>
-      <p><strong>In&nbsp;games.</strong> Physically based rendering (PBR) uses Fresnel to&nbsp;weight the mirror-like, or&nbsp;specular, part of&nbsp;the light. On&nbsp;a&nbsp;rough surface the renderer treats tiny facets as&nbsp;mirrors. For a&nbsp;single light it&nbsp;uses the angle to&nbsp;the facet normal halfway between the light and view directions. On&nbsp;a&nbsp;smooth surface the normal you already have does the job.</p>
-      <p><strong>What the demo actually computes.</strong> The camera sends parallel rays towards a&nbsp;flattened sphere, one per pixel. At&nbsp;the first hit, the shader finds the normal, reflects the ray and looks up&nbsp;a&nbsp;sky, a&nbsp;window and a&nbsp;dark floor in&nbsp;that direction. It&nbsp;mixes that reflection with a&nbsp;shaded pattern of&nbsp;mineral bands in&nbsp;linear light, then compresses the highlights for display. The stone and lighting are an&nbsp;art model. Only the smooth outer boundary gets the Fresnel calculation.</p>
-      <div class="fx-math">V = direction to the eye       N = surface normal
-c = cos θ = N · V
-mirror direction = 2cN − V
-colour = (1 − F) · stone + F · brightness · environment</div>
-      <p>The graph follows the normal at&nbsp;the ring. Its percentages tell you how much of&nbsp;the incoming light comes back, so&nbsp;turning up&nbsp;the window leaves both curves alone. <strong>Fresnel off</strong> holds <code>F</code> at&nbsp;<code>F₀</code> everywhere. You still get the window. You lose the extra reflection at&nbsp;the edge.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">In&nbsp;games</h3>
+      <p>Physically based rendering (PBR) uses Fresnel to&nbsp;weight the mirror-like, or&nbsp;specular, part of&nbsp;the light. On&nbsp;a&nbsp;rough surface the renderer treats tiny facets as&nbsp;mirrors. For a&nbsp;single light it&nbsp;uses the angle to&nbsp;the facet normal halfway between the light and view directions. On&nbsp;a&nbsp;smooth surface the normal you already have does the job.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+      <p>The camera sends parallel rays towards a&nbsp;flattened sphere, one per pixel. At&nbsp;the first hit, the shader finds the normal, reflects the ray and looks up&nbsp;a&nbsp;sky, a&nbsp;window and a&nbsp;dark floor in&nbsp;that direction. It&nbsp;mixes that reflection with a&nbsp;shaded pattern of&nbsp;mineral bands in&nbsp;linear light, then compresses the highlights for display. The stone and lighting are an&nbsp;art model. Only the smooth outer boundary gets the Fresnel calculation.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq is-text"><p><span class="tex">V</span> = direction to the eye, <span class="tex">N</span> = surface normal.</p></div>
+  <div class="fx-eq"><div class="tex-d">c = \cos\theta = N\cdot V</div></div>
+  <div class="fx-eq"><div class="tex-d">\text{mirror direction} = 2cN - V</div></div>
+  <div class="fx-eq is-result"><div class="tex-d">\text{colour} = (1 - F)\cdot\text{stone} + F\cdot\text{brightness}\cdot\text{environment}</div></div>
+</div>
+      <p>The graph follows the normal at&nbsp;the ring. Its percentages tell you how much of&nbsp;the incoming light comes back, so&nbsp;turning up&nbsp;the window leaves both curves alone. <strong>Fresnel off</strong> holds <span class="tex">F</span> at&nbsp;<span class="tex">F_F</span> everywhere. You still get the window. You lose the extra reflection at&nbsp;the edge.</p>
+        </li>
+      </ol>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="knob-notes">
       <h2 class="fx-h">Knobs</h2>
       <table class="fx-table">
         <thead><tr><th>Knob</th><th>What changes on screen</th><th>Real-world cause</th></tr></thead>
         <tbody>
-          <tr data-knob="angle"><td>View angle <code>θ</code></td><td>Turns the marked spot from facing you to&nbsp;the rim. Dragging the graph or&nbsp;stone does the same and pauses the turn.</td><td>Where your eye is&nbsp;relative to&nbsp;the surface normal.</td></tr>
-          <tr data-knob="ior"><td>Refractive index <code>n</code></td><td>Raise it&nbsp;to&nbsp;see more reflection head-on. Both curves start higher.</td><td>How much slower light travels in&nbsp;the polish than in&nbsp;air.</td></tr>
+          <tr data-knob="angle"><td>View angle <span class="tex">θ</span></td><td>Turns the marked spot from facing you to&nbsp;the rim. Dragging the graph or&nbsp;stone does the same and pauses the turn.</td><td>Where your eye is&nbsp;relative to&nbsp;the surface normal.</td></tr>
+          <tr data-knob="ior"><td>Refractive index <span class="tex">n</span></td><td>Raise it&nbsp;to&nbsp;see more reflection head-on. Both curves start higher.</td><td>How much slower light travels in&nbsp;the polish than in&nbsp;air.</td></tr>
           <tr data-knob="power"><td>Exponent</td><td>Switches to&nbsp;the dashed curve. Higher values squeeze the shine towards the edge. Set it&nbsp;to&nbsp;5 for Schlick.</td><td>None. It’s a&nbsp;way to&nbsp;fit the exact curve.</td></tr>
           <tr data-knob="light"><td>Environment</td><td>Brightens the reflected sky and window. The stone’s own shading stays fixed.</td><td>How bright the surroundings are in&nbsp;the mirror direction.</td></tr>
         </tbody>
       </table>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="sources">
       <h2 class="fx-h">Sources</h2>
-      <ul class="fx-sources">
-        <li><a href="https://phys.libretexts.org/Bookshelves/Optics/BSc_Optics_%28Konijnenberg_Adam_and_Urbach%29/01%3A_Basic_Electromagnetic_and_Wave_Optics/1.10%3A_Reflection_and_Transmission_at_an_Interface" target="_blank" rel="noopener">Konijnenberg, Adam and Urbach, <em>BSc Optics</em>, Reflection and Transmission at&nbsp;an&nbsp;Interface</a>. Derives the two polarisations from the boundary conditions.</li>
-        <li><a href="https://pbr-book.org/4ed/Reflection_Models/Specular_Reflection_and_Transmission" target="_blank" rel="noopener">Pharr, Jakob and Humphreys, <em>Physically Based Rendering</em>, 4th ed., §9.3 (2023)</a>. Snell’s law, the exact dielectric calculation and what absorption changes for metals.</li>
-        <li><a href="https://google.github.io/filament/main/filament.html" target="_blank" rel="noopener">Google, <em>Filament</em>, §4.4.3</a>. Schlick’s fifth power in&nbsp;a&nbsp;real-time renderer, the facet angle and typical face-on reflectances.</li>
-      </ul>
+      <ol class="fx-refs">
+        <li><a href="https://phys.libretexts.org/Bookshelves/Optics/BSc_Optics_%28Konijnenberg_Adam_and_Urbach%29/01%3A_Basic_Electromagnetic_and_Wave_Optics/1.10%3A_Reflection_and_Transmission_at_an_Interface" target="_blank" rel="noopener">Konijnenberg, Adam and Urbach, <em>BSc Optics</em>, Reflection and Transmission at&nbsp;an&nbsp;Interface</a><span class="fx-src-host">phys.libretexts.org</span><p>. Derives the two polarisations from the boundary conditions.</p></li>
+        <li><a href="https://pbr-book.org/4ed/Reflection_Models/Specular_Reflection_and_Transmission" target="_blank" rel="noopener">Pharr, Jakob and Humphreys, <em>Physically Based Rendering</em>, 4th ed., §9.3 (2023)</a><span class="fx-src-host">pbr-book.org</span><p>. Snell’s law, the exact dielectric calculation and what absorption changes for metals.</p></li>
+        <li><a href="https://google.github.io/filament/main/filament.html" target="_blank" rel="noopener">Google, <em>Filament</em>, §4.4.3</a><span class="fx-src-host">google.github.io</span><p>. Schlick’s fifth power in&nbsp;a&nbsp;real-time renderer, the facet angle and typical face-on reflectances.</p></li>
+      </ol>
     </section>
   </main>
 

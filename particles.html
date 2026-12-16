@@ -12,7 +12,10 @@
   <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
   <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
   <link rel="stylesheet" href="../../styles.css" />
-  <link rel="stylesheet" href="fx.css?v=3" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=6" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
   <style>
     #demo { cursor: grab; }
     #demo.dragging { cursor: grabbing; }
@@ -27,7 +30,7 @@
 </head>
 
 <body>
-  <main class="fx-shell">
+  <main class="fx-shell fx-page">
     <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
 
     <p class="fx-kicker">fx 14 · VFX</p>
@@ -52,64 +55,102 @@
 
     <div class="fx-controls" id="knobs"></div>
 
-    <section class="fx-section">
+    <section class="fx-section" id="cooking">
       <h2 class="fx-h">Cooking advice</h2>
       <div class="fx-cook">
-        <div>
-          <p class="fx-cook-label">Looks good</p>
-          <ul>
-            <li>On a&nbsp;<strong>dark</strong> background, with hot particles added as light. Where many overlap, red clips first and the core turns yellow, then white. That’s free and it’s exactly how fire looks.</li>
-            <li>With <strong>variance</strong> on everything. Lifetime ±30%, speed ±35%, size ±40%. The same value for every particle gives you a&nbsp;neat, fake fountain.</li>
-            <li>Size and colour that change over a&nbsp;particle’s life. A&nbsp;flame puff should grow and cool; a&nbsp;spark should shrink and dim.</li>
-            <li>Lighting what’s around it. Even a&nbsp;cheap glow on the wall and floor sells that the fire is in the room.</li>
-            <li>A&nbsp;little curl noise. Enough to bend a&nbsp;plume, not enough to scatter it.</li>
-          </ul>
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">5</span></p>
+          <ol class="fx-tips">
+            <li><p>On a&nbsp;<strong>dark</strong> background, with hot particles added as light. Where many overlap, red clips first and the core turns yellow, then white. That’s free and it’s exactly how fire looks.</p></li>
+            <li><p>With <strong>variance</strong> on everything. Lifetime ±30%, speed ±35%, size ±40%. The same value for every particle gives you a&nbsp;neat, fake fountain.</p></li>
+            <li><p>Size and colour that change over a&nbsp;particle’s life. A&nbsp;flame puff should grow and cool; a&nbsp;spark should shrink and dim.</p></li>
+            <li><p>Lighting what’s around it. Even a&nbsp;cheap glow on the wall and floor sells that the fire is in the room.</p></li>
+            <li><p>A&nbsp;little curl noise. Enough to bend a&nbsp;plume, not enough to scatter it.</p></li>
+          </ol>
         </div>
-        <div>
-          <p class="fx-cook-label">Looks bad</p>
-          <ul>
-            <li>Additive particles on a&nbsp;light background. They have nowhere to go but white, and the whole effect washes out.</li>
-            <li>Too many big additive puffs in one place. Everything clips to a&nbsp;flat white blob. Turn down the size or the rate before you add more.</li>
-            <li>Round dots for fast sparks. At 60&nbsp;fps they strobe. Stretch them along their velocity.</li>
-            <li>Plain noise used as a&nbsp;velocity. Particles drain into a&nbsp;few lines and clump. Use the curl of&nbsp;the noise instead.</li>
-            <li>Always on, behind text or UI. Constant motion in the corner of&nbsp;the eye wears people out. Use it for a&nbsp;moment: a&nbsp;success burst, a&nbsp;hover, a&nbsp;level-up.</li>
-          </ul>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">5</span></p>
+          <ol class="fx-tips">
+            <li><p>Additive particles on a&nbsp;light background. They have nowhere to go but white, and the whole effect washes out.</p></li>
+            <li><p>Too many big additive puffs in one place. Everything clips to a&nbsp;flat white blob. Turn down the size or the rate before you add more.</p></li>
+            <li><p>Round dots for fast sparks. At 60&nbsp;fps they strobe. Stretch them along their velocity.</p></li>
+            <li><p>Plain noise used as a&nbsp;velocity. Particles drain into a&nbsp;few lines and clump. Use the curl of&nbsp;the noise instead.</p></li>
+            <li><p>Always on, behind text or UI. Constant motion in the corner of&nbsp;the eye wears people out. Use it for a&nbsp;moment: a&nbsp;success burst, a&nbsp;hover, a&nbsp;level-up.</p></li>
+          </ol>
         </div>
       </div>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="how">
       <h2 class="fx-h">What’s going on</h2>
-      <p><strong>Simplest version.</strong> Keep a&nbsp;list of&nbsp;dots. Every frame: add a&nbsp;few new ones at the emitter, give each a&nbsp;speed and a&nbsp;direction, move them all, delete the old ones, draw what’s left. That’s the whole technique.</p>
-      <p><strong>Where it comes from.</strong> William Reeves at Lucasfilm named it in 1983, for the wall of&nbsp;fire in the Genesis sequence of&nbsp;<em>Star Trek&nbsp;II</em>. Fire, smoke and clouds have no surface you can model with polygons, so he modelled them as a&nbsp;cloud of&nbsp;points instead. His frame loop is the one above, in five steps. The final shots used over 750,000 particles. His key idea was that every attribute is a&nbsp;mean plus some random spread:</p>
-      <div class="fx-math">each frame: spawn → assign attributes → kill the expired → move → render
-
-N = mean + rand(−1, 1) · variance        same rule for speed, size, lifetime, colour</div>
-      <p><strong>Emission.</strong> A&nbsp;rate in particles per second times the frame time is rarely a&nbsp;whole number. Keep the remainder for next frame, or low rates stutter.</p>
-      <div class="fx-math">debt += rate · dt
-spawn floor(debt) particles, debt −= that
-each one: position in a disc of radius r, angle = up ± spread / 2,
-          speed = s · (1 ± 0.35), lifetime = L · (1 ± 0.3)</div>
-      <p><strong>Moving them.</strong> Newton: acceleration is force over mass, velocity changes by acceleration, position by velocity. On a&nbsp;computer you take small steps <code>dt</code>. The order of&nbsp;the two lines matters more than it looks.</p>
-      <div class="fx-math">explicit Euler:        x += v · dt;  v += a · dt     gains energy, drifts, blows up
-semi-implicit Euler:   v += a · dt;  x += v · dt     same cost, stays stable</div>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+      <p>Keep a&nbsp;list of&nbsp;dots. Every frame: add a&nbsp;few new ones at the emitter, give each a&nbsp;speed and a&nbsp;direction, move them all, delete the old ones, draw what’s left. That’s the whole technique.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Where it comes from</h3>
+      <p>William Reeves at Lucasfilm named it in 1983, for the wall of&nbsp;fire in the Genesis sequence of&nbsp;<em>Star Trek&nbsp;II</em>. Fire, smoke and clouds have no surface you can model with polygons, so he modelled them as a&nbsp;cloud of&nbsp;points instead. His frame loop is the one above, in five steps. The final shots used over 750,000 particles. His key idea was that every attribute is a&nbsp;mean plus some random spread:</p>
+      <div class="fx-eqs">
+  <div class="fx-eq is-text"><p>Each frame: spawn → assign attributes → kill the expired → move → render.</p></div>
+  <div class="fx-eq"><div class="tex-d">N = \text{mean} + \operatorname{rand}(-1, 1)\cdot\text{variance}</div><p>Same rule for speed, size, lifetime, colour.</p></div>
+</div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Emission</h3>
+      <p>A&nbsp;rate in particles per second times the frame time is rarely a&nbsp;whole number. Keep the remainder for next frame, or low rates stutter.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq"><div class="tex-d">\text{debt} \mathrel{+}= \text{rate}\cdot dt</div><p>Spawn <span class="tex">\lfloor \text{debt} \rfloor</span> particles, subtract that from the debt.</p></div>
+  <div class="fx-eq is-text"><p>Each one: position in a disc of radius <span class="tex">r</span>, angle = up <span class="tex">\pm\ \text{spread}/2</span>, speed <span class="tex">= s\,(1 \pm 0.35)</span>, lifetime <span class="tex">= L\,(1 \pm 0.3)</span>.</p></div>
+</div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Moving them</h3>
+      <p>Newton: acceleration is force over mass, velocity changes by acceleration, position by velocity. On a&nbsp;computer you take small steps <code>dt</code>. The order of&nbsp;the two lines matters more than it looks.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq"><div class="tex-d">x \mathrel{+}= v\,dt;\quad v \mathrel{+}= a\,dt</div><p>Explicit Euler: gains energy, drifts, blows up.</p></div>
+  <div class="fx-eq is-result"><div class="tex-d">v \mathrel{+}= a\,dt;\quad x \mathrel{+}= v\,dt</div><p>Semi-implicit Euler: same cost, stays stable.</p></div>
+</div>
       <p>Semi-implicit (also called symplectic) Euler uses the new velocity to move. It’s what most game physics uses. A&nbsp;second rule: don’t step by whatever the frame took. A&nbsp;120&nbsp;Hz screen would then give a&nbsp;different fire from a&nbsp;60&nbsp;Hz one. Step a&nbsp;fixed <code>dt</code> and run as many steps as the frame needs.</p>
-      <p><strong>Forces.</strong> Gravity pulls down. Hot gas is lighter than the air around it, so fire gets negative gravity, which is buoyancy. Air pushes back on anything moving through it, and the push depends on the speed <em>relative to the air</em>, not to the ground. Slow small things feel drag in proportion to speed; fast big ones feel it in proportion to speed squared.</p>
-      <div class="fx-math">a = g + k · (u(x, t) − v)                 linear drag, u = air velocity
-a = g + k · |u − v| (u − v) / v_ref       quadratic drag
-terminal speed (still air, linear): |v| = g / k</div>
-      <p><strong>Swirl without clumps.</strong> If you make the air velocity <code>u</code> straight from noise, it has spots where air flows in from all sides and nowhere out. Particles pile up there in streaks. Bridson’s curl noise fixes it: treat the noise as a&nbsp;potential <code>ψ</code> and turn its slope 90°. The flow then runs along the contour lines of&nbsp;<code>ψ</code>, so nothing converges.</p>
-      <div class="fx-math">u = T · ( ∂ψ/∂y, −∂ψ/∂x ),   ψ = noise(x / scale, y / scale, t)
-∇ · u = ∂²ψ/∂x∂y − ∂²ψ/∂y∂x = 0           divergence-free: no sources, no sinks</div>
-      <p><strong>Looks over life.</strong> Give each particle an age <code>t</code> from 0 to 1. Look up its colour on a&nbsp;gradient and its size on a&nbsp;curve. Fire: white, yellow, orange, red, then grey smoke that grows. Sparks: white to dark red, shrinking.</p>
-      <p><strong>Additive vs alpha.</strong> Reeves drew every particle as a&nbsp;point light: it adds light to the pixel, nothing hides anything, so there’s no sorting. That’s additive blending. Smoke blocks light, so it needs ordinary alpha blending. With premultiplied colour, one blend mode covers both, and a&nbsp;glow value slides between them:</p>
-      <div class="fx-math">additive:     dst = dst + src · α
-alpha:        dst = src · α + dst · (1 − α)
-mixed:        dst = src · α + dst · (1 − α · (1 − glow))</div>
-      <p><strong>What the demo actually computes.</strong> Up to 6,000 particles live in typed arrays, reused round-robin, so nothing is allocated per frame. Physics runs at a&nbsp;fixed 120 steps a&nbsp;second with semi-implicit Euler. The air velocity is the curl of&nbsp;two octaves of&nbsp;value noise, sliding in different directions so it keeps changing shape. Particles feel it through drag, and the drag is divided by the square root of&nbsp;their size, so big puffs react less than small sparks. That root is an&nbsp;art choice; real drag over mass falls faster. Each particle gets a&nbsp;random depth that scales its size, brightness and, in a&nbsp;burst, its speed. Particles hitting the floor bounce at 35% speed. The wall and floor are lit by the summed colour of&nbsp;the additive particles, centred where they are. Each frame, WebGL draws one soft quad per particle, stretched along its velocity by the stretch knob times 1/30&nbsp;s. A&nbsp;tap pulls particles in for 0.1&nbsp;s, then fires a&nbsp;burst with a&nbsp;flash and a&nbsp;short shake. The motion is real integration; the look is an&nbsp;art model.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Forces</h3>
+      <p>Gravity pulls down. Hot gas is lighter than the air around it, so fire gets negative gravity, which is buoyancy. Air pushes back on anything moving through it, and the push depends on the speed <em>relative to the air</em>, not to the ground. Slow small things feel drag in proportion to speed; fast big ones feel it in proportion to speed squared.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq"><div class="tex-d">a = g + k\,\big(u(x, t) - v\big)</div><p>Linear drag, <span class="tex">u</span> = air velocity.</p></div>
+  <div class="fx-eq"><div class="tex-d">a = g + k\,\frac{|u - v|\,(u - v)}{v_{\text{ref}}}</div><p>Quadratic drag.</p></div>
+  <div class="fx-eq"><div class="tex-d">|v_{\text{terminal}}| = \frac{g}{k}</div><p>Still air, linear drag.</p></div>
+</div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Swirl without clumps</h3>
+      <p>If you make the air velocity <span class="tex">u</span> straight from noise, it has spots where air flows in from all sides and nowhere out. Particles pile up there in streaks. Bridson’s curl noise fixes it: treat the noise as a&nbsp;potential <span class="tex">ψ</span> and turn its slope 90°. The flow then runs along the contour lines of&nbsp;<span class="tex">ψ</span>, so nothing converges.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq is-long"><div class="tex-d">u = T\cdot\left(\frac{\partial\psi}{\partial y},\ -\frac{\partial\psi}{\partial x}\right),\quad \psi = \operatorname{noise}\!\left(\frac{x}{\text{scale}}, \frac{y}{\text{scale}}, t\right)</div></div>
+  <div class="fx-eq is-result is-long"><div class="tex-d">\nabla\cdot u = \frac{\partial^2\psi}{\partial x\,\partial y} - \frac{\partial^2\psi}{\partial y\,\partial x} = 0</div><p>Divergence-free: no sources, no sinks.</p></div>
+</div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Looks over life</h3>
+      <p>Give each particle an age <span class="tex">t</span> from 0 to 1. Look up its colour on a&nbsp;gradient and its size on a&nbsp;curve. Fire: white, yellow, orange, red, then grey smoke that grows. Sparks: white to dark red, shrinking.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Additive vs alpha</h3>
+      <p>Reeves drew every particle as a&nbsp;point light: it adds light to the pixel, nothing hides anything, so there’s no sorting. That’s additive blending. Smoke blocks light, so it needs ordinary alpha blending. With premultiplied colour, one blend mode covers both, and a&nbsp;glow value slides between them:</p>
+      <div class="fx-eqs">
+  <div class="fx-eq"><div class="tex-d">\text{dst} = \text{dst} + \text{src}\cdot\alpha</div><p>Additive.</p></div>
+  <div class="fx-eq"><div class="tex-d">\text{dst} = \text{src}\cdot\alpha + \text{dst}\cdot(1 - \alpha)</div><p>Alpha.</p></div>
+  <div class="fx-eq is-result is-long"><div class="tex-d">\text{dst} = \text{src}\cdot\alpha + \text{dst}\cdot\big(1 - \alpha\,(1 - \text{glow})\big)</div><p>Mixed.</p></div>
+</div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+      <p>Up to 6,000 particles live in typed arrays, reused round-robin, so nothing is allocated per frame. Physics runs at a&nbsp;fixed 120 steps a&nbsp;second with semi-implicit Euler. The air velocity is the curl of&nbsp;two octaves of&nbsp;value noise, sliding in different directions so it keeps changing shape. Particles feel it through drag, and the drag is divided by the square root of&nbsp;their size, so big puffs react less than small sparks. That root is an&nbsp;art choice; real drag over mass falls faster. Each particle gets a&nbsp;random depth that scales its size, brightness and, in a&nbsp;burst, its speed. Particles hitting the floor bounce at 35% speed. The wall and floor are lit by the summed colour of&nbsp;the additive particles, centred where they are. Each frame, WebGL draws one soft quad per particle, stretched along its velocity by the stretch knob times 1/30&nbsp;s. A&nbsp;tap pulls particles in for 0.1&nbsp;s, then fires a&nbsp;burst with a&nbsp;flash and a&nbsp;short shake. The motion is real integration; the look is an&nbsp;art model.</p>
+        </li>
+      </ol>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="knob-notes">
       <h2 class="fx-h">Knobs</h2>
       <table class="fx-table">
         <thead><tr><th>Knob</th><th>What changes on screen</th><th>Real-world cause</th></tr></thead>
@@ -134,15 +175,15 @@ mixed:        dst = src · α + dst · (1 − α · (1 − glow))</div>
       <p>Distances are in percent of&nbsp;the demo’s height, so the presets look the same at any size. The colour-over-life ramp isn’t a&nbsp;slider; each preset carries&nbsp;one.</p>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="sources">
       <h2 class="fx-h">Sources</h2>
-      <ul class="fx-sources">
-        <li><a href="https://www.cs.princeton.edu/courses/archive/spr15/cos426/papers/Reeves83.pdf" target="_blank" rel="noopener">William Reeves, Particle Systems: A&nbsp;Technique for Modeling a&nbsp;Class of&nbsp;Fuzzy Objects</a> (ACM TOG, 1983): the five-step frame loop, mean plus variance, particles as additive point lights, motion-blurred streaks, the Genesis numbers.</li>
-        <li><a href="https://www.cs.ubc.ca/~rbridson/docs/bridson-siggraph2007-curlnoise.pdf" target="_blank" rel="noopener">Bridson, Hourihan and Nordenstam, Curl-Noise for Procedural Fluid Flow</a> (SIGGRAPH 2007): the 2D potential, why plain noise velocity makes sinks, why the curl is divergence-free.</li>
-        <li><a href="https://gafferongames.com/post/integration_basics/" target="_blank" rel="noopener">Glenn Fiedler, Integration Basics</a>: explicit vs semi-implicit Euler, and why the second one stays stable.</li>
-        <li><a href="https://en.wikipedia.org/wiki/Drag_(physics)" target="_blank" rel="noopener">Drag (physics)</a>, Wikipedia: drag proportional to speed at low Reynolds number, to speed squared at high, and terminal velocity.</li>
-        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/globalCompositeOperation" target="_blank" rel="noopener">MDN, globalCompositeOperation</a>: <code>lighter</code> (additive) vs <code>source-over</code> (alpha), the same choice as the blend modes here.</li>
-      </ul>
+      <ol class="fx-refs">
+        <li><a href="https://www.cs.princeton.edu/courses/archive/spr15/cos426/papers/Reeves83.pdf" target="_blank" rel="noopener">William Reeves, Particle Systems: A&nbsp;Technique for Modeling a&nbsp;Class of&nbsp;Fuzzy Objects</a><span class="fx-src-host">ACM TOG, 1983</span><p>The five-step frame loop, mean plus variance, particles as additive point lights, motion-blurred streaks, the Genesis numbers.</p></li>
+        <li><a href="https://www.cs.ubc.ca/~rbridson/docs/bridson-siggraph2007-curlnoise.pdf" target="_blank" rel="noopener">Bridson, Hourihan and Nordenstam, Curl-Noise for Procedural Fluid Flow</a><span class="fx-src-host">SIGGRAPH 2007</span><p>The 2D potential, why plain noise velocity makes sinks, why the curl is divergence-free.</p></li>
+        <li><a href="https://gafferongames.com/post/integration_basics/" target="_blank" rel="noopener">Glenn Fiedler, Integration Basics</a><span class="fx-src-host">gafferongames.com</span><p>Explicit vs semi-implicit Euler, and why the second one stays stable.</p></li>
+        <li><a href="https://en.wikipedia.org/wiki/Drag_(physics)" target="_blank" rel="noopener">Drag (physics)</a><span class="fx-src-host">en.wikipedia.org</span><p>Drag proportional to speed at low Reynolds number, to speed squared at high, and terminal velocity.</p></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/globalCompositeOperation" target="_blank" rel="noopener">MDN, globalCompositeOperation</a><span class="fx-src-host">developer.mozilla.org</span><p><code>lighter</code> (additive) vs <code>source-over</code> (alpha), the same choice as the blend modes here.</p></li>
+      </ol>
     </section>
   </main>
 

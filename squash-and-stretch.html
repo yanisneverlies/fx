@@ -11,7 +11,10 @@
   <link rel="icon" href="../../favicon.ico" sizes="any" />
   <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="../../styles.css" />
-  <link rel="stylesheet" href="fx.css?v=3" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=6" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
   <style>
     #demo { cursor: ns-resize; touch-action: none; }
     .fx-demo-note { left: 0; right: 0; text-align: center; }
@@ -29,7 +32,7 @@
 </head>
 
 <body>
-  <main class="fx-shell">
+  <main class="fx-shell fx-page">
     <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
 
     <p class="fx-kicker">fx 09 · Game feel</p>
@@ -50,86 +53,103 @@
 
     <div class="fx-controls" id="knobs"></div>
 
-    <section class="fx-section">
+    <section class="fx-section" id="cooking">
       <h2 class="fx-h">Cooking advice</h2>
       <div class="fx-cook">
-        <div>
-          <p class="fx-cook-label">Looks good</p>
-          <ul>
-            <li><strong>Start with the landing.</strong> On a&nbsp;little jumping character, try taking 20% off its height for two or three frames at&nbsp;60&nbsp;fps. Keep its feet planted.</li>
-            <li>Stretch a&nbsp;fast projectile <strong>along its path</strong>. Give it back its round shape as it slows. On a&nbsp;straight jump that’s right at the&nbsp;top.</li>
-            <li>Let the first hard landing spread a&nbsp;lot. By the last little hop you should barely see&nbsp;it.</li>
-          </ul>
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong>Start with the landing.</strong> On a&nbsp;little jumping character, try taking 20% off its height for two or three frames at&nbsp;60&nbsp;fps. Keep its feet planted.</p></li>
+            <li><p>Stretch a&nbsp;fast projectile <strong>along its path</strong>. Give it back its round shape as it slows. On a&nbsp;straight jump that’s right at the&nbsp;top.</p></li>
+            <li><p>Let the first hard landing spread a&nbsp;lot. By the last little hop you should barely see&nbsp;it.</p></li>
+          </ol>
         </div>
-        <div>
-          <p class="fx-cook-label">Looks bad</p>
-          <ul>
-            <li>Scaling from the centre on impact. The bottom comes up off the floor just when you want to feel the&nbsp;weight.</li>
-            <li>Squashing a&nbsp;steel ball as much as a&nbsp;peach. If the ball’s meant to feel hard, try moving the thing it&nbsp;hits.</li>
-            <li>Changing height alone. Hit <strong>Freeze impact</strong>, then turn off <strong>Preserve volume</strong>. Watch how much of the ball goes missing. Step through the rebound and it inflates&nbsp;again.</li>
-          </ul>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p>Scaling from the centre on impact. The bottom comes up off the floor just when you want to feel the&nbsp;weight.</p></li>
+            <li><p>Squashing a&nbsp;steel ball as much as a&nbsp;peach. If the ball’s meant to feel hard, try moving the thing it&nbsp;hits.</p></li>
+            <li><p>Changing height alone. Hit <strong>Freeze impact</strong>, then turn off <strong>Preserve volume</strong>. Watch how much of the ball goes missing. Step through the rebound and it inflates&nbsp;again.</p></li>
+          </ol>
         </div>
       </div>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="how">
       <h2 class="fx-h">What’s going on</h2>
-      <p><strong>Simplest version.</strong> Watch the bottom of each ball. They land together and leave together. All it takes to make one feel softer is to let the top keep coming down after the bottom has&nbsp;stopped.</p>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+      <p>Watch the bottom of each ball. They land together and leave together. All it takes to make one feel softer is to let the top keep coming down after the bottom has&nbsp;stopped.</p>
       <p>Squash and stretch is the first of Disney’s twelve principles of animation. Frank Thomas and Ollie Johnston wrote them down in <em>The Illusion of Life</em> (1981), drawing on decades of work by Disney&nbsp;animators.</p>
-      <p><strong>Does rubber do that?</strong> The floor pushes up on the bottom while the rest of the ball is still moving down. The rubber deforms, stores energy and pushes back as it springs into shape. On a&nbsp;firm ball with a&nbsp;gentle drop the dent can be tiny. Soft balls can flatten a&nbsp;lot. In&nbsp;one of Rod Cross’s tests a&nbsp;Superball hit at 3.12&nbsp;m/s and touched the plate for just 3&nbsp;ms. That fits inside a&nbsp;single frame at 60&nbsp;fps. Animators make the squash bigger and hold it longer. Stretching just because you’re moving fast is a&nbsp;drawing trick.</p>
-      <p><strong>Where does the extra width come from?</strong> A&nbsp;drawing has area. Double its height and you need to halve its width. In&nbsp;3D you have depth to share the work too.</p>
-      <div class="fx-math">sx, sy, sz = width, height and depth as multiples of the original
-
-2D    area ratio   = sx · sy = 1       so sx = 1 / sy
-3D    volume ratio = sx · sy · sz = 1
-
-20% shorter → sy = 0.8 → sx = 1.25 → 25% wider in 2D</div>
-      <p><strong>In a&nbsp;game.</strong> Keep the shape you use for collisions simple. Turn the drawing’s long axis to point along its velocity, stretch it, then squeeze across it. Here the ball only travels up and down, so the stretch is always vertical. On impact, squash along the line perpendicular to the surface. A&nbsp;glancing hit can be fast but barely dent the&nbsp;ball.</p>
-      <div class="fx-math">v = velocity                  |v| = speed
-u = speed into the floor      e = bounciness
-r(s) = min(s / 10, 1)         speeds in m/s
-stretch and squash are fractions, so 20% means 0.2
-
-in flight     sy = 1 + stretch · r(|v|)
-on landing    sy = 1 − squash · r(u)
-rebound speed = e · u</div>
-      <p><strong>Getting round again.</strong> Give the dent its own spring. Call the dent <code>q</code>. It starts at <code>r(u)</code> and gets pulled back to zero. If it swings past zero, the ball goes a&nbsp;little tall before it settles. Stiffness sets the pace. Damping takes the wobble&nbsp;out.</p>
-      <div class="fx-math">q″ = −k · q − 2ζ · √k · q′      spring with mass 1
-k = stiffness     ζ = damping ratio
-q′ = how fast the dent changes     q″ = its acceleration
-
-after lift-off
-sy = 1 + fade · stretch · r(|v|) − squash · q</div>
-      <p><strong>What the demo actually computes.</strong> Both drawings share one height and vertical speed. Gravity changes that speed each step. The bottom stops at the floor for 75&nbsp;ms. Over the first 50&nbsp;ms the incoming shape, including any leftover wobble, blends into the squash. On release, the spring starts at rest and the speed stretch fades back in over 90&nbsp;ms. Each blend uses <code>3t² − 2t³</code> with <code>t</code> running from 0 to&nbsp;1. The demo steps at 240&nbsp;Hz, updating spring speed before position. One frame here is four steps.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Does rubber do that?</h3>
+      <p>The floor pushes up on the bottom while the rest of the ball is still moving down. The rubber deforms, stores energy and pushes back as it springs into shape. On a&nbsp;firm ball with a&nbsp;gentle drop the dent can be tiny. Soft balls can flatten a&nbsp;lot. In&nbsp;one of Rod Cross’s tests a&nbsp;Superball hit at 3.12&nbsp;m/s and touched the plate for just 3&nbsp;ms. That fits inside a&nbsp;single frame at 60&nbsp;fps. Animators make the squash bigger and hold it longer. Stretching just because you’re moving fast is a&nbsp;drawing trick.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Where does the extra width come from?</h3>
+      <p>A&nbsp;drawing has area. Double its height and you need to halve its width. In&nbsp;3D you have depth to share the work too.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq is-text"><p><span class="tex">s_x, s_y, s_z</span> = width, height and depth as multiples of the original.</p></div>
+  <div class="fx-eq"><div class="tex-d">s_x\,s_y = 1 \;\Rightarrow\; s_x = \frac{1}{s_y}</div><p>2D: area stays the same.</p></div>
+  <div class="fx-eq"><div class="tex-d">s_x\,s_y\,s_z = 1</div><p>3D: volume stays the same.</p></div>
+  <div class="fx-eq is-result"><div class="tex-d">s_y = 0.8 \Rightarrow s_x = 1.25</div><p>20% shorter → 25% wider in 2D.</p></div>
+</div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">In a&nbsp;game</h3>
+      <p>Keep the shape you use for collisions simple. Turn the drawing’s long axis to point along its velocity, stretch it, then squeeze across it. Here the ball only travels up and down, so the stretch is always vertical. On impact, squash along the line perpendicular to the surface. A&nbsp;glancing hit can be fast but barely dent the&nbsp;ball.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq is-text"><p><span class="tex">v</span> = velocity, <span class="tex">|v|</span> = speed, <span class="tex">u</span> = speed into the floor, <span class="tex">e</span> = bounciness. Stretch and squash are fractions, so 20% means 0.2.</p></div>
+  <div class="fx-eq"><div class="tex-d">r(s) = \min\!\left(\frac{s}{10},\ 1\right)</div><p>Speeds in m/s.</p></div>
+  <div class="fx-eq"><div class="tex-d">s_y = 1 + \text{stretch}\cdot r(|v|)</div><p>In flight.</p></div>
+  <div class="fx-eq"><div class="tex-d">s_y = 1 - \text{squash}\cdot r(u)</div><p>On landing.</p></div>
+  <div class="fx-eq"><div class="tex-d">\text{rebound speed} = e\,u</div></div>
+</div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Getting round again</h3>
+      <p>Give the dent its own spring. Call the dent <span class="tex">q</span>. It starts at <code>r(u)</code> and gets pulled back to zero. If it swings past zero, the ball goes a&nbsp;little tall before it settles. Stiffness sets the pace. Damping takes the wobble&nbsp;out.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq"><div class="tex-d">\ddot q = -k\,q - 2\zeta\sqrt{k}\,\dot q</div><p>Spring with mass 1. <span class="tex">k</span> = stiffness, <span class="tex">\zeta</span> = damping ratio, <span class="tex">q</span> = the dent.</p></div>
+  <div class="fx-eq is-result"><div class="tex-d">s_y = 1 + \text{fade}\cdot\text{stretch}\cdot r(|v|) - \text{squash}\cdot q</div><p>After lift-off.</p></div>
+</div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+      <p>Both drawings share one height and vertical speed. Gravity changes that speed each step. The bottom stops at the floor for 75&nbsp;ms. Over the first 50&nbsp;ms the incoming shape, including any leftover wobble, blends into the squash. On release, the spring starts at rest and the speed stretch fades back in over 90&nbsp;ms. Each blend uses <code>3t² − 2t³</code> with <span class="tex">t</span> running from 0 to&nbsp;1. The demo steps at 240&nbsp;Hz, updating spring speed before position. One frame here is four steps.</p>
       <p>Height scale stays between 0.48 and 1.65. There’s less room to stretch near the top. With volume off, width stays at&nbsp;1. The percentage under each label compares the drawing’s area with the original circle. Throws and rebounds are capped at&nbsp;3&nbsp;m. Rebounds below 13&nbsp;cm stop. After a&nbsp;rest the ball dips and makes a&nbsp;fresh jump to a&nbsp;random height. <strong>Freeze impact</strong> shows the deepest squash from a&nbsp;3&nbsp;m drop. The timing and shapes are an&nbsp;art model of a&nbsp;bounce.</p>
+        </li>
+      </ol>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="knob-notes">
       <h2 class="fx-h">Knobs</h2>
       <table class="fx-table">
         <thead><tr><th>Knob</th><th>What changes on screen</th><th>Real-world cause</th></tr></thead>
         <tbody>
           <tr data-knob="gravity"><td>Gravity</td><td>Higher gives a&nbsp;quicker fall and a&nbsp;harder hit from the same height.</td><td>Downward acceleration under gravity.</td></tr>
-          <tr data-knob="bounce"><td>Bounciness <code>e</code></td><td>How much upward speed you get back. Half the speed gets you a&nbsp;quarter of the height.</td><td>Energy lost by the ball and floor. The speed ratio is the coefficient of&nbsp;restitution.</td></tr>
+          <tr data-knob="bounce"><td>Bounciness <span class="tex">e</span></td><td>How much upward speed you get back. Half the speed gets you a&nbsp;quarter of the height.</td><td>Energy lost by the ball and floor. The speed ratio is the coefficient of&nbsp;restitution.</td></tr>
           <tr data-knob="stretch"><td>Stretch</td><td>Extra length at 10&nbsp;m/s and above. Zero leaves just the spring on the rebound.</td><td>An&nbsp;animator’s cue for speed, like motion blur.</td></tr>
           <tr data-knob="squash"><td>Squash</td><td>Height lost on a&nbsp;10&nbsp;m/s landing. Also sets the size of the dip before a&nbsp;jump.</td><td>How much the material yields under load.</td></tr>
-          <tr data-knob="stiffness"><td>Stiffness <code>k</code></td><td>Turn it up for a&nbsp;quicker return to round.</td><td>Restoring force for a&nbsp;given dent.</td></tr>
-          <tr data-knob="damping"><td>Damping <code>ζ</code></td><td>Low lets the shape wobble. At&nbsp;1 the spring returns without overshooting.</td><td>Internal friction as the rubber flexes.</td></tr>
+          <tr data-knob="stiffness"><td>Stiffness <span class="tex">k</span></td><td>Turn it up for a&nbsp;quicker return to round.</td><td>Restoring force for a&nbsp;given dent.</td></tr>
+          <tr data-knob="damping"><td>Damping <span class="tex">ζ</span></td><td>Low lets the shape wobble. At&nbsp;1 the spring returns without overshooting.</td><td>Internal friction as the rubber flexes.</td></tr>
           <tr data-knob="volume"><td>Preserve volume</td><td>Trades height for width. Off lets the area rise and fall.</td><td>Rubber changes shape much more readily than volume. Area stands in for volume here.</td></tr>
           <tr data-knob="compare"><td>Rigid comparison</td><td>Shows a&nbsp;second copy that stays round.</td><td>A&nbsp;reference for a&nbsp;ball too stiff to see it bend.</td></tr>
         </tbody>
       </table>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="sources">
       <h2 class="fx-h">Sources</h2>
-      <ul class="fx-sources">
-        <li><a href="https://en.wikipedia.org/wiki/Twelve_basic_principles_of_animation" target="_blank" rel="noopener">Twelve basic principles of animation</a>, Wikipedia. The Disney origins and the 1981 book.</li>
-        <li><a href="https://www.cs.utexas.edu/~fussell/courses/cs384g-fall2011/projects/animator/lasseter.pdf#page=1" target="_blank" rel="noopener">Principles of Traditional Animation Applied to 3D Computer Animation</a>, John Lasseter, SIGGRAPH 1987. The bouncing ball, keeping volume and stretching fast motion.</li>
-        <li><a href="https://cal.cs.umbc.edu/Papers/Jones-2013-DS/Stuff/Jones-2013-DS.pdf#page=6" target="_blank" rel="noopener">Dynamic Sprites</a>, Ben Jones et&nbsp;al., 2013. How to pick a&nbsp;stretched pose from the ball’s speed and turn it to follow its path.</li>
-        <li><a href="https://www.physics.usyd.edu.au/~cross/PUBLICATIONS/5.%20BallBounce.pdf#page=1" target="_blank" rel="noopener">The bounce of a&nbsp;ball</a>, Rod Cross, American Journal of Physics, 1999. Restitution, deformation and measured contact times in Table&nbsp;I.</li>
-        <li><a href="https://en.wikipedia.org/wiki/Harmonic_oscillator" target="_blank" rel="noopener">Harmonic oscillator</a>, Wikipedia. The damped spring equation and what happens as the damping ratio reaches&nbsp;1.</li>
-      </ul>
+      <ol class="fx-refs">
+        <li><a href="https://en.wikipedia.org/wiki/Twelve_basic_principles_of_animation" target="_blank" rel="noopener">Twelve basic principles of animation</a><span class="fx-src-host">en.wikipedia.org</span><p>Wikipedia. The Disney origins and the 1981 book.</p></li>
+        <li><a href="https://www.cs.utexas.edu/~fussell/courses/cs384g-fall2011/projects/animator/lasseter.pdf#page=1" target="_blank" rel="noopener">Principles of Traditional Animation Applied to 3D Computer Animation</a><span class="fx-src-host">cs.utexas.edu</span><p>John Lasseter, SIGGRAPH 1987. The bouncing ball, keeping volume and stretching fast motion.</p></li>
+        <li><a href="https://cal.cs.umbc.edu/Papers/Jones-2013-DS/Stuff/Jones-2013-DS.pdf#page=6" target="_blank" rel="noopener">Dynamic Sprites</a><span class="fx-src-host">cal.cs.umbc.edu</span><p>Ben Jones et&nbsp;al., 2013. How to pick a&nbsp;stretched pose from the ball’s speed and turn it to follow its path.</p></li>
+        <li><a href="https://www.physics.usyd.edu.au/~cross/PUBLICATIONS/5.%20BallBounce.pdf#page=1" target="_blank" rel="noopener">The bounce of a&nbsp;ball</a><span class="fx-src-host">physics.usyd.edu.au</span><p>Rod Cross, American Journal of Physics, 1999. Restitution, deformation and measured contact times in Table&nbsp;I.</p></li>
+        <li><a href="https://en.wikipedia.org/wiki/Harmonic_oscillator" target="_blank" rel="noopener">Harmonic oscillator</a><span class="fx-src-host">en.wikipedia.org</span><p>Wikipedia. The damped spring equation and what happens as the damping ratio reaches&nbsp;1.</p></li>
+      </ol>
     </section>
   </main>
 

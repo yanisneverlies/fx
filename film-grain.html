@@ -11,7 +11,10 @@
   <link rel="icon" href="../../favicon.ico" sizes="any" />
   <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="../../styles.css" />
-  <link rel="stylesheet" href="fx.css?v=3" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=6" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
   <style>
     .fx-demo { cursor: ew-resize; touch-action: none; }
     .grain-side, .fx-demo-note {
@@ -61,7 +64,7 @@
 </head>
 
 <body>
-  <main class="fx-shell">
+  <main class="fx-shell fx-page">
     <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
 
     <p class="fx-kicker">fx 06 · Post-processing</p>
@@ -88,53 +91,82 @@
 
     <div class="fx-controls" id="knobs"></div>
 
-    <section class="fx-section">
+    <section class="fx-section" id="cooking">
       <h2 class="fx-h">Cooking advice</h2>
       <div class="fx-cook">
-        <div>
-          <p class="fx-cook-label">Looks good</p>
-          <ul>
-            <li>On a&nbsp;<strong>slow change of colour</strong>. Try the sky here, the soft side of a&nbsp;face or a&nbsp;pool of lamplight on a&nbsp;wall.</li>
-            <li>Start at <strong>1&nbsp;px, 3% amount, no colour</strong>. Switch the left side to Clean. You should miss the texture when you take it away.</li>
-            <li>Match the cut. On 24&nbsp;fps footage, hold the same grain for each whole frame. On a&nbsp;still photo, pause it.</li>
-          </ul>
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p>On a&nbsp;<strong>slow change of colour</strong>. Try the sky here, the soft side of a&nbsp;face or a&nbsp;pool of lamplight on a&nbsp;wall.</p></li>
+            <li><p>Start at <strong>1&nbsp;px, 3% amount, no colour</strong>. Switch the left side to Clean. You should miss the texture when you take it away.</p></li>
+            <li><p>Match the cut. On 24&nbsp;fps footage, hold the same grain for each whole frame. On a&nbsp;still photo, pause it.</p></li>
+          </ol>
         </div>
-        <div>
-          <p class="fx-cook-label">Looks bad</p>
-          <ul>
-            <li>At full strength everywhere. Drag the line over the sun. Flat noise puts grey dirt on the white and lights up the black rocks.</li>
-            <li>Big, coloured flecks on skin. Try 3&nbsp;px and 100% colour here. The sky starts to look like a&nbsp;bad signal.</li>
-            <li>Over small type, hairlines or controls. Finish the picture first, then put the interface on top.</li>
-          </ul>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p>At full strength everywhere. Drag the line over the sun. Flat noise puts grey dirt on the white and lights up the black rocks.</p></li>
+            <li><p>Big, coloured flecks on skin. Try 3&nbsp;px and 100% colour here. The sky starts to look like a&nbsp;bad signal.</p></li>
+            <li><p>Over small type, hairlines or controls. Finish the picture first, then put the interface on top.</p></li>
+          </ol>
         </div>
       </div>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="how">
       <h2 class="fx-h">What’s going on</h2>
-      <p><strong>Simplest version.</strong> Two tiny patches of film can get the same light and come out slightly different shades. There’s a&nbsp;random scatter of light-sensitive crystals in each patch. Move the film on one frame and you get a&nbsp;whole new scatter.</p>
-      <p><strong>What’s in the specks.</strong> The crystals are silver halides held in gelatine. In black and white film, development turns exposed crystals into metallic silver. In ordinary colour negative film, little clouds of dye form around those sites and the silver washes out during processing. What you see at normal size is the unevenness of many grains together.</p>
-      <p><strong>Why speed matters.</strong> A&nbsp;larger crystal has more area to catch light. Faster film (higher ISO) generally uses larger, more sensitive crystals so you can shoot in less light. Enlarge the same size negative by the same amount and the faster stock tends to look coarser. There’s no fixed conversion from ISO to pixels.</p>
-      <p><strong>Why the middle.</strong> Imagine scattering opaque discs on glass. Leave it nearly clear and most points are clear. Cover it almost completely and most points are dark. Halfway through, two points picked at random are most likely to disagree.</p>
-      <div class="fx-math">N ∼ Poisson(λ · S)     disc centres in a patch of area S
-p = 1 − exp(−λ · a)    chance a point is covered
-variance = p · (1 − p)</div>
-      <p>That’s a&nbsp;model of random placement. In a&nbsp;uniform patch, <code>λ</code> is the average number of centres per unit area and <code>a</code> is the mean area of one disc. Discs can overlap. The variance here is for a&nbsp;single yes or no, before you blur or average anything.</p>
-      <p><strong>Where that story stops.</strong> Film density measures how much light the negative blocks. Plot it against log exposure and the curve flattens at both ends. A&nbsp;small change in exposure makes a&nbsp;bigger change in density in the steep middle. That describes the mean response. It can’t tell you where the grain will look strongest in a&nbsp;print. Kodak points out that underexposed shadows can look especially grainy because it’s mainly the largest crystals that respond there. Try moving Peak tone down to 20%.</p>
-      <p><strong>What the demo actually computes.</strong> For a&nbsp;game or a&nbsp;site you can start with the finished picture and add grain as a&nbsp;last pass. This is an&nbsp;art model. I&nbsp;paint the coast once per resize. Every film frame I&nbsp;pick two fresh offsets into a&nbsp;texture of uniform random numbers. I&nbsp;sample it on two grids at different angles, one 1.43 times as fine as the other, to break up the squares.</p>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+      <p>Two tiny patches of film can get the same light and come out slightly different shades. There’s a&nbsp;random scatter of light-sensitive crystals in each patch. Move the film on one frame and you get a&nbsp;whole new scatter.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What’s in the specks</h3>
+      <p>The crystals are silver halides held in gelatine. In black and white film, development turns exposed crystals into metallic silver. In ordinary colour negative film, little clouds of dye form around those sites and the silver washes out during processing. What you see at normal size is the unevenness of many grains together.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Why speed matters</h3>
+      <p>A&nbsp;larger crystal has more area to catch light. Faster film (higher ISO) generally uses larger, more sensitive crystals so you can shoot in less light. Enlarge the same size negative by the same amount and the faster stock tends to look coarser. There’s no fixed conversion from ISO to pixels.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Why the middle</h3>
+      <p>Imagine scattering opaque discs on glass. Leave it nearly clear and most points are clear. Cover it almost completely and most points are dark. Halfway through, two points picked at random are most likely to disagree.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq"><div class="tex-d">N \sim \operatorname{Poisson}(\lambda S)</div><p>Disc centres in a patch of area <span class="tex">S</span>.</p></div>
+  <div class="fx-eq"><div class="tex-d">p = 1 - e^{-\lambda a}</div><p>Chance a point is covered.</p></div>
+  <div class="fx-eq is-result"><div class="tex-d">\operatorname{Var} = p\,(1 - p)</div></div>
+</div>
+      <p>That’s a&nbsp;model of random placement. In a&nbsp;uniform patch, <span class="tex">λ</span> is the average number of centres per unit area and <span class="tex">a</span> is the mean area of one disc. Discs can overlap. The variance here is for a&nbsp;single yes or no, before you blur or average anything.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Where that story stops</h3>
+      <p>Film density measures how much light the negative blocks. Plot it against log exposure and the curve flattens at both ends. A&nbsp;small change in exposure makes a&nbsp;bigger change in density in the steep middle. That describes the mean response. It can’t tell you where the grain will look strongest in a&nbsp;print. Kodak points out that underexposed shadows can look especially grainy because it’s mainly the largest crystals that respond there. Try moving Peak tone down to 20%.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+      <p>For a&nbsp;game or a&nbsp;site you can start with the finished picture and add grain as a&nbsp;last pass. This is an&nbsp;art model. I&nbsp;paint the coast once per resize. Every film frame I&nbsp;pick two fresh offsets into a&nbsp;texture of uniform random numbers. I&nbsp;sample it on two grids at different angles, one 1.43 times as fine as the other, to break up the squares.</p>
       <p>Each sample blends four neighbours. Blending usually weakens noise. I&nbsp;start with values centred on zero with unit variance, then divide the blend by the square root of the sum of its four squared weights. That keeps the strength steady as you change Grain size.</p>
-      <div class="fx-math">Y = 0.2126 R + 0.7152 G + 0.0722 B
-x = Y(1 − m) / (Y(1 − m) + m(1 − Y))
-weight = (1 − r) + r · 4x(1 − x)</div>
-      <p><code>Y</code> is a&nbsp;brightness estimate from the screen colours, each from 0 to 1. Peak tone <code>m</code> puts the crest at the shade you choose. At 50%, <code>x = Y</code>. Response <code>r</code> fades from flat to the full curve. I&nbsp;use the shape of the variance above as a&nbsp;volume control for the noise. It’s my choice of curve.</p>
-      <div class="fx-math">grain = (sample₁ + sample₂) / √2
-noise = √(1 − c) · mono + √c · rgb
-out = clamp(scene + amount · weight · noise, 0, 1)</div>
-      <p>One channel of the grain supplies the shared speckle. The other three supply separate red, green and blue speckles. The square roots keep the variance in each channel steady as you turn up Colour <code>c</code>. All percentages in the maths are fractions.</p>
-      <p><strong>Flat noise.</strong> Each pixel gets a&nbsp;random grey offset, with the same amount and frame rate but no blending or weighting. This is the simplest digital overlay. Real camera sensors have their own noise patterns.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq"><div class="tex-d">Y = 0.2126\,R + 0.7152\,G + 0.0722\,B</div></div>
+  <div class="fx-eq"><div class="tex-d">x = \frac{Y(1 - m)}{Y(1 - m) + m(1 - Y)}</div></div>
+  <div class="fx-eq is-result"><div class="tex-d">\text{weight} = (1 - r) + r\cdot 4x(1 - x)</div></div>
+</div>
+      <p><span class="tex">Y</span> is a&nbsp;brightness estimate from the screen colours, each from 0 to 1. Peak tone <span class="tex">m</span> puts the crest at the shade you choose. At 50%, <code>x = Y</code>. Response <span class="tex">r</span> fades from flat to the full curve. I&nbsp;use the shape of the variance above as a&nbsp;volume control for the noise. It’s my choice of curve.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq"><div class="tex-d">\text{grain} = \frac{\text{sample}_1 + \text{sample}_2}{\sqrt 2}</div></div>
+  <div class="fx-eq"><div class="tex-d">\text{noise} = \sqrt{1 - c}\cdot\text{mono} + \sqrt{c}\cdot\text{rgb}</div></div>
+  <div class="fx-eq is-result is-long"><div class="tex-d">\text{out} = \operatorname{clamp}(\text{scene} + \text{amount}\cdot\text{weight}\cdot\text{noise},\ 0,\ 1)</div></div>
+</div>
+      <p>One channel of the grain supplies the shared speckle. The other three supply separate red, green and blue speckles. The square roots keep the variance in each channel steady as you turn up Colour <span class="tex">c</span>. All percentages in the maths are fractions.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Flat noise</h3>
+      <p>Each pixel gets a&nbsp;random grey offset, with the same amount and frame rate but no blending or weighting. This is the simplest digital overlay. Real camera sensors have their own noise patterns.</p>
+        </li>
+      </ol>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="knob-notes">
       <h2 class="fx-h">Knobs</h2>
       <table class="fx-table">
         <thead><tr><th>Knob</th><th>What changes on screen</th><th>Real-world cause</th></tr></thead>
@@ -149,15 +181,15 @@ out = clamp(scene + amount · weight · noise, 0, 1)</div>
       </table>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="sources">
       <h2 class="fx-h">Sources</h2>
-      <ul class="fx-sources">
-        <li><a href="https://www.kodak.com/content/products-brochures/Film/kodak-essential-reference-guide-for-filmmakers.pdf#page=57" target="_blank" rel="noopener">Kodak, The Essential Reference Guide for Filmmakers</a> covers the emulsion, dye clouds and density curves. See page&nbsp;57 for grain size, speed and grainy shadows.</li>
-        <li><a href="https://www.lirmm.fr/~nfaraj/publications/film_grain_ipol/2017_Newson_film_grain.pdf#page=4" target="_blank" rel="noopener">Newson, Faraj, Delon and Galerne, Realistic Film Grain Rendering</a> (IPOL, 2017) explains how to scatter overlapping discs with a&nbsp;Poisson process and blur the result.</li>
-        <li><a href="https://norkin.org/research/film_grain/index.html" target="_blank" rel="noopener">Andrey Norkin, Film grain in AV1</a> shows how a&nbsp;codec takes random patches from a&nbsp;grain texture and scales them with brightness.</li>
-        <li><a href="https://dev.epicgames.com/documentation/unreal-engine/post-process-effects-in-unreal-engine?lang=en-US" target="_blank" rel="noopener">Epic Games, Post Process Effects in Unreal Engine</a> lists separate grain controls for shadows, midtones, highlights and texture size.</li>
-        <li><a href="https://www.reedbeta.com/blog/hash-functions-for-gpu-rendering/" target="_blank" rel="noopener">Nathan Reed, Hash Functions for GPU Rendering</a> (2021) gives the PCG hash used for the flat noise.</li>
-      </ul>
+      <ol class="fx-refs">
+        <li><a href="https://www.kodak.com/content/products-brochures/Film/kodak-essential-reference-guide-for-filmmakers.pdf#page=57" target="_blank" rel="noopener">Kodak, The Essential Reference Guide for Filmmakers</a><span class="fx-src-host">kodak.com</span><p>Covers the emulsion, dye clouds and density curves. See page&nbsp;57 for grain size, speed and grainy shadows.</p></li>
+        <li><a href="https://www.lirmm.fr/~nfaraj/publications/film_grain_ipol/2017_Newson_film_grain.pdf#page=4" target="_blank" rel="noopener">Newson, Faraj, Delon and Galerne, Realistic Film Grain Rendering</a><span class="fx-src-host">IPOL, 2017</span><p>Explains how to scatter overlapping discs with a&nbsp;Poisson process and blur the result.</p></li>
+        <li><a href="https://norkin.org/research/film_grain/index.html" target="_blank" rel="noopener">Andrey Norkin, Film grain in AV1</a><span class="fx-src-host">norkin.org</span><p>Shows how a&nbsp;codec takes random patches from a&nbsp;grain texture and scales them with brightness.</p></li>
+        <li><a href="https://dev.epicgames.com/documentation/unreal-engine/post-process-effects-in-unreal-engine?lang=en-US" target="_blank" rel="noopener">Epic Games, Post Process Effects in Unreal Engine</a><span class="fx-src-host">dev.epicgames.com</span><p>Lists separate grain controls for shadows, midtones, highlights and texture size.</p></li>
+        <li><a href="https://www.reedbeta.com/blog/hash-functions-for-gpu-rendering/" target="_blank" rel="noopener">Nathan Reed, Hash Functions for GPU Rendering</a><span class="fx-src-host">2021</span><p>Gives the PCG hash used for the flat noise.</p></li>
+      </ol>
     </section>
   </main>
 
