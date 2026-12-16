@@ -11,7 +11,7 @@
   <link rel="icon" href="../../favicon.ico" sizes="any" />
   <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="../../styles.css" />
-  <link rel="stylesheet" href="fx.css" />
+  <link rel="stylesheet" href="fx.css?v=2" />
   <style>
     #demo { cursor: ns-resize; touch-action: none; }
     .fx-demo-note { left: 0; right: 0; text-align: center; }
@@ -162,7 +162,23 @@ sy = 1 + fade · stretch · r(|v|) − squash · q</div>
     ];
     const P = {};
     const knobsEl = document.getElementById('knobs');
+    const toggleRow = document.querySelector('.fx-buttons');
     for (const k of KNOBS) {
+      if (k.toggle) {
+        // On/off knobs are buttons, not 0–1 sliders.
+        const btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 'fx-button';
+        const input = { value: k.value };
+        const show = () => {
+          P[k.id] = +input.value;
+          btn.textContent = k.label + (P[k.id] ? ' on' : ' off');
+          btn.setAttribute('aria-pressed', String(!!P[k.id]));
+        };
+        btn.onclick = () => { input.value = P[k.id] ? 0 : 1; show(); describe(); draw(); };
+        show(); k.input = input; k.show = show;
+        toggleRow.append(btn);
+        continue;
+      }
       const row = document.createElement('label');
       row.className = 'fx-knob';
       row.innerHTML = `<span>${k.label}</span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}">`;
