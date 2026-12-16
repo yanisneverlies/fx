@@ -34,7 +34,7 @@
     <div id="groups"></div>
 
     <footer class="fxh-foot">
-      <p>This page uses three of its own entries: <a href="stagger.html">stagger</a> when the cards come in, a&nbsp;<a href="spring-vs-ease.html">spring</a> when you hover one, and a&nbsp;<a href="pointer-reactive.html">cursor light</a> on their edges. Hover a&nbsp;preview to run the real demo inside&nbsp;it.</p>
+      <p>This page uses three of its own entries: <a href="stagger.html">stagger</a> when the cards come in, a&nbsp;<a href="spring-vs-ease.html">spring</a> when you hover one, and a&nbsp;<a href="pointer-reactive.html">cursor light</a> on their edges.</p>
     </footer>
   </main>
 
@@ -242,8 +242,18 @@
       cards.forEach((c) => vio.observe(c));
     }
 
+    // The host may forbid framing (X-Frame-Options / frame-ancestors). Ask once
+    // with a same-origin HEAD; if framing is blocked, cards just keep their loops.
+    let frameable = null;
+    const canFrame = () => frameable ??= fetch(location.href, { method: 'HEAD', cache: 'no-store' }).then((r) => {
+      const xfo = (r.headers.get('x-frame-options') || '').toLowerCase();
+      const csp = (r.headers.get('content-security-policy') || '').toLowerCase();
+      return xfo !== 'deny' && !/frame-ancestors\s+'none'/.test(csp);
+    }, () => false);
+
     let live = null, intent = 0;
-    function goLive(card) {
+    async function goLive(card) {
+      if (!(await canFrame())) return;
       if (live?.card === card) { clearTimeout(live.kill); return; }
       drop(true);
       const pv = card.querySelector('.fxh-preview');
@@ -264,6 +274,7 @@
       if (now) l.frame.remove(); else setTimeout(() => l.frame.remove(), 260);
     }
     if (fine && !reduce) {
+      (window.requestIdleCallback || setTimeout)(() => canFrame());
       for (const c of cards) {
         c.addEventListener('pointerenter', () => { clearTimeout(intent); if (live?.card === c) { clearTimeout(live.kill); return; } intent = setTimeout(() => goLive(c), 160); });
         c.addEventListener('pointerleave', () => { clearTimeout(intent); if (live?.card === c) live.kill = setTimeout(() => drop(false), 320); });
