@@ -10,15 +10,16 @@
   <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
   <link rel="icon" href="../../favicon.ico" sizes="any" />
   <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
   <link rel="stylesheet" href="../../styles.css" />
-  <link rel="stylesheet" href="fx.css" />
+  <link rel="stylesheet" href="fx.css?v=2" />
 </head>
 
 <body>
   <main class="fx-shell">
     <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
 
-    <p class="fx-kicker">fx 02 · Lens</p>
+    <p class="fx-kicker">fx 02 · Post-processing</p>
     <h1 class="fx-title">Chromatic aberration</h1>
     <p class="fx-def">Coloured fringes along sharp edges. A&nbsp;lens bends each colour of light by a&nbsp;slightly different amount, so the red, green and blue copies of the picture land in slightly different places instead of exactly on top of each other.</p>
 
@@ -410,9 +411,15 @@ punch(t) = P · e^(−7t) · cos(2π · 2.2 · t)   instant spike, decays,
       return Math.exp(-7 * t) * Math.cos(2 * Math.PI * 2.2 * t);
     }
 
-    let now = performance.now() / 1000, last = now;
+    const EMBED = document.documentElement.classList.contains('fx-embed');
+    let now = performance.now() / 1000, last = now, autoPunch = now + 0.9;
     function frame(ms) {
       now = ms / 1000; const dt = Math.min(0.05, now - last); last = now;
+      // embed autopilot: the centre drifts on a slow figure-eight and the lens punches every few seconds
+      if (EMBED && !hovering && W && !reduce.matches) {
+        target.x = W * (0.5 + 0.3 * Math.sin(now * 0.7)); target.y = H * (0.5 + 0.22 * Math.sin(now * 1.4));
+        if (now > autoPunch) { autoPunch = now + 2.6; fire(cen.x, cen.y); }
+      }
       const a = 1 - Math.exp(-dt * 10); // eased follow of the optical centre
       cen.x += (target.x - cen.x) * a; cen.y += (target.y - cen.y) * a;
       if (W) {

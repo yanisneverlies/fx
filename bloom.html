@@ -10,15 +10,16 @@
   <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
   <link rel="icon" href="../../favicon.ico" sizes="any" />
   <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
   <link rel="stylesheet" href="../../styles.css" />
-  <link rel="stylesheet" href="fx.css" />
+  <link rel="stylesheet" href="fx.css?v=2" />
 </head>
 
 <body>
   <main class="fx-shell">
     <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
 
-    <p class="fx-kicker">fx 03 · Light</p>
+    <p class="fx-kicker">fx 03 · Post-processing</p>
     <h1 class="fx-title">Bloom</h1>
     <p class="fx-def">Very bright things glow past their own edges. No lens or eye focuses light perfectly, so a&nbsp;small share of every light spreads out around it. For a&nbsp;dim light that share is too faint to notice. For a&nbsp;neon sign or a&nbsp;car headlight at night, it’s a&nbsp;visible halo.</p>
 
@@ -554,10 +555,13 @@ ACES(x) = x(2.51x + 0.03) / ( x(2.43x + 0.59) + 0.14 )  Narkowicz fit</div>
 
     function bindRT(rt) { gl.bindFramebuffer(gl.FRAMEBUFFER, rt ? rt.fb : null); gl.viewport(0, 0, rt ? rt.w : canvas.width, rt ? rt.h : canvas.height); }
 
-    let t = 0, last = performance.now();
+    const EMBED = document.documentElement.classList.contains('fx-embed');
+    let t = 0, last = performance.now(), autoFlash = 0.8;
     function frame(now) {
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
       if (playing) { t += dt; updateBar(t, dt); }
+      // embed autopilot: a flash somewhere in the street every couple of seconds
+      if (EMBED && playing && W && t > autoFlash) { autoFlash = t + 2.2 + Math.random(); document.getElementById('flash').click(); }
 
       // light events run even when paused, so a click always shows something
       for (const f of flashes) { if (f.t < 0) f.charge = Math.min(1, f.charge + dt / 0.7); else f.t += dt; }

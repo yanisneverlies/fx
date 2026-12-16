@@ -10,8 +10,9 @@
   <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
   <link rel="icon" href="../../favicon.ico" sizes="any" />
   <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
   <link rel="stylesheet" href="../../styles.css" />
-  <link rel="stylesheet" href="fx.css" />
+  <link rel="stylesheet" href="fx.css?v=2" />
   <style>
     #demo { background: radial-gradient(120% 90% at 50% 40%, #1c1f27 0%, #0d0d0f 70%); cursor: pointer; }
     .sg-shake, .sg-grid { position: absolute; inset: 0; }
@@ -48,7 +49,7 @@
   <main class="fx-shell">
     <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
 
-    <p class="fx-kicker">fx 05 · Motion</p>
+    <p class="fx-kicker">fx 05 · Web motion</p>
     <h1 class="fx-title">Stagger</h1>
     <p class="fx-def">Instead of moving a&nbsp;group of things all at once, start each one a&nbsp;little after the one before. The motion then travels across the group like a&nbsp;wave, and your eye follows it.</p>
 
@@ -354,6 +355,11 @@ lift_i  = A · (1 − F · u_i)</div>
     for (const k of KNOBS) k.show();
     lastClicked = 23;
     if (!reduce) autoT = setTimeout(() => fire(23, false), 700);
+    // embed autopilot: a new ripple from a random tile every few seconds
+    if (document.documentElement.classList.contains('fx-embed') && !reduce) {
+      const n = grid.querySelectorAll('.sg-cell').length;
+      setInterval(() => fire(Math.floor(Math.random() * n), false), 2600);
+    }
   })();
   </script>
 </body>

@@ -11,24 +11,285 @@
   <link rel="icon" href="../../favicon.ico" sizes="any" />
   <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="../../styles.css" />
-  <link rel="stylesheet" href="fx.css" />
+  <link rel="stylesheet" href="fx.css?v=2" />
 </head>
 
 <body>
-  <main class="fx-shell">
+  <main class="fx-home">
     <a class="fx-back" href="../"><span aria-hidden="true">←</span> Labs</a>
 
-    <h1 class="fx-title" style="margin-top: 2.5rem">fx</h1>
-    <p class="fx-def">A glossary of visual and motion effects. Each one has a&nbsp;live demo you can tune, when it looks good and when it doesn’t, and the physics or maths behind it.</p>
+    <header class="fxh-hero">
+      <div class="fxh-intro">
+        <h1 class="fx-title">fx</h1>
+        <p class="fx-def">A glossary of visual and motion effects. Each one has a&nbsp;live demo you can tune, when it looks good and when it doesn’t, and the physics or maths behind&nbsp;it.</p>
+        <p class="fxh-count" id="count"></p>
+      </div>
+      <nav class="fxh-table" id="table" aria-label="All effects, by group"></nav>
+    </header>
 
-    <ol class="fx-list">
-      <li><a href="heat-shimmer.html"><span class="n">01</span><span class="name">Heat shimmer</span><span class="what">The wobble above a&nbsp;hot road. Warm air bends light, and it keeps moving.</span></a></li>
-      <li><a href="chromatic-aberration.html"><span class="n">02</span><span class="name">Chromatic aberration</span><span class="what">Coloured fringes at edges. A&nbsp;lens bends red, green and blue by different amounts.</span></a></li>
-      <li><a href="bloom.html"><span class="n">03</span><span class="name">Bloom</span><span class="what">Very bright things glow past their edges, because some of their light scatters.</span></a></li>
-      <li><a href="spring-vs-ease.html"><span class="n">04</span><span class="name">Spring vs ease</span><span class="what">A fixed curve over a&nbsp;fixed time, or a&nbsp;force that keeps its speed when the target moves.</span></a></li>
-      <li><a href="stagger.html"><span class="n">05</span><span class="name">Stagger</span><span class="what">Start each item a&nbsp;little after the last, so the motion travels across the group.</span></a></li>
-    </ol>
+    <nav class="fxh-nav" id="nav" aria-label="Groups">
+      <div class="fxh-nav-track" id="navTrack"><span class="fxh-nav-thumb" id="navThumb" aria-hidden="true"></span></div>
+    </nav>
+
+    <div id="groups"></div>
+
+    <footer class="fxh-foot">
+      <p>This page uses three of its own entries: <a href="stagger.html">stagger</a> when the cards come in, a&nbsp;<a href="spring-vs-ease.html">spring</a> when you hover one, and a&nbsp;<a href="pointer-reactive.html">cursor light</a> on their edges. Hover a&nbsp;preview to run the real demo inside&nbsp;it.</p>
+    </footer>
   </main>
+
+  <script>
+  (() => {
+    // ---------------------------------------------------------------- data
+    // To add an entry: give it a slug and n, and record its preview loop
+    // into previews/<slug>.mp4 + .jpg. Entries without a slug are still to write.
+    const GROUPS = [
+      { id: 'web',  name: 'Web motion',      line: 'How interface elements move, and what the browser can move cheaply.' },
+      { id: 'game', name: 'Game feel',       line: 'What games do to make a jump feel heavy or a hit feel hard.' },
+      { id: 'light',name: 'Light',           line: 'How surfaces catch, bend and colour light.' },
+      { id: 'post', name: 'Post-processing', line: 'Done to the finished frame, the way a lens or a film stock would.' },
+      { id: 'vfx',  name: 'VFX',             line: 'Things that happen in the scene: water, sparks, debris.' },
+      { id: 'comp', name: 'Composition',     line: 'Where the eye lands first, and why.' },
+    ];
+    const E = [
+      // web motion
+      { g: 'web', sym: 'Sp', name: 'Spring vs ease', n: 4, slug: 'spring-vs-ease', line: 'A fixed curve over a fixed time, or a force that keeps its speed when the target moves.' },
+      { g: 'web', sym: 'St', name: 'Stagger', n: 5, slug: 'stagger', line: 'Start each item a little after the last, so the motion travels across the group.' },
+      { g: 'web', sym: 'Pr', name: 'Pointer-reactive motion', n: 10, slug: 'pointer-reactive', line: 'Buttons lean toward the cursor and cards catch its light before you click.' },
+      { g: 'web', sym: 'In', name: 'Interruptible animation' },
+      { g: 'web', sym: 'Gv', name: 'Gesture velocity' },
+      { g: 'web', sym: 'Mh', name: 'Motion hierarchy' },
+      { g: 'web', sym: 'Sh', name: 'Shared-element transitions' },
+      { g: 'web', sym: 'Sl', name: 'Scroll-linked motion' },
+      { g: 'web', sym: 'Ee', name: 'Enter and exit' },
+      { g: 'web', sym: 'Tm', name: 'Text motion' },
+      { g: 'web', sym: 'Rm', name: 'Reduced motion' },
+      { g: 'web', sym: 'Tb', name: 'Timing budgets' },
+      { g: 'web', sym: 'Co', name: 'Compositor-only properties' },
+      { g: 'web', sym: 'Lt', name: 'Layout thrash' },
+      // game feel
+      { g: 'game', sym: 'Ss', name: 'Squash and stretch', n: 9, slug: 'squash-and-stretch', line: 'Stretch along the motion, flatten on impact, and keep the volume the same.' },
+      { g: 'game', sym: 'An', name: 'Anticipation' },
+      { g: 'game', sym: 'Ft', name: 'Follow-through' },
+      { g: 'game', sym: 'Sm', name: 'Secondary motion' },
+      { g: 'game', sym: 'Ec', name: 'Easing curves' },
+      { g: 'game', sym: 'Hi', name: 'Hit stop' },
+      { g: 'game', sym: 'Sk', name: 'Screen shake' },
+      { g: 'game', sym: 'Cl', name: 'Camera lag' },
+      { g: 'game', sym: 'Rc', name: 'Responsive controls' },
+      { g: 'game', sym: 'Ju', name: 'Juice' },
+      // light
+      { g: 'light', sym: 'Fr', name: 'Fresnel', n: 7, slug: 'fresnel', line: 'Every surface turns into a mirror at a low enough angle. That’s why the edges of glass and water shine.' },
+      { g: 'light', sym: 'Em', name: 'Emissive light' },
+      { g: 'light', sym: 'Rl', name: 'Rim light' },
+      { g: 'light', sym: 'Sc', name: 'Specular highlights' },
+      { g: 'light', sym: 'Ke', name: 'Colour temperature' },
+      { g: 'light', sym: 'Gr', name: 'God rays' },
+      // post-processing
+      { g: 'post', sym: 'Hs', name: 'Heat shimmer', n: 1, slug: 'heat-shimmer', line: 'The wobble above a hot road. Warm air bends light, and it keeps moving.' },
+      { g: 'post', sym: 'Ca', name: 'Chromatic aberration', n: 2, slug: 'chromatic-aberration', line: 'Coloured fringes at edges. A lens bends red, green and blue by different amounts.' },
+      { g: 'post', sym: 'Bl', name: 'Bloom', n: 3, slug: 'bloom', line: 'Very bright things glow past their edges, because some of their light scatters.' },
+      { g: 'post', sym: 'Fg', name: 'Film grain', n: 6, slug: 'film-grain', line: 'The fine speckle of film. It lives in the midtones and changes every frame.' },
+      { g: 'post', sym: 'Vi', name: 'Vignette' },
+      { g: 'post', sym: 'Rf', name: 'Refraction' },
+      { g: 'post', sym: 'Mb', name: 'Motion blur' },
+      { g: 'post', sym: 'Df', name: 'Depth of field' },
+      // vfx
+      { g: 'vfx', sym: 'Rp', name: 'Ripples', n: 8, slug: 'ripples', line: 'Rings from a drop spread, cross, bounce off the walls and bend what’s underneath.' },
+      { g: 'vfx', sym: 'Ps', name: 'Particle systems' },
+      { g: 'vfx', sym: 'De', name: 'Debris' },
+      { g: 'vfx', sym: 'Im', name: 'Impact effects' },
+      { g: 'vfx', sym: 'Fm', name: 'Flow maps' },
+      { g: 'vfx', sym: 'Sx', name: 'Screen-space effects' },
+      // composition
+      { g: 'comp', sym: 'Vh', name: 'Value hierarchy' },
+      { g: 'comp', sym: 'Si', name: 'Silhouette' },
+      { g: 'comp', sym: 'Ll', name: 'Leading lines' },
+    ];
+    const nb = (s) => s.replace(/ (\S{1,2}) /g, ' $1 ');
+    const pad = (n) => String(n).padStart(2, '0');
+    const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+    const built = E.filter((e) => e.slug);
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+    document.getElementById('count').innerHTML = `<strong>${built.length}</strong> of ${E.length} written`;
+
+    // ---------------------------------------------------------------- table
+    // A periodic table of effects: one column per group, a cell per effect.
+    // Written ones show a frame of their demo and link to it.
+    const table = document.getElementById('table');
+    for (const g of GROUPS) {
+      const col = el('div', 'fxh-col');
+      col.style.setProperty('--rows', Math.ceil(E.filter((e) => e.g === g.id).length / 2));
+      col.append(el('a', 'fxh-col-name', g.name));
+      col.firstChild.href = '#' + g.id;
+      const cells = el('div', 'fxh-cells');
+      for (const e of E.filter((e) => e.g === g.id)) {
+        const c = el(e.slug ? 'a' : 'span', 'fxh-cell' + (e.slug ? ' is-built' : ''));
+        c.innerHTML = `${e.slug ? `<span class="fxh-cell-n">${pad(e.n)}</span>` : ''}<span class="fxh-cell-sym">${e.sym}</span><span class="fxh-tip">${e.name}${e.slug ? '' : ' · to&nbsp;write'}</span>`;
+        if (e.slug) { c.href = e.slug + '.html'; c.style.backgroundImage = `url(previews/${e.slug}.jpg)`; }
+        else c.setAttribute('aria-hidden', 'true');
+        cells.append(c);
+      }
+      col.append(cells);
+      table.append(col);
+    }
+
+    // ---------------------------------------------------------------- groups
+    const groupsEl = document.getElementById('groups');
+    const navTrack = document.getElementById('navTrack');
+    const cards = [];
+    for (const g of GROUPS) {
+      const mine = E.filter((e) => e.g === g.id);
+      const done = mine.filter((e) => e.slug).sort((a, b) => a.n - b.n);
+      const sec = el('section', 'fxh-group'); sec.id = g.id;
+      sec.innerHTML = `<header class="fxh-group-head"><h2 class="fxh-group-name">${g.name}</h2><p class="fxh-group-count">${done.length} of ${mine.length}</p><p class="fxh-group-line">${nb(g.line)}</p></header>`;
+      if (done.length) {
+        const grid = el('div', 'fxh-grid');
+        for (const e of done) {
+          const card = el('article', 'fxh-card');
+          card.innerHTML = `
+            <a class="fxh-preview" href="${e.slug}.html" tabindex="-1" aria-hidden="true">
+              <video muted loop playsinline preload="none" poster="previews/${e.slug}.jpg"><source src="previews/${e.slug}.mp4" type="video/mp4"></video>
+              <span class="fxh-open">Open</span>
+            </a>
+            <a class="fxh-meta" href="${e.slug}.html">
+              <span class="fxh-n">${pad(e.n)}</span>
+              <span class="fxh-name">${e.name}</span>
+              <span class="fxh-line">${nb(e.line)}</span>
+            </a>`;
+          card.dataset.slug = e.slug;
+          grid.append(card); cards.push(card);
+        }
+        sec.append(grid);
+      }
+      let todo = mine.filter((e) => !e.slug);
+      // Fill the last row of three with outlines of what comes next.
+      const ghosts = done.length ? (3 - done.length % 3) % 3 : 0;
+      if (ghosts) {
+        const grid = sec.querySelector('.fxh-grid');
+        for (const e of todo.slice(0, ghosts)) {
+          const g = el('div', 'fxh-ghost');
+          g.innerHTML = `<div class="fxh-ghost-box"><span>${e.sym}</span></div><p class="fxh-ghost-name">${e.name}<span>Not written yet</span></p>`;
+          grid.append(g);
+        }
+        todo = todo.slice(ghosts);
+      }
+      if (todo.length) {
+        const p = el('p', 'fxh-todo');
+        p.innerHTML = `<span class="fxh-todo-label">${ghosts ? 'Also to write' : 'Still to write'}</span> ` + todo.map((e) => `<span class="fxh-chip">${e.name}</span>`).join('');
+        sec.append(p);
+      }
+      groupsEl.append(sec);
+      const b = el('a', 'fxh-nav-item', `${g.name}<span class="fxh-nav-n">${done.length}</span>`);
+      b.href = '#' + g.id; b.dataset.group = g.id;
+      navTrack.append(b);
+    }
+
+    // ---------------------------------------------------------------- nav thumb follows the section in view
+    const thumb = document.getElementById('navThumb');
+    const items = [...navTrack.querySelectorAll('.fxh-nav-item')];
+    let current = null;
+    function setCurrent(id) {
+      if (id === current) return; current = id;
+      const it = items.find((i) => i.dataset.group === id);
+      items.forEach((i) => i.toggleAttribute('aria-current', i === it));
+      if (!it) { thumb.style.opacity = 0; return; }
+      thumb.style.opacity = 1;
+      thumb.style.width = it.offsetWidth + 'px';
+      thumb.style.transform = `translateX(${it.offsetLeft}px)`;
+      const nav = navTrack.parentElement;
+      if (it.offsetLeft < nav.scrollLeft || it.offsetLeft + it.offsetWidth > nav.scrollLeft + nav.clientWidth) nav.scrollTo({ left: it.offsetLeft - 16, behavior: reduce ? 'auto' : 'smooth' });
+    }
+    const secs = [...groupsEl.children];
+    function spy() {
+      const y = innerHeight * 0.35;
+      let id = null;
+      for (const s of secs) if (s.getBoundingClientRect().top <= y) id = s.id;
+      setCurrent(id);
+    }
+    addEventListener('scroll', spy, { passive: true }); addEventListener('resize', () => { const c = current; current = null; setCurrent(c); });
+    document.fonts.ready.then(spy); spy();
+
+    // ---------------------------------------------------------------- stagger in
+    // Cards rise in as they enter, each a little after the one before it in the same row.
+    if (!reduce && 'IntersectionObserver' in window) {
+      let queue = [], timer = 0;
+      const io = new IntersectionObserver((ents) => {
+        for (const en of ents) if (en.isIntersecting) { io.unobserve(en.target); queue.push(en.target); }
+        if (!timer) timer = requestAnimationFrame(() => {
+          queue.forEach((c, i) => { c.style.animationDelay = (i * 55) + 'ms'; c.classList.add('is-in'); });
+          queue = []; timer = 0;
+        });
+      }, { rootMargin: '0px 0px -8% 0px' });
+      for (const c of cards) { c.classList.add('is-waiting'); io.observe(c); }
+    }
+
+    // ---------------------------------------------------------------- previews
+    // Loops play only while on screen. On a desktop, hovering a card swaps
+    // the loop for the real demo (?embed) in an iframe, one at a time, and
+    // removes it on leave so only one WebGL context is ever alive.
+    const vids = new Map(cards.map((c) => [c, c.querySelector('video')]));
+    if (!reduce) {
+      const vio = new IntersectionObserver((ents) => {
+        for (const en of ents) {
+          const v = vids.get(en.target);
+          if (en.isIntersecting) { if (v.preload === 'none') v.preload = 'auto'; if (!en.target.classList.contains('is-live')) v.play().catch(() => {}); }
+          else v.pause();
+        }
+      }, { rootMargin: '10% 0px' });
+      cards.forEach((c) => vio.observe(c));
+    }
+
+    let live = null, intent = 0;
+    function goLive(card) {
+      if (live?.card === card) { clearTimeout(live.kill); return; }
+      drop(true);
+      const pv = card.querySelector('.fxh-preview');
+      const f = document.createElement('iframe');
+      f.src = `${card.dataset.slug}.html?embed`;
+      f.title = card.querySelector('.fxh-name').textContent + ', live demo';
+      f.loading = 'eager';
+      f.addEventListener('load', () => setTimeout(() => { if (live?.frame === f) { card.classList.add('is-live'); vids.get(card).pause(); } }, 250));
+      pv.append(f);
+      live = { card, frame: f, kill: 0 };
+    }
+    function drop(now) {
+      if (!live) return;
+      const l = live; live = null;
+      l.card.classList.remove('is-live');
+      const v = vids.get(l.card);
+      if (!reduce) v.play().catch(() => {});
+      if (now) l.frame.remove(); else setTimeout(() => l.frame.remove(), 260);
+    }
+    if (fine && !reduce) {
+      for (const c of cards) {
+        c.addEventListener('pointerenter', () => { clearTimeout(intent); if (live?.card === c) { clearTimeout(live.kill); return; } intent = setTimeout(() => goLive(c), 160); });
+        c.addEventListener('pointerleave', () => { clearTimeout(intent); if (live?.card === c) live.kill = setTimeout(() => drop(false), 320); });
+        c.addEventListener('focusin', () => goLive(c));
+        c.addEventListener('focusout', (e) => { if (!c.contains(e.relatedTarget) && live?.card === c) drop(false); });
+      }
+    }
+
+    // ---------------------------------------------------------------- cursor light on card edges
+    // One listener on the page; each card reads the pointer in its own space.
+    if (fine && !reduce) {
+      let px = -1e4, py = -1e4, raf = 0;
+      const paint = () => {
+        raf = 0;
+        for (const c of cards) {
+          const r = c.getBoundingClientRect();
+          if (r.bottom < -200 || r.top > innerHeight + 200) continue;
+          c.style.setProperty('--lx', (px - r.left).toFixed(0) + 'px');
+          c.style.setProperty('--ly', (py - r.top).toFixed(0) + 'px');
+        }
+      };
+      addEventListener('pointermove', (e) => { px = e.clientX; py = e.clientY; if (!raf) raf = requestAnimationFrame(paint); }, { passive: true });
+      addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(paint); }, { passive: true });
+    }
+  })();
+  </script>
 </body>
 
 </html>
