@@ -1,0 +1,612 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ripples – fx – Labs – Yanis</title>
+  <meta name="description" content="Drop a pebble in a pond. Watch the rings cross, bounce off the sides and bend the tiles below." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="fx.css" />
+  <style>
+    #demo { cursor: crosshair; touch-action: none; }
+    #demo:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .fx-demo-note { right: 0.75rem; color: rgba(255, 255, 255, 0.86); }
+    .fx-table { overflow-wrap: anywhere; }
+    .fx-table td:first-child { white-space: normal; }
+    html.embed, .embed body { width: 100%; height: 100%; background: #0d0d0d; overflow: hidden; }
+    .embed .fx-shell { width: 100%; height: 100%; padding: 0; }
+    .embed .fx-shell > :not(#demo), .embed .fx-demo-note { display: none; }
+    .embed #demo { width: 100%; height: 100%; margin: 0; border-radius: 0; box-shadow: none; aspect-ratio: auto; }
+  </style>
+</head>
+
+<body>
+  <main class="fx-shell">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 08 · VFX</p>
+    <h1 class="fx-title">Ripples</h1>
+    <p class="fx-def">The rings that spread across water when something drops in. Each little slope bends your view of&nbsp;the bottom and catches a&nbsp;different bit of&nbsp;sky.</p>
+
+    <div class="fx-demo" id="demo" role="button" tabindex="0" aria-label="Drop a pebble into a tiled pond. Press Enter or Space to drop one in the middle.">
+      <canvas id="gl" aria-hidden="true"></canvas>
+      <p class="fx-demo-note" id="note">Tap to drop a&nbsp;pebble. Drag to leave a&nbsp;wake.</p>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="still" aria-pressed="false">Still water</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div>
+          <p class="fx-cook-label">Looks good</p>
+          <ul>
+            <li>Over <strong>straight lines</strong>. Drop a&nbsp;pebble on the nose of&nbsp;a&nbsp;koi and watch the seams in the tiles beside&nbsp;it.</li>
+            <li>On a&nbsp;dark floor with one bright patch of&nbsp;sky. Leave room for a&nbsp;thin white glint on one side of&nbsp;the ring.</li>
+            <li>Two taps a&nbsp;hand’s width apart, half a&nbsp;second apart. Watch the rings pass right through each other.</li>
+            <li>For a&nbsp;wake, drag faster than the rings spread. Turn wave speed down to 15% per second and try the same stroke again.</li>
+          </ul>
+        </div>
+        <div>
+          <p class="fx-cook-label">Looks bad</p>
+          <ul>
+            <li>On a&nbsp;flat fill with the light turned down. You can shift a&nbsp;blue pixel as far as you like and still get the same blue.</li>
+            <li>Too much refraction. If a&nbsp;tile folds over the next one, back off until the seam moves just a&nbsp;few pixels as the ring passes.</li>
+            <li>Tiny drops on a&nbsp;coarse grid. The rings start to look square. Widen the drop or give it more cells.</li>
+            <li>Constant rain with damping near zero. Every old wave is still bouncing about when the next one arrives.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section">
+      <h2 class="fx-h">What’s going on</h2>
+      <p><strong>Simplest version.</strong> Push a&nbsp;patch of water down. It comes back up, overshoots and pulls its neighbours along. The dip travels out in all directions. The tiles stay put.</p>
+      <p><strong>Where two rings cross.</strong> Add their heights. Two crests make a&nbsp;taller crest. A&nbsp;crest and an&nbsp;equal dip cancel for an&nbsp;instant, then both carry on. That’s interference. Try it near an&nbsp;edge, where you can meet your own wave coming back.</p>
+      <p><strong>How much push?</strong> Call the height above still water <code>h</code>. A&nbsp;patch in a&nbsp;hollow accelerates up. One on a&nbsp;hump accelerates down. The more sharply the surface curves, the harder the push. That’s the first term on the right of&nbsp;the 2D wave equation.</p>
+      <div class="fx-math">∂²h/∂t² = c² ∇²h − γ ∂h/∂t
+∇²h = ∂²h/∂x² + ∂²h/∂y²
+
+c = wave speed
+γ = damping rate</div>
+      <p>The last term pushes against the up and down motion. Real water loses energy through friction. Without that loss, waves in a&nbsp;closed pond like this one would keep bouncing back and forth.</p>
+      <p><strong>How to run it.</strong> Lay a&nbsp;square grid over the pond. Keep two heights per cell, now and one tick ago. Their difference tells you how far the water moved. Carry that motion forward and correct it using the four neighbours. These little subtractions stand in for derivatives, hence <strong>finite differences</strong>. A&nbsp;cell is <code>Δx</code> wide and a&nbsp;tick lasts <code>Δt</code> seconds.</p>
+      <div class="fx-math">L = left + right + up + down − 4h
+r = c Δt / Δx         cells travelled per tick
+b = γ Δt / 2
+
+next = h + ((1 − b)(h − old) + r² L) / (1 + b)</div>
+      <p>Write each new height over the old one, then swap the two buffers. At a&nbsp;wall, use the edge cell itself for the missing neighbour. That leaves zero slope across the wall and the wave reflects.</p>
+      <p><strong>How big a&nbsp;tick?</strong> Make the wave too fast for the grid and tiny errors grow into spikes. The stability limit for this square grid is the Courant–Friedrichs–Lewy condition, or&nbsp;CFL.</p>
+      <div class="fx-math">c Δt / Δx ≤ 1 / √2 ≈ 0.707
+fastest setting here: 0.42 × 384 / 240 = 0.672</div>
+      <p>So twice as many cells across means half the time per tick for the same safety margin. We take 240 ticks a&nbsp;second, four per frame at 60&nbsp;fps.</p>
+      <p><strong>Why the tiles bend.</strong> Pause a&nbsp;ring and look at its crest. Right on top, the surface is level. Either side, it tilts in opposite directions. The direction sticking straight out of&nbsp;the surface is its <strong>normal</strong>. Measure the angles from that line and Snell’s law tells you how much a&nbsp;ray bends as it enters water.</p>
+      <div class="fx-math">slope = ∇h = (∂h/∂x, ∂h/∂y)
+normal = unit(−∂h/∂x, −∂h/∂y, 1)
+n_air sin θ_air = n_water sin θ_water
+
+Looking straight down, for small slopes:
+floor offset ≈ depth × (1 − n_air / n_water) × ∇h
+             ≈ depth × 0.25 × ∇h</div>
+      <p>Here <code>n</code> is the refractive index. For small angles the sine is close to the angle in radians. That leaves about a&nbsp;quarter of&nbsp;the tilt after the bend. The deeper the tiles, the further sideways the ray travels. Some light also reflects. Tilt the normal towards a&nbsp;bright patch of&nbsp;sky and you get a&nbsp;glint.</p>
+      <p><strong>What the demo actually computes.</strong> A&nbsp;tap puts a&nbsp;dent with a&nbsp;raised lip into both height buffers. A&nbsp;smaller second dent and two little splashes follow. A&nbsp;drag lays down weaker dents. The grid runs the update above. For each pixel we subtract heights one cell either side, divide by two cell widths and use that slope to shift a&nbsp;painting of&nbsp;the tiles. We cap the slope used for the shift at 0.28 so a&nbsp;hard hit can’t pull in half the floor. The normal reflects the view into a&nbsp;made-up sky with one bright spot. The waves are simulated. The lighting is an&nbsp;art model.</p>
+      <p><strong>What’s missing.</strong> In deep water, gravity pulls long waves flat and the longer ones travel faster. For very short ripples, surface tension takes over and the shorter ones travel faster. Those are <strong>capillary waves</strong>. Speed changing with wavelength is called dispersion. This pond has one speed setting. The grid introduces some dispersion of&nbsp;its own, which is a&nbsp;numerical error. It doesn’t model the switch from gravity to surface tension.</p>
+    </section>
+
+    <section class="fx-section">
+      <h2 class="fx-h">Knobs</h2>
+      <table class="fx-table">
+        <thead><tr><th>Knob</th><th>What changes on screen</th><th>Real-world cause</th></tr></thead>
+        <tbody>
+          <tr id="knob-speed"><td>Wave speed <code>c</code></td><td>How quickly a&nbsp;ring reaches the wall.</td><td>In shallow water, long waves travel faster in deeper water.</td></tr>
+          <tr id="knob-damping"><td>Damping <code>γ</code></td><td>How soon you lose sight of&nbsp;the echoes. Zero lets them keep going.</td><td>Viscosity and friction at the bottom and sides.</td></tr>
+          <tr id="knob-size"><td>Drop size</td><td>Width of&nbsp;the dent. Bigger gives you broader, gentler rings at the same strength.</td><td>How wide a&nbsp;patch the pebble pushes down.</td></tr>
+          <tr id="knob-strength"><td>Drop strength</td><td>Depth of&nbsp;the dent. A&nbsp;deeper dent throws up steeper sides.</td><td>How hard the pebble hits.</td></tr>
+          <tr id="knob-bend"><td>Refraction</td><td>How far the tiles slide under a&nbsp;slope. Set it to zero to see just the reflections.</td><td>Distance down to the floor. Here you can change that depth independently of&nbsp;wave speed.</td></tr>
+          <tr id="knob-light"><td>Light</td><td>Brightness of&nbsp;the sky and the glints. At zero, only the tiles bend.</td><td>How bright the sky is compared with the floor.</td></tr>
+          <tr id="knob-grid"><td>Resolution</td><td>Cells along the long side. More keeps small rings rounder and costs more work.</td><td>None. It’s how finely we measure the pond.</td></tr>
+        </tbody>
+      </table>
+      <p>All percentages use the long side of&nbsp;the pond. Drop size is the width scale of&nbsp;the dent, with a&nbsp;minimum of&nbsp;1.5 cells.</p>
+    </section>
+
+    <section class="fx-section">
+      <h2 class="fx-h">Sources</h2>
+      <ul class="fx-sources">
+        <li><a href="https://hplgit.github.io/fdm-book/doc/pub/wave/html/wave-solarized.html" target="_blank" rel="noopener">Langtangen and Linge, Finite difference methods for wave equations</a> (2016) covers centred differences, damping, reflecting boundaries and the 2D stability limit.</li>
+        <li><a href="https://web.mit.edu/fluids-modules/waves/www/material/chap-3.pdf#page=5" target="_blank" rel="noopener">Akylas and Mei, Progressive waves over constant depth</a> (MIT, PDF) plots wave speed against wavelength for gravity and capillary waves.</li>
+        <li><a href="https://www.pbr-book.org/4ed/Reflection_Models/Specular_Reflection_and_Transmission" target="_blank" rel="noopener">Physically Based Rendering, §9.3</a> explains reflection about the normal and Snell’s law.</li>
+        <li><a href="https://developer.nvidia.com/gpugems/gpugems2/part-ii-shading-lighting-and-shadows/chapter-19-generic-refraction-simulation" target="_blank" rel="noopener">Tiago Sousa, Generic Refraction Simulation</a> (GPU Gems 2) shows how to fake the bent ray by shifting where you read a&nbsp;texture.</li>
+      </ul>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+  Anticipation: absent on purpose. The pond cannot know where a pebble will land.
+  Attack and recovery: present. A sudden dent rebounds, overshoots and slowly loses energy.
+  Z axis: present. Changing surface height tilts the reflection above a recessed tiled floor.
+  Changes what it passes over: present. The same slope bends grout lines and picks up sky.
+  Secondary motion: present. Two little return drops start their own short waves.
+  Falloff: present. The front takes time to arrive and spreads its energy over a growing circle.
+  Size matters: present. A wider dent at the same depth has gentler slopes and less bend.
+  Alive: present. Each impact enters the current simulation, with fresh splash positions.
+  Impact in the frame: absent on purpose. The glint stays at the hit, the viewer stays still.
+  --> */
+  (() => {
+    const embed = new URLSearchParams(location.search).has('embed');
+    document.documentElement.classList.toggle('embed', embed);
+    const demo = document.getElementById('demo');
+    const canvas = document.getElementById('gl');
+    const note = document.getElementById('note');
+    const playBtn = document.getElementById('play');
+    const stillBtn = document.getElementById('still');
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    if (embed) demo.tabIndex = -1;
+
+    // ---------------------------------------------------------------- knobs
+    const KNOBS = [
+      { id: 'speed',    label: 'Wave speed',    min: 10,  max: 42,  step: 1,    value: 30,  unit: ' %/s' },
+      { id: 'damping',  label: 'Damping',       min: 0,   max: 5,   step: 0.1,  value: 1.6, unit: ' /s' },
+      { id: 'size',     label: 'Drop size',     min: 0.6, max: 2.5, step: 0.1,  value: 1.1, unit: ' %' },
+      { id: 'strength', label: 'Drop strength', min: 0.1, max: 1.6, step: 0.1,  value: 0.9, unit: ' %' },
+      { id: 'bend',     label: 'Refraction',    min: 0,   max: 80,  step: 1,    value: 42,  unit: ' %' },
+      { id: 'light',    label: 'Light',         min: 0,   max: 2,   step: 0.05, value: 1,   unit: ' ×' },
+      { id: 'grid',     label: 'Resolution',    min: 128, max: 384, step: 32,   value: 288, unit: ' cells' },
+    ];
+    const P = {};
+    const knobsEl = document.getElementById('knobs');
+    for (const k of KNOBS) {
+      P[k.id] = k.value;
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.innerHTML = `<span>${k.label}</span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}">`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      const show = () => { P[k.id] = +input.value; out.textContent = P[k.id].toString() + k.unit; };
+      input.addEventListener('input', () => { show(); change(k.id); });
+      show();
+      k.input = input; k.show = show;
+      knobsEl.append(row);
+    }
+
+    // ---------------------------------------------------- glazed koi mural
+    // A single painting under the water. Set the grout across the fish too.
+    function paintScene(w, h) {
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const g = c.getContext('2d');
+      let seed = 9341;
+      const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+      const tau = 2 * Math.PI;
+      const scale = Math.max(w, h) / 1000;
+      const half = Math.min(w, h) / (2 * scale);
+      g.translate(w / 2, h / 2);
+      if (h > w) g.rotate(Math.PI / 2);
+      g.scale(scale, scale);
+      g.lineCap = g.lineJoin = 'round';
+
+      function path(d, fill, stroke, width = 1) {
+        const p = new Path2D(d);
+        if (fill) { g.fillStyle = fill; g.fill(p); }
+        if (stroke) { g.strokeStyle = stroke; g.lineWidth = width; g.stroke(p); }
+        return p;
+      }
+      function dot(x, y, r, colour) {
+        g.fillStyle = colour;
+        g.beginPath(); g.arc(x, y, r, 0, tau); g.fill();
+      }
+      const bed = g.createRadialGradient(-110, -90, 12, 0, 0, 610);
+      bed.addColorStop(0, '#226663');
+      bed.addColorStop(0.52, '#113e46');
+      bed.addColorStop(1, '#071d2c');
+      g.fillStyle = bed; g.fillRect(-500, -half, 1000, half * 2);
+
+      // Slender golden fronds along the two banks.
+      function frond(x, y, angle, size) {
+        g.save(); g.translate(x, y); g.rotate(angle); g.scale(size, size);
+        path('M0 0 Q80 -42 244 6', null, '#ae965b', 2);
+        for (let i = 1; i < 10; i++) {
+          const t = i / 10;
+          g.save();
+          g.translate(160*t + 84*t*t, -84*t + 90*t*t);
+          g.rotate((i % 2 ? -1 : 1) * (1.2 - t * 0.8) + 0.25*t);
+          g.scale(1.3 - t * 0.7, 1 - t * 0.42);
+          path('M0 0 Q20 -20 78 -12 Q34 -10 0 0', '#d1b276');
+          path('M0 0 Q32 8 78 -12 Q40 -12 0 0', '#877855');
+          g.restore();
+        }
+        g.restore();
+      }
+      frond(-530, -half + 70, 0.45, 1.15);
+      frond(-450, -half - 30, 1.07, 0.84);
+      frond(530, half - 50, 3.58, 1.3);
+      frond(400, half + 40, 4.28, 0.71);
+
+      function koi(x, y, angle, size, red) {
+        g.save(); g.translate(x, y); g.rotate(angle); g.scale(size, size);
+        const ink = '#12363b', gold = '#e9ba6f', pearl = '#f3edd3';
+        const silk = red ? '#e47b42' : '#bdd4bd';
+        const edge = red ? '#ffbd68' : '#f9e9bd';
+        // A split tail and a pair of soft, ribbed fins.
+        path('M-238 24 C-285 20 -274 -44 -350 -73 Q-326 -36 -313 -10 Q-345 -14 -368 13 C-302 -8 -307 54 -238 41 Z', silk, edge, 2);
+        for (let i = 0; i < 6; i++) {
+          path('M-245 32 Q-290 34 -' + (312 + 5*i) + ' -' + (8 + 10*i), null, edge, 1.4);
+          path('M-242 35 Q-292 ' + (32 + i*5) + ' -' + (318 + 6*i) + ' ' + (i - 4), null, edge, 1.2);
+        }
+        for (const side of [-1, 1]) {
+          g.save(); g.scale(1, side);
+          path('M-54 24 Q-63 73 -133 82 Q-133 32 -85 22 Z', silk, edge, 2);
+          for (let i = 0; i < 6; i++) path('M-66 29 Q-75 ' + (38 + i*6) + ' -126 ' + (49 + i*5), null, edge, 1.5);
+          path('M-4 9 Q21 19 14 36', null, gold, 1.7);
+          g.restore();
+        }
+        const body = path('M0 0 C-4 -43 -79 -63 -148 -29 S-230 25 -269 16 Q-279 32 -263 42 C-202 66 -165 22 -103 34 Q-22 50 0 8 Z', red ? '#ef5729' : pearl, gold, 2.6);
+        g.save(); g.clip(body);
+        const mark = red ? pearl : '#ed5128';
+        path('M-8 -32 Q-9 5 -29 7 T-62 -21 L-56 -57 Z M-87 -55 Q-70 -24 -92 2 Q-141 16 -131 -22 L-149 -48 Z M-115 53 Q-145 -8 -175 4 T-218 63 Z M-223 -4 Q-248 34 -221 62 L-264 64 L-270 17 Z', mark);
+        path('M-70 -49 Q-82 -12 -67 -9 T-45 -43 Z M-137 12 Q-152 18 -146 33 L-128 38 Z M-199 0 Q-211 41 -230 23 L-239 -12 Z', ink);
+        // Scales follow the bend of the spine.
+        g.strokeStyle = 'rgba(255,236,178,.35)'; g.lineWidth = 1.1;
+        for (let i = 0; i < 16; i++) {
+          const sx = -60 - 11*i, sy = 9 - 18*Math.cos(i*0.225);
+          for (let j = -3; j <= 3; j++) {
+            g.beginPath();
+            g.arc(sx, sy + j*14 + (i % 2)*7, 9, 2.2, 4.1); g.stroke();
+          }
+        }
+        const glaze = g.createLinearGradient(0, -49, 8, 48);
+        glaze.addColorStop(0, '#fff7ba55'); glaze.addColorStop(0.42, '#ffffff00');
+        glaze.addColorStop(1, '#07283480');
+        g.fillStyle = glaze; g.fillRect(-280, -60, 300, 130);
+        g.restore();
+        path('M-76 -8 Q-112 -15 -182 15 Q-130 -14 -76 -8', edge, gold, 1.4);
+        for (const side of [-1, 1]) {
+          g.save(); g.scale(1, side);
+          path('M-47 7 Q-49 22 -31 29', null, '#95432d99', 1.6);
+          dot(-22, 21, 6, gold); dot(-21, 21, 4.2, '#081c20'); dot(-20, 19, 1.5, pearl);
+          g.restore();
+        }
+        g.restore();
+      }
+      const fit = Math.min(1, half / 210);
+      koi(-64, -109*fit, -0.77, 1.05*fit, false);
+      koi(68, 98*fit, 2.35, 0.92*fit, true);
+
+      // One irregular glaze per tile, a dark joint and a narrow lit bevel.
+      g.save(); g.rotate(-0.15);
+      const tile = 34;
+      for (let y = -612; y < 590; y += tile) {
+        for (let x = -612; x < 590; x += tile) {
+          g.globalAlpha = rand() * 0.19;
+          g.fillStyle = rand() > 0.55 ? '#92e3cb' : '#001d30';
+          g.fillRect(x, y, tile, tile);
+          g.globalAlpha = 0.66;
+          g.strokeStyle = '#02171e'; g.lineWidth = 1.35;
+          g.strokeRect(x, y, tile, tile);
+          g.globalAlpha = 0.09 + 0.16*rand();
+          path('M' + (x+1.7) + ' ' + (y+32) + 'v-30.3h30', null, '#b6f6df', 1);
+        }
+      }
+      g.restore();
+      for (let i = 0; i < 3400; i++) {
+        dot(rand()*1000 - 500, (rand()*2 - 1)*half, 0.3 + 1.1*rand(), i % 2 ? '#fffaca33' : '#02233142');
+      }
+      const shade = g.createLinearGradient(0, -half, 0, half);
+      shade.addColorStop(0, '#01122452'); shade.addColorStop(0.32, '#09303500');
+      shade.addColorStop(0.7, '#01172512'); shade.addColorStop(1, '#031117cc');
+      g.fillStyle = shade; g.fillRect(-500, -half, 1000, half*2);
+      return c;
+    }
+
+    // -------------------------------------------------------------- optics
+    // WebGL2 lets every display pixel refract the tile painting and reflect sky at DPR 2.
+    const gl = canvas.getContext('webgl2', { antialias: false, alpha: false });
+    if (!gl) {
+      note.textContent = 'This demo needs WebGL2.';
+      note.style.display = 'block';
+      return;
+    }
+    const VS = `#version 300 es
+    precision highp float;
+    out vec2 uv;
+    void main() {
+      vec2 p = vec2(gl_VertexID == 1 ? 2.0 : 0.0, gl_VertexID == 2 ? 2.0 : 0.0);
+      uv = vec2(p.x, 1.0 - p.y);
+      gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+    }`;
+    const FS = `#version 300 es
+    precision highp float;
+    in vec2 uv;
+    uniform highp sampler2D uHeight;
+    uniform sampler2D uFloor;
+    uniform vec2 uCell;
+    uniform float uDepth, uLight, uOn;
+    out vec4 colour;
+
+    float heightAt(vec2 delta) {
+      return texture(uHeight, uv + delta).r;
+    }
+    void main() {
+      // Heights are measured in cell widths. Both textures have y down.
+      vec2 dx = vec2(uCell.x, 0.0), dy = vec2(0.0, uCell.y);
+      vec2 slope = 0.5 * uOn * vec2(heightAt(dx) - heightAt(-dx),
+                                    heightAt(dy) - heightAt(-dy));
+      vec3 normal = normalize(vec3(-slope, 1.0));
+      vec2 tilt = slope * (0.28 / max(0.28, length(slope)));
+      vec2 offset = (0.25 * uDepth) * tilt * (uCell / min(uCell.x, uCell.y));
+      vec3 tile = texture(uFloor, uv + offset).rgb;
+
+      // A cool sky to the upper left, a dark bank opposite and one hot spot.
+      vec3 ray = reflect(vec3(0.0, 0.0, -1.0), normal);
+      vec2 sun = vec2(-0.6, -0.8);
+      float facing = dot(ray.xy, sun);
+      float sky = smoothstep(-0.05, 0.18, facing);
+      float shade = smoothstep(0.0, 0.15, -facing);
+      float rim = smoothstep(0.0, 0.22, length(ray.xy));
+      vec2 delta = ray.xy - (sun * 0.155 + (uv - 0.5) * 0.065);
+      float glint = exp(-dot(delta, delta) * 650.0) * max(ray.z, 0.0);
+      vec3 light = vec3(0.52, 0.84, 1.0) * (0.25 * sky + 0.072 * rim)
+                 + vec3(1.0, 0.97, 0.85) * glint;
+      colour = vec4(tile * (1.0 - 0.32 * uLight * shade) + uLight * light, 1.0);
+    }`;
+
+    function shader(type, source) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, source); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      return s;
+    }
+    const prog = gl.createProgram();
+    gl.attachShader(prog, shader(gl.VERTEX_SHADER, VS));
+    gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+    gl.useProgram(prog);
+    const U = {};
+    for (const n of ['uHeight', 'uFloor', 'uCell', 'uDepth', 'uLight', 'uOn']) U[n] = gl.getUniformLocation(prog, n);
+    function texture(unit, sampler, wrap) {
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
+      gl.uniform1i(sampler, unit);
+    }
+    texture(0, U.uFloor, gl.MIRRORED_REPEAT);
+    texture(1, U.uHeight, gl.CLAMP_TO_EDGE);
+    function draw() {
+      if (!current) return;
+      gl.activeTexture(gl.TEXTURE1);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, nx, ny, gl.RED, gl.FLOAT, current);
+      gl.uniform2f(U.uCell, 1 / nx, 1 / ny);
+      gl.uniform1f(U.uDepth, P.bend / 100);
+      gl.uniform1f(U.uLight, P.light);
+      gl.uniform1f(U.uOn, still ? 0 : 1);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+
+    // --------------------------------------------------------------- waves
+    const HZ = 240;
+    let nx, ny, current, previous;
+    let tick = 0, returns = [], lastSample = -Infinity, lastDent = 0;
+    function step() {
+      const b = P.damping / (2 * HZ);
+      const inertia = (1 - b) / (1 + b);
+      const push = (P.speed * P.grid / (100 * HZ)) ** 2 / (1 + b);
+      const a = current, out = previous;
+      for (let y = 0; y < ny; y++) {
+        // Copy the nearest cell across each wall for a zero normal derivative.
+        const top = y ? -nx : 0, bottom = y === ny - 1 ? 0 : nx;
+        for (let x = 0, i = y * nx; x < nx; x++, i++) {
+          const h = a[i];
+          const lap = (x ? a[i-1] : h) + (x === nx-1 ? h : a[i+1]) + a[i+top] + a[i+bottom] - 4*h;
+          out[i] = h + inertia * (h - out[i]) + push * lap;
+        }
+      }
+      previous = a; current = out;
+      tick++;
+      for (let i = returns.length - 1; i >= 0; i--) {
+        const d = returns[i];
+        if (tick >= d.at) {
+          dent(d.x, d.y, d.width, d.depth);
+          returns.splice(i, 1);
+        }
+      }
+    }
+
+    // A smooth hollow with a displaced rim. Adding it to both time levels
+    // preserves the velocity of every wave already passing through.
+    function dent(x, y, width, depth) {
+      lastDent = tick;
+      const s = Math.max(1.5, width);
+      const left = Math.max(0, Math.floor(x - 4*s)), right = Math.min(nx-1, Math.ceil(x + 4*s));
+      const top = Math.max(0, Math.floor(y - 4*s)), bottom = Math.min(ny-1, Math.ceil(y + 4*s));
+      for (let j = top; j <= bottom; j++) {
+        for (let i = left; i <= right; i++) {
+          const q = ((i-x)**2 + (j-y)**2) / (2*s*s);
+          const h = depth * (q - 1) * Math.exp(-q);
+          current[j*nx+i] += h;
+          previous[j*nx+i] += h;
+        }
+      }
+    }
+    const radius = () => Math.max(1.5, P.size * P.grid / 100);
+    const amplitude = () => P.strength * P.grid / 100;
+    function drop(x, y, amount = 1) {
+      const s = radius(), a = amount * amplitude();
+      dent(x, y, s, a);
+      returns.push({ x, y, width: s*0.8, depth: a*0.42, at: tick+48 });
+      const angle = Math.random() * Math.PI * 2;
+      for (let i = 0; i < 2; i++) {
+        const dir = angle + i*(2.5 + Math.random()), dist = (2.4 + 1.8*Math.random()) * s;
+        returns.push({
+          x: x + Math.cos(dir)*dist, y: y + Math.sin(dir)*dist,
+          width: s*0.5, depth: a*0.14, at: tick + 26 + Math.floor(40*Math.random()),
+        });
+      }
+    }
+    function spot(u, v, amount) {
+      drop(u*nx - 0.5, v*ny - 0.5, amount);
+    }
+
+    // The first paint is a real snapshot of two crossing waves, even paused.
+    function startPond() {
+      const long = Math.max(canvas.width, canvas.height);
+      nx = Math.max(2, Math.round(P.grid * canvas.width / long));
+      ny = Math.max(2, Math.round(P.grid * canvas.height / long));
+      current = new Float32Array(nx*ny);
+      previous = new Float32Array(nx*ny);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, nx, ny, 0, gl.RED, gl.FLOAT, null);
+      tick = 0; fraction = 0; lastSample = -Infinity;
+      returns = []; pointers.clear();
+      spot(0.40, 0.43);
+      for (let j = 0; j < 116; j++) {
+        if (j === 43) spot(0.59, 0.55, 0.88);
+        step();
+      }
+      nextRain = tick + 126;
+      draw();
+    }
+
+    // ---------------------------------------------------------- clock and rain
+    let playing = !reduce.matches, still = false, frameId = 0;
+    let last = 0, fraction = 0, nextRain = 0, automatic = true;
+    const pointers = new Map();
+    function frame(now) {
+      frameId = 0;
+      if (!playing || still || document.hidden) return;
+      // Never lengthen a physics tick to catch up after a slow display frame.
+      fraction += Math.min(0.05, Math.max(0, (now - last) / 1000)) * HZ;
+      last = now;
+      while (fraction >= 1) {
+        if (automatic && tick >= nextRain) {
+          spot(0.16 + 0.68*Math.random(), 0.2 + 0.6*Math.random(), 0.78 + 0.35*Math.random());
+          nextRain = tick + Math.round(HZ * (embed ? 0.65 + 0.48*Math.random() : 3.5));
+        }
+        step(); fraction--;
+      }
+      draw();
+      frameId = requestAnimationFrame(frame);
+    }
+    function sync() {
+      playBtn.textContent = playing && !still ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed', String(playing && !still));
+      stillBtn.setAttribute('aria-pressed', String(still));
+      note.textContent = still ? 'Still water. Tap to bring the rings back.' :
+        playing ? 'Tap to drop a pebble. Drag to leave a wake.' : 'Paused. Tap to make a dent or press Play to see it spread.';
+      cancelAnimationFrame(frameId); frameId = 0;
+      if (playing && !still && !document.hidden && current) {
+        last = performance.now();
+        frameId = requestAnimationFrame(frame);
+      }
+    }
+    playBtn.onclick = () => { playing = still || !playing; still = false; draw(); sync(); };
+    stillBtn.onclick = () => { still = !still; draw(); sync(); };
+    document.addEventListener('visibilitychange', sync);
+    reduce.addEventListener('change', () => { if (reduce.matches) { playing = false; sync(); } });
+    if (embed) window.addEventListener('message', e => {
+      if (e.source !== window.parent) return;
+      if (e.data?.fx === 'play' || e.data?.fx === 'pause') {
+        playing = e.data.fx === 'play';
+        sync();
+      }
+    });
+
+    function resize() {
+      const r = demo.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
+      if (current && w === canvas.width && h === canvas.height) return;
+      canvas.width = w; canvas.height = h;
+      gl.viewport(0, 0, w, h);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, paintScene(w, h));
+      if (current && Math.abs(nx/ny - w/h) < 0.01) draw();
+      else startPond();
+      sync();
+    }
+    new ResizeObserver(resize).observe(demo);
+    window.addEventListener('resize', resize);
+    resize();
+    sync();
+
+    // ----------------------------------------------------------- interaction
+    function interact() {
+      automatic = embed;
+      if (still) { still = false; sync(); }
+    }
+    function change(id) {
+      if (!current) return;
+      interact();
+      // Keep a paused comparison intact when changing just the optics.
+      // Supply a fresh wave if the last one has already faded.
+      const optics = id === 'bend' || id === 'light';
+      const faded = (tick - lastDent) * P.damping > 6 * HZ;
+      if (id === 'grid') startPond();
+      else if (optics && !faded) draw();
+      else if (!playing) startPond();
+      else if (tick - lastSample >= HZ * 0.35) {
+        spot(0.5, 0.5);
+        lastSample = tick;
+      }
+    }
+    document.getElementById('reset').onclick = () => {
+      for (const k of KNOBS) { k.input.value = k.value; k.show(); }
+      still = false; automatic = true;
+      startPond(); sync();
+    };
+
+    function position(e) {
+      const r = demo.getBoundingClientRect();
+      const clamp = t => Math.max(0, Math.min(1, t));
+      return { x: clamp((e.clientX-r.left)/r.width)*nx - 0.5, y: clamp((e.clientY-r.top)/r.height)*ny - 0.5 };
+    }
+    demo.addEventListener('pointerdown', e => {
+      if (!current || e.button !== 0) return;
+      demo.setPointerCapture(e.pointerId);
+      const p = position(e);
+      pointers.set(e.pointerId, p);
+      interact(); drop(p.x, p.y); draw();
+    });
+    demo.addEventListener('pointermove', e => {
+      const p = pointers.get(e.pointerId);
+      if (!p) return;
+      const end = position(e);
+      const dx = end.x - p.x, dy = end.y - p.y;
+      const distance = Math.hypot(dx, dy);
+      // Even spacing along the stroke, independent of pointer event rate.
+      const gap = radius() * 0.85;
+      if (distance < gap) return;
+      for (let t = gap; t <= distance; t += gap) {
+        p.x += dx * gap / distance; p.y += dy * gap / distance;
+        dent(p.x, p.y, radius()*0.83, amplitude()*0.26);
+      }
+      if (!playing) draw();
+    });
+    const release = e => pointers.delete(e.pointerId);
+    for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) demo.addEventListener(event, release);
+    demo.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      if (!e.repeat && current) { interact(); spot(0.5, 0.5); draw(); }
+    });
+  })();
+  </script>
+</body>
+
+</html>

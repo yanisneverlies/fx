@@ -1,0 +1,621 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Film grain – fx – Labs – Yanis</title>
+  <meta name="description" content="Why film looks speckled. Drag across a lighthouse at dusk to compare film grain, flat noise and the clean picture." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="fx.css" />
+  <style>
+    .fx-demo { cursor: ew-resize; touch-action: none; }
+    .grain-side, .fx-demo-note {
+      position: absolute;
+      pointer-events: none;
+      color: #fff;
+      text-shadow: 0 1px 4px #000, 0 0 14px #0009;
+    }
+    .grain-side { top: .625rem; font-size: .75rem; font-weight: 500; }
+    #left-label { left: .75rem; }
+    #right-label { right: .75rem; }
+    #divider {
+      position: absolute;
+      inset-block: 0;
+      width: 1px;
+      background: #fffd;
+      pointer-events: none;
+      box-shadow: 0 0 3px #0005;
+    }
+    #divider::after {
+      content: '↔';
+      position: absolute;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      background: #111b;
+      color: white;
+      border: 1px solid #fffd;
+      border-radius: 50%;
+      text-align: center;
+      width: 1.75rem;
+      line-height: 1.75rem;
+    }
+    .fx-demo:focus-visible { border-radius: 14px; }
+    .fx-demo-note { right: .75rem; }
+    .grain-compare { display: flex; align-items: center; gap: .5rem; margin-left: auto; font-size: .8125rem; color: var(--muted); }
+    @media (max-width: 32rem) {
+      .grain-compare { margin-left: 0; }
+      .fx-table td:first-child { white-space: normal; }
+    }
+    html.embed, .embed body { background: #0d0d0d; overflow: hidden; height: 100%; }
+    .embed .fx-shell, .embed .fx-demo {
+      width: 100%; height: 100%; padding: 0; margin: 0;
+      border-radius: 0; box-shadow: none; aspect-ratio: auto; cursor: default;
+    }
+    .embed .fx-shell > :not(.fx-demo), .embed .fx-demo > :not(canvas) { display: none; }
+  </style>
+</head>
+
+<body>
+  <main class="fx-shell">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 06 · Post-processing</p>
+    <h1 class="fx-title">Film grain</h1>
+    <p class="fx-def">The fine speckle you see in a&nbsp;photograph, even across a&nbsp;perfectly clear sky. Each frame of film gets a&nbsp;fresh pattern, so even a&nbsp;still sky seems to move.</p>
+
+    <div class="fx-demo" id="demo">
+      <canvas id="gl" aria-label="A striped lighthouse on a dark cliff at sunset. Compare the speckle in the sky, the white sun and the rocks."></canvas>
+      <span class="grain-side" id="left-label">Flat noise</span>
+      <span class="grain-side" id="right-label">Film grain</span>
+      <div id="divider" aria-hidden="true"></div>
+      <p class="fx-demo-note" id="hint">Drag across the sun, then the rocks.</p>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+      <div class="grain-compare" role="group" aria-label="Left side of comparison">
+        Left side
+        <button class="fx-button" type="button" id="flat" aria-pressed="true">Flat noise</button>
+        <button class="fx-button" type="button" id="clean" aria-pressed="false">Clean</button>
+      </div>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div>
+          <p class="fx-cook-label">Looks good</p>
+          <ul>
+            <li>On a&nbsp;<strong>slow change of colour</strong>. Try the sky here, the soft side of a&nbsp;face or a&nbsp;pool of lamplight on a&nbsp;wall.</li>
+            <li>Start at <strong>1&nbsp;px, 3% amount, no colour</strong>. Switch the left side to Clean. You should miss the texture when you take it away.</li>
+            <li>Match the cut. On 24&nbsp;fps footage, hold the same grain for each whole frame. On a&nbsp;still photo, pause it.</li>
+          </ul>
+        </div>
+        <div>
+          <p class="fx-cook-label">Looks bad</p>
+          <ul>
+            <li>At full strength everywhere. Drag the line over the sun. Flat noise puts grey dirt on the white and lights up the black rocks.</li>
+            <li>Big, coloured flecks on skin. Try 3&nbsp;px and 100% colour here. The sky starts to look like a&nbsp;bad signal.</li>
+            <li>Over small type, hairlines or controls. Finish the picture first, then put the interface on top.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section">
+      <h2 class="fx-h">What’s going on</h2>
+      <p><strong>Simplest version.</strong> Two tiny patches of film can get the same light and come out slightly different shades. There’s a&nbsp;random scatter of light-sensitive crystals in each patch. Move the film on one frame and you get a&nbsp;whole new scatter.</p>
+      <p><strong>What’s in the specks.</strong> The crystals are silver halides held in gelatine. In black and white film, development turns exposed crystals into metallic silver. In ordinary colour negative film, little clouds of dye form around those sites and the silver washes out during processing. What you see at normal size is the unevenness of many grains together.</p>
+      <p><strong>Why speed matters.</strong> A&nbsp;larger crystal has more area to catch light. Faster film (higher ISO) generally uses larger, more sensitive crystals so you can shoot in less light. Enlarge the same size negative by the same amount and the faster stock tends to look coarser. There’s no fixed conversion from ISO to pixels.</p>
+      <p><strong>Why the middle.</strong> Imagine scattering opaque discs on glass. Leave it nearly clear and most points are clear. Cover it almost completely and most points are dark. Halfway through, two points picked at random are most likely to disagree.</p>
+      <div class="fx-math">N ∼ Poisson(λ · S)     disc centres in a patch of area S
+p = 1 − exp(−λ · a)    chance a point is covered
+variance = p · (1 − p)</div>
+      <p>That’s a&nbsp;model of random placement. In a&nbsp;uniform patch, <code>λ</code> is the average number of centres per unit area and <code>a</code> is the mean area of one disc. Discs can overlap. The variance here is for a&nbsp;single yes or no, before you blur or average anything.</p>
+      <p><strong>Where that story stops.</strong> Film density measures how much light the negative blocks. Plot it against log exposure and the curve flattens at both ends. A&nbsp;small change in exposure makes a&nbsp;bigger change in density in the steep middle. That describes the mean response. It can’t tell you where the grain will look strongest in a&nbsp;print. Kodak points out that underexposed shadows can look especially grainy because it’s mainly the largest crystals that respond there. Try moving Peak tone down to 20%.</p>
+      <p><strong>What the demo actually computes.</strong> For a&nbsp;game or a&nbsp;site you can start with the finished picture and add grain as a&nbsp;last pass. This is an&nbsp;art model. I&nbsp;paint the coast once per resize. Every film frame I&nbsp;pick two fresh offsets into a&nbsp;texture of uniform random numbers. I&nbsp;sample it on two grids at different angles, one 1.43 times as fine as the other, to break up the squares.</p>
+      <p>Each sample blends four neighbours. Blending usually weakens noise. I&nbsp;start with values centred on zero with unit variance, then divide the blend by the square root of the sum of its four squared weights. That keeps the strength steady as you change Grain size.</p>
+      <div class="fx-math">Y = 0.2126 R + 0.7152 G + 0.0722 B
+x = Y(1 − m) / (Y(1 − m) + m(1 − Y))
+weight = (1 − r) + r · 4x(1 − x)</div>
+      <p><code>Y</code> is a&nbsp;brightness estimate from the screen colours, each from 0 to 1. Peak tone <code>m</code> puts the crest at the shade you choose. At 50%, <code>x = Y</code>. Response <code>r</code> fades from flat to the full curve. I&nbsp;use the shape of the variance above as a&nbsp;volume control for the noise. It’s my choice of curve.</p>
+      <div class="fx-math">grain = (sample₁ + sample₂) / √2
+noise = √(1 − c) · mono + √c · rgb
+out = clamp(scene + amount · weight · noise, 0, 1)</div>
+      <p>One channel of the grain supplies the shared speckle. The other three supply separate red, green and blue speckles. The square roots keep the variance in each channel steady as you turn up Colour <code>c</code>. All percentages in the maths are fractions.</p>
+      <p><strong>Flat noise.</strong> Each pixel gets a&nbsp;random grey offset, with the same amount and frame rate but no blending or weighting. This is the simplest digital overlay. Real camera sensors have their own noise patterns.</p>
+    </section>
+
+    <section class="fx-section">
+      <h2 class="fx-h">Knobs</h2>
+      <table class="fx-table">
+        <thead><tr><th>Knob</th><th>What changes on screen</th><th>Real-world cause</th></tr></thead>
+        <tbody>
+          <tr id="knob-amount"><td>Amount</td><td>Strength on both sides with noise. At the peak, 5% means a&nbsp;standard deviation of about 13 levels out of 255 before clipping.</td><td>How much density varies across an&nbsp;even patch. Stock and development matter.</td></tr>
+          <tr id="knob-size"><td>Grain size</td><td>Spacing of the coarser grid in CSS pixels. Turn it up to join the flecks into clumps.</td><td>Crystal size, dye cloud size and how far you enlarge the frame.</td></tr>
+          <tr id="knob-response"><td>Response</td><td>At 0% every tone gets equal grain. At 100% pure black and white stay clean.</td><td>Grain visibility changes with exposure and printing. This slider sets an&nbsp;imitation of that change.</td></tr>
+          <tr id="knob-peak"><td>Peak tone</td><td>Moves the strongest grain from dark to light. Has no effect at zero Response.</td><td>Which grains get exposed and how you grade the picture. No single peak fits every stock.</td></tr>
+          <tr id="knob-colour"><td>Colour</td><td>At 0% the same fleck lightens or darkens all three channels. At 100% they vary separately.</td><td>Colour film has separate dye layers. Shared grey grain is a&nbsp;shortcut.</td></tr>
+          <tr id="knob-fps"><td>Frame rate</td><td>How often you get fresh speckles on both sides. Pause to keep the pattern while you tune it.</td><td>Each new frame in the camera exposes a&nbsp;fresh piece of film.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="fx-section">
+      <h2 class="fx-h">Sources</h2>
+      <ul class="fx-sources">
+        <li><a href="https://www.kodak.com/content/products-brochures/Film/kodak-essential-reference-guide-for-filmmakers.pdf#page=57" target="_blank" rel="noopener">Kodak, The Essential Reference Guide for Filmmakers</a> covers the emulsion, dye clouds and density curves. See page&nbsp;57 for grain size, speed and grainy shadows.</li>
+        <li><a href="https://www.lirmm.fr/~nfaraj/publications/film_grain_ipol/2017_Newson_film_grain.pdf#page=4" target="_blank" rel="noopener">Newson, Faraj, Delon and Galerne, Realistic Film Grain Rendering</a> (IPOL, 2017) explains how to scatter overlapping discs with a&nbsp;Poisson process and blur the result.</li>
+        <li><a href="https://norkin.org/research/film_grain/index.html" target="_blank" rel="noopener">Andrey Norkin, Film grain in AV1</a> shows how a&nbsp;codec takes random patches from a&nbsp;grain texture and scales them with brightness.</li>
+        <li><a href="https://dev.epicgames.com/documentation/unreal-engine/post-process-effects-in-unreal-engine?lang=en-US" target="_blank" rel="noopener">Epic Games, Post Process Effects in Unreal Engine</a> lists separate grain controls for shadows, midtones, highlights and texture size.</li>
+        <li><a href="https://www.reedbeta.com/blog/hash-functions-for-gpu-rendering/" target="_blank" rel="noopener">Nathan Reed, Hash Functions for GPU Rendering</a> (2021) gives the PCG hash used for the flat noise.</li>
+      </ul>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    1. Anticipation: n/a. Advancing the film reveals a fresh pattern without a windup.
+    2. Attack and recovery: absent on purpose. Hold each exposure, then cut straight to the next.
+    3. Z axis: present in the receding headlands and foreshortened ripples. Grain stays on the film plane.
+    4. Changes the image: present. The shade under each speck controls the change to the RGB values.
+    5. Secondary motion: absent on purpose. Keep the shot still so the grain clock is easy to see.
+    6. Falloff: present by tone, not distance. The extremes stay quiet at full response.
+    7. Size matters: n/a. A patch of sky and a small window of the same tone get the same grain.
+    8. Alive: present. Two new random texture offsets combine into a different field every film frame.
+    9. Impact: n/a. Nothing hits the frame, and a flash would hide the change in grain.
+  --> */
+  (() => {
+    const embed = new URLSearchParams(location.search).has('embed');
+    document.documentElement.classList.toggle('embed', embed);
+    const demo = document.getElementById('demo');
+    const canvas = document.getElementById('gl');
+
+    // ---------------------------------------------------------------- knobs
+    const KNOBS = [
+      { id: 'amount',   label: 'Amount',     min: 0,   max: 16,  step: 0.5, value: 6,   unit: ' %' },
+      { id: 'size',     label: 'Grain size', min: 0.5, max: 4,   step: 0.1, value: 1.6, unit: ' px' },
+      { id: 'response', label: 'Response',   min: 0,   max: 100, step: 1,   value: 100, unit: ' %' },
+      { id: 'peak',     label: 'Peak tone',  min: 10,  max: 90,  step: 1,   value: 50,  unit: ' %' },
+      { id: 'colour',   label: 'Colour',     min: 0,   max: 100, step: 1,   value: 0,   unit: ' %' },
+      { id: 'fps',      label: 'Frame rate', min: 12,  max: 60,  step: 1,   value: 24,  unit: ' fps' },
+    ];
+    const P = {};
+    const knobsEl = document.getElementById('knobs');
+    for (const k of KNOBS) {
+      P[k.id] = k.value;
+      if (embed) continue;
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.htmlFor = k.id;
+      row.innerHTML = `<span>${k.label}</span><output></output><input id="${k.id}" type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}">`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      const show = () => { P[k.id] = +input.value; out.textContent = P[k.id] + k.unit; };
+      input.addEventListener('input', () => { show(); draw(); });
+      show();
+      k.input = input; k.show = show;
+      knobsEl.append(row);
+    }
+
+    // ---------------------------------------------------------------- picture
+    // One locked shot. Keep the sun round and the tower upright in wide or tall cards.
+    function paintScene(w, h) {
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const g = c.getContext('2d');
+      const aspect = (h / 750) / (w / 1200);
+      g.scale(w / 1200, h / 750);
+      let seed = 83;
+      const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+      function rect(x, y, width, height, fill) {
+        g.fillStyle = fill; g.fillRect(x, y, width, height);
+      }
+      function path(points) {
+        g.beginPath(); g.moveTo(points[0], points[1]);
+        for (let i = 2; i < points.length; i += 2) g.lineTo(points[i], points[i + 1]);
+      }
+      function shape(points, fill) {
+        path(points); g.fillStyle = fill; g.fill();
+      }
+      function line(points, stroke, width = 1) {
+        path(points); g.strokeStyle = stroke; g.lineWidth = width; g.stroke();
+      }
+      function ramp(x, y, x2, y2, stops) {
+        const f = g.createLinearGradient(x, y, x2, y2);
+        for (const [at, colour] of stops) f.addColorStop(at, colour);
+        return f;
+      }
+      function glow(x, y, rx, ry, colour) {
+        g.save(); g.translate(x, y); g.scale(rx, ry);
+        const f = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+        f.addColorStop(0, colour); f.addColorStop(1, colour.slice(0, 7) + '00');
+        rect(-1, -1, 2, 2, f); g.restore();
+      }
+
+      const sun = 370, sea = 474;
+      rect(0, 0, 1200, sea + 1, ramp(0, 0, 0, sea, [
+        [0, '#182c4c'], [.31, '#546687'], [.55, '#ae8296'],
+        [.78, '#ef9080'], [.94, '#ffb16e'], [1, '#ffcf94']
+      ]));
+      glow(sun, 399, 620, 360, '#ff784586');
+      glow(sun, 373, 370, 240, '#ffb253ba');
+      glow(sun, 347, 170, 159, '#ffe384ed');
+      g.fillStyle = '#fffde6'; g.beginPath();
+      g.ellipse(sun, 347, 57 * aspect, 57, 0, 0, 2 * Math.PI); g.fill();
+
+      // Wind shears the cloud banks into thin, backlit streaks.
+      for (const [x, y, span, depth] of [[40,230,270,19], [1060,114,350,14], [570,412,430,6], [85,375,305,8], [950,345,216,6]]) {
+        for (let i = 0; i < 55; i++) {
+          const dx = (rand() * 2 - 1) * span;
+          const dy = depth * (rand() - .6) * (1 - Math.abs(dx / span));
+          glow(x + dx, y + dy - dx * .029, (rand() + .18) * span * .42, (rand() + .25) * depth * .44,
+            dy > 0 ? '#ffc29d22' : '#532f5313');
+        }
+      }
+      // Distant ridges lose contrast in the haze.
+      function ridge(points, base, colour) {
+        const edge = [];
+        for (let i = 2; i < points.length; i += 2) {
+          const x = points[i-2], y = points[i-1], dx = points[i] - x;
+          for (let j = 0; j < dx; j += 2) {
+            edge.push(x + j, y + j / dx * (points[i+1] - y) + 1.7 * Math.sin((x+j) / 8) + rand() * 2);
+          }
+        }
+        shape([...edge, points[points.length-2], base, points[0], base], colour);
+      }
+      ridge([0,378, 106,405, 149,427, 212,422, 238,438, 300,452, 346,475], 476, '#9956727a');
+      ridge([464,476, 569,451, 590,456, 666,424, 707,430, 838,406, 998,430, 1200,365], 476, '#91506974');
+
+      rect(0, sea, 1200, 750 - sea, ramp(0, sea, 0, 750, [
+        [0, '#dd8f7f'], [.16, '#826477'], [.45, '#445068'], [1, '#101d31']
+      ]));
+      glow(sun, 475, 365, 189, '#ff9541a0');
+      glow(sun, 479, 84, 303, '#ffb54299');
+      // At grazing angles the short crests merge. Open them up towards the camera.
+      for (let i = 0; i < 2700; i++) {
+        const z = rand() ** 2, x = rand() * 1200, y = sea + z * 276;
+        const length = (4 + rand() * 44) * (.4 + z);
+        const thickness = (.35 + z * 2.5) * rand();
+        shape([x - length, y, x, y - thickness, x + length * .7, y + thickness * .25, x, y + thickness],
+          rand() < .46 ? '#14213c36' : '#ffcab324');
+      }
+      for (let i = 0; i < 640; i++) {
+        const z = rand() ** 2;
+        const dx = (rand() + rand() - 1) * (97 + z * 102);
+        const y = sea + z * 276, x = sun + dx;
+        const len = (2 + rand() * 18) * (.55 + z);
+        g.globalAlpha = (1 - Math.abs(dx) / (97 + z * 102)) ** 2 * (1 - .88 * z);
+        rect(x - len, y, len * 2, .6 + rand() * (1 + z * 3), rand() < .48 ? '#fffac9' : '#ffa553');
+      }
+      g.globalAlpha = 1;
+      ridge([0,407, 44,420, 115,460, 136,454, 192,469, 249,486], 486, '#6b4658');
+      ridge([0,435, 51,462, 74,483, 122,495, 150,512], 513, '#35334a');
+      ridge([582,494, 623,482, 668,459, 730,447, 814,463, 1000,427, 1200,419], 495, '#664455');
+
+      // A few gulls for scale, well clear of the shaft of light.
+      for (const [x, y, s, angle] of [[508,318,1,-.18], [542,302,.63,.27], [578,310,.5,-.2]]) {
+        g.save(); g.translate(x, y); g.rotate(angle); g.scale(s, s);
+        g.fillStyle = '#482e40'; g.beginPath(); g.moveTo(-16,-4);
+        g.quadraticCurveTo(-7,-5,0,0); g.quadraticCurveTo(6,-9,15,-8);
+        g.quadraticCurveTo(6,-6,1,3); g.quadraticCurveTo(-6,-3,-16,-4);
+        g.fill(); g.restore();
+      }
+
+      // Headland, ledges and their broken reflections.
+      ridge([309,754, 368,736, 417,698, 497,671, 535,628, 567,615, 585,567, 629,551, 676,524, 709,496,
+        768,482, 855,487, 883,478, 1014,471, 1080,482, 1200,431], 752, '#15192b');
+      for (let i = 0; i < 90; i++) {
+        const x = 485 + rand() * 327, y = 698 - (x - 485) * .65 + rand() * 62;
+        const size = 13 + rand() * 62;
+        shape([x,y, x+size*.17,y-size*.61, x+size*.56,y-size*.72, x+size,y, x+size,y+size*.46, x,y+size*.4], '#111523');
+        shape([x,y, x+size*.17,y-size*.61, x+size*.56,y-size*.72, x+size*.3,y-size*.57],
+          rand() < .7 ? '#ff99761e' : '#ffb37d41');
+      }
+      for (let i = 0; i < 50; i++) {
+        const x = 380 + rand() * 169, y = 710 - (x - 380) * .36 + rand() * 17;
+        rect(x, y, 3 + rand() * 60, 1 + rand() * 2, '#ffccac29');
+      }
+
+      // Keeper's cottage. A thin strip of the west wall still catches the sun.
+      rect(936, 440, 120, 43, '#2d2733');
+      shape([919,444, 942,411, 969,445, 969,483, 919,484], '#c87651');
+      rect(1018, 399, 11, 30, '#2a2030');
+      shape([938,409, 1044,409, 1070,445, 966,445], '#231d2e');
+      line([912,446, 939,408, 967,446], '#43283a', 5);
+      rect(941, 455, 12, 29, '#532f37');
+      for (const x of [980,1011,1041]) {
+        rect(x,454,10,14,'#ffbb5d'); rect(x+4,454,2,14,'#693a30');
+        glow(x+4,460,18,22,'#ff7c263e');
+      }
+      for (let x = 680; x <= 788; x += 13) {
+        const y = 484 + (788 - x) * .28;
+        line([x,y, x,y-15, x+13,y-19], '#2e2331', 1.9);
+      }
+
+      // The lantern room is centred on (842, 225). The tower is a tapered cylinder.
+      g.save(); g.translate(842, 0); g.scale(Math.min(aspect, 1.42), 1);
+      shape([-47,493, -25,257, 25,257, 47,493], '#894244');
+      g.save(); g.clip();
+      rect(-48,250,96,250,'#f3b580');
+      rect(-48,328,96,71,'#c43b26');
+      rect(-48,463,96,41,'#76272b');
+      rect(-48,250,96,250,ramp(-40,0,38,0,[
+        [0,'#ffe192a6'], [.18,'#ffa5563d'], [.38,'#6c293041'], [.58,'#291d34cf'], [1,'#101628f5']
+      ]));
+      shape([-40,256, 35,256, 36,293, -40,265], '#20193380');
+      for (const y of [289,354,419]) {
+        rect(-15,y,8,17,'#2c2130'); rect(-15,y+16,10,1.7,'#ffb578');
+      }
+      rect(-8,454,15,37,'#171627');
+      g.restore();
+      shape([-38,246, 38,246, 23,267, -23,267], '#2b1b2b');
+      rect(-40,244,80,6,'#130f1c');
+      rect(-22,209,44,36,'#412437');
+      rect(-18,213,36,25,'#ffad3c');
+      for (let x = -36; x <= 36; x += 9) rect(x,228,1.7,17,'#241726');
+      line([-36,228, 37,228], '#28182a', 2);
+      line([-36,237, 37,237], '#28182a', 1);
+      for (const x of [-17, -7, 7, 17]) rect(x,209,2,33,'#513033');
+      shape([-28,210, -15,195, -4,190, 0,180, 4,190, 15,195, 28,210], '#251c30');
+      line([-27,209, -14,195, -4,190], '#dc7045', 2);
+      rect(-30,208,60,4,'#1a1526');
+      rect(-1,166,2,23,'#261a2e');
+      g.restore();
+
+      shape([842,221, 74,147, 74,293, 842,229],
+        ramp(74,0,842,0,[[0,'#ffe6a600'], [.73,'#ffe4ac22'], [1,'#ffd5749f']]));
+      glow(842,225,135,110,'#ff6a173d');
+      glow(842,225,55,58,'#ff9513a6');
+      glow(842,225,115,6,'#ffd260a0');
+      glow(842,225,24,22,'#ffffa8ff');
+      g.fillStyle = '#ffffec'; g.beginPath();
+      g.ellipse(842,225,8 * aspect,9,0,0,Math.PI * 2); g.fill();
+
+      // Dark grass catches a few copper edges along the lip of the cliff.
+      for (let i = 0; i < 730; i++) {
+        const x = 676 + rand() * 545, y = 493 - Math.sin(x * .022) * 5 + Math.min(0, 750 - x) * .025
+          + Math.max(0, 757 - x) * .38 - Math.max(0, x - 1090) * .38;
+        const height = rand() * 14 + Math.max(0, x - 1090) * rand() * .33;
+        line([x,y+15, x-1,y, x-2-height*.38,y-height], rand() < .09 ? '#704038' : '#121424', 2);
+      }
+      ridge([500,750, 556,687, 605,674, 660,601, 755,566, 813,561, 876,519, 1021,489, 1200,448], 754, '#090e1a');
+      const vignette = g.createRadialGradient(546, 335, 245, 555, 320, 737);
+      vignette.addColorStop(0, '#07081d00'); vignette.addColorStop(1, '#03051c91');
+      rect(0,0,1200,750,vignette);
+      return c;
+    }
+
+    // WebGL2 filters two noise grids and weights every pixel without copying the frame back to JS.
+    const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false });
+    if (!gl) {
+      const still = paintScene(1200, 750);
+      canvas.replaceWith(still);
+      for (const el of document.querySelectorAll('.grain-side, #divider, .fx-buttons, .fx-controls')) el.style.display = 'none';
+      demo.style.cursor = 'default';
+      document.getElementById('hint').textContent = 'The live grain comparison needs WebGL2.';
+      return;
+    }
+
+    const VS = `#version 300 es
+    precision highp float;
+    in vec2 p;
+    void main() { gl_Position = vec4(p, 0.0, 1.0); }`;
+    const FS = `#version 300 es
+    precision highp float;
+    precision highp int;
+    uniform highp sampler2D uScene, uNoise;
+    uniform vec4 uOffsets;
+    uniform float uSize, uResponse, uPeak, uAmount, uColour, uSplit;
+    uniform bool uClean;
+    out vec4 o;
+
+    // Unit variance for an eight-bit uniform variate mapped to [-1,1].
+    vec4 field(vec2 q) {
+      vec2 f = fract(q);
+      vec2 v = f*f + (1.0-f)*(1.0-f);
+      vec4 raw = texture(uNoise, (q + 0.5) / 1024.0) * 2.0 - 1.0;
+      return raw * inversesqrt(v.x * v.y) * sqrt(3.0 * 255.0 / 257.0);
+    }
+
+    // A separate integer hash for unfiltered, one-device-pixel grey noise.
+    float white(ivec2 pixel) {
+      uint i = uint(pixel.y) * 65536u + uint(pixel.x);
+      uint state = (i ^ floatBitsToUint(uOffsets.x)) * 747796405u + 2891336453u;
+      uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+      uint bits = (word >> 22u) ^ word;
+      return (float(bits) / 4294967296.0 - 0.5) * sqrt(12.0);
+    }
+
+    void main() {
+      ivec2 pixel = ivec2(gl_FragCoord.xy);
+      vec3 scene = texelFetch(uScene, pixel, 0).rgb;
+      vec3 delta;
+      if (gl_FragCoord.x < uSplit) {
+        delta = uClean ? vec3(0.0) : vec3(white(pixel));
+      } else {
+        vec2 p = gl_FragCoord.xy / uSize;
+        vec4 a = field(mat2(0.96, 0.28, -0.28, 0.96) * p + uOffsets.xy);
+        vec4 b = field(mat2(0.8, -0.6, 0.6, 0.8) * p * 1.43 + uOffsets.zw);
+        vec4 grain = (a + b) * inversesqrt(2.0);
+        vec3 noise = sqrt(1.0 - uColour) * grain.aaa + sqrt(uColour) * grain.rgb;
+        float y = dot(scene, vec3(0.2126, 0.7152, 0.0722));
+        float x = y * (1.0 - uPeak) / (y * (1.0 - uPeak) + uPeak * (1.0 - y));
+        float weight = mix(1.0, 4.0 * x * (1.0 - x), uResponse);
+        delta = weight * noise;
+      }
+      o = vec4(clamp(scene + uAmount * delta, 0.0, 1.0), 1.0);
+    }`;
+
+    function shader(type, src) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      return s;
+    }
+    const prog = gl.createProgram();
+    gl.attachShader(prog, shader(gl.VERTEX_SHADER, VS));
+    gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+    gl.useProgram(prog);
+    const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(prog, 'p');
+    gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    const U = {};
+    for (const name of ['uScene','uNoise','uOffsets','uSize','uResponse','uPeak','uAmount','uColour','uSplit','uClean']) {
+      U[name] = gl.getUniformLocation(prog, name);
+    }
+
+    function initNoise() {
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+      const data = new Uint32Array(1024 * 1024);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 4294967296;
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1024, 1024, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(data.buffer));
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.uniform1i(U.uNoise, 1);
+    }
+    initNoise();
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.uniform1i(U.uScene, 0);
+
+    let DPR = 1, split = embed ? 0 : .42, clean = false;
+    const offsets = new Float32Array(4);
+    function expose() {
+      for (let i = 0; i < offsets.length; i++) offsets[i] = Math.random() * 1024;
+    }
+    function draw() {
+      gl.uniform4fv(U.uOffsets, offsets);
+      gl.uniform1f(U.uSize, P.size * DPR);
+      gl.uniform1f(U.uResponse, P.response / 100);
+      gl.uniform1f(U.uPeak, P.peak / 100);
+      gl.uniform1f(U.uAmount, P.amount / 100);
+      gl.uniform1f(U.uColour, P.colour / 100);
+      gl.uniform1f(U.uSplit, split * canvas.width);
+      gl.uniform1i(U.uClean, clean ? 1 : 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+
+    // ---------------------------------------------------------------- comparison
+    const flatBtn = document.getElementById('flat'), cleanBtn = document.getElementById('clean');
+    const left = document.getElementById('left-label'), right = document.getElementById('right-label');
+    const divider = document.getElementById('divider');
+    function updateSplit(value) {
+      split = Math.max(0, Math.min(1, value));
+      const percent = Math.round(split * 100);
+      divider.style.left = (split * 100) + '%';
+      divider.hidden = split === 0 || split === 1;
+      left.hidden = split * demo.clientWidth < 94;
+      right.hidden = (1 - split) * demo.clientWidth < 94;
+      left.textContent = clean ? 'Clean' : 'Flat noise';
+      flatBtn.setAttribute('aria-pressed', String(!clean));
+      cleanBtn.setAttribute('aria-pressed', String(clean));
+      demo.setAttribute('aria-valuenow', percent);
+      demo.setAttribute('aria-valuetext', percent + '% ' + left.textContent + ', ' + (100 - percent) + '% film grain');
+      draw();
+    }
+    if (!embed) {
+      demo.tabIndex = 0;
+      demo.setAttribute('role', 'slider');
+      demo.setAttribute('aria-label', 'Comparison divider');
+      demo.setAttribute('aria-describedby', 'hint');
+      function drag(e) {
+        const rect = demo.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        updateSplit(x < 6 ? 0 : x > rect.width - 6 ? 1 : x / rect.width);
+      }
+      demo.addEventListener('pointerdown', e => {
+        if (!e.isPrimary || e.button !== 0) return;
+        demo.setPointerCapture(e.pointerId); drag(e);
+      });
+      demo.addEventListener('pointermove', e => {
+        if (demo.hasPointerCapture(e.pointerId)) drag(e);
+      });
+      demo.addEventListener('keydown', e => {
+        const positions = { ArrowLeft: split-.02, ArrowDown: split-.02, ArrowRight: split+.02, ArrowUp: split+.02, Home: 0, End: 1 };
+        if (!Object.hasOwn(positions, e.key)) return;
+        e.preventDefault(); updateSplit(positions[e.key]);
+      });
+      flatBtn.onclick = cleanBtn.onclick = e => {
+        clean = e.currentTarget === cleanBtn;
+        updateSplit(split < .05 ? .42 : split);
+      };
+      document.getElementById('reset').onclick = () => {
+        for (const k of KNOBS) { k.input.value = k.value; k.show(); }
+        clean = false; updateSplit(.42);
+      };
+    }
+
+    function resize() {
+      const r = demo.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const dpr = Math.min(2, devicePixelRatio || 1);
+      const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+      if (w === canvas.width && h === canvas.height && dpr === DPR && ready) return;
+      DPR = dpr;
+      canvas.width = w; canvas.height = h;
+      gl.viewport(0, 0, w, h);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, paintScene(w, h));
+      ready = true;
+      if (embed) draw(); else updateSplit(split);
+    }
+    let ready = false;
+    expose(); resize();
+    new ResizeObserver(resize).observe(demo);
+    window.addEventListener('resize', resize);
+
+    // ---------------------------------------------------------------- film clock
+    // A locked shot on a running strip of film is also the card's autopilot.
+    // Keep the fractional exposure when a display refresh lands between film frames.
+    const playBtn = document.getElementById('play');
+    let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let parentPaused = false, raf = 0, last = 0, fraction = 0;
+    function frame(now) {
+      fraction += Math.max(0, now - last) * P.fps / 1000;
+      last = now;
+      // Allow half a millisecond of timestamp rounding without losing the remainder.
+      const elapsed = Math.floor(fraction + P.fps * .0005);
+      if (elapsed > 0) {
+        fraction -= elapsed;
+        expose(); draw();
+      }
+      raf = requestAnimationFrame(frame);
+    }
+    function sync() {
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed', String(playing));
+      if (!playing || parentPaused || document.hidden) {
+        cancelAnimationFrame(raf); raf = 0;
+      } else if (!raf) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    }
+    playBtn.onclick = () => { playing = !playing; sync(); };
+    document.addEventListener('visibilitychange', sync);
+    if (embed) window.addEventListener('message', e => {
+      if (e.source !== window.parent) return;
+      if (e.data?.fx !== 'pause' && e.data?.fx !== 'play') return;
+      parentPaused = e.data.fx === 'pause';
+      sync();
+    });
+    sync();
+  })();
+  </script>
+</body>
+
+</html>

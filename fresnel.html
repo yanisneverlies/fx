@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Fresnel – fx – Labs – Yanis</title>
+  <meta name="description" content="Why you can see the bottom of a lake at your feet and the sky further out. Turn a polished stone and compare the Fresnel equations with Schlick’s approximation." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="fx.css" />
+  <style>
+    #demo {
+      background: radial-gradient(ellipse 45% 65% at 27% 45%, #21333d, #11161b 60%, transparent),
+                  linear-gradient(150deg, #111619, #0d0d0e 75%);
+      cursor: ew-resize;
+      touch-action: none;
+    }
+    #gl { position: absolute; inset: 0 auto 0 0; width: 54%; }
+    #plot { position: absolute; top: 0; right: 3%; width: 43%; }
+    #spot {
+      position: absolute; pointer-events: none;
+      width: clamp(9px, 1.7vw, 14px); aspect-ratio: 1; border-radius: 50%;
+      border: 2px solid white; transform: translate(-50%, -50%);
+      box-shadow: 0 0 0 1px #0009, inset 0 0 0 1px #0009, 0 1px 5px #0009;
+    }
+    .fx-demo-note { right: 0.5rem; }
+    .fx-buttons { gap: 0.5rem 1.25rem; }
+    .fx-buttons > div { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    @media (max-width: 34rem) {
+      .fx-table td:first-child { white-space: normal; }
+      .fx-table { font-size: 0.8125rem; overflow-wrap: anywhere; }
+      .fx-table :is(td, th) { padding-right: 0.375rem; }
+      .fx-demo-note { font-size: 0.625rem; bottom: 0.4rem; }
+      .fx-button { padding-inline: 0.65rem; }
+    }
+    html.embed, .embed body { background: #0d0d0d; overflow: hidden; }
+    .embed .fx-shell { width: 100%; padding: 0; }
+    .embed .fx-shell > :not(#demo), .embed #demo > :not(#gl) { display: none; }
+    .embed #demo {
+      position: fixed; inset: 0; margin: 0; aspect-ratio: auto; border-radius: 0;
+      background: radial-gradient(ellipse closest-side, #243942, #101417 86%, #0d0d0d);
+      box-shadow: none; cursor: default;
+    }
+    .embed #gl { width: 100%; }
+  </style>
+</head>
+
+<body>
+  <main class="fx-shell">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 07 · Light</p>
+    <h1 class="fx-title">Fresnel</h1>
+    <p class="fx-def">A&nbsp;smooth surface reflects more light when you look across it at&nbsp;a&nbsp;shallow angle. That’s why you can see the bottom of&nbsp;a&nbsp;lake at&nbsp;your feet and the sky further out.</p>
+
+    <div class="fx-demo" id="demo">
+      <canvas id="gl" aria-label="A polished blue stone reflecting a window and the sky. A white ring marks one spot as it turns from face-on to edge-on."></canvas>
+      <span id="spot" aria-hidden="true"></span>
+      <canvas id="plot" role="img" aria-label="Reflectance against angle for the exact equations and Schlick’s approximation."></canvas>
+      <p class="fx-demo-note">Drag the stone or&nbsp;the graph. Watch the white ring.</p>
+    </div>
+
+    <div class="fx-buttons">
+      <div>
+        <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+        <button class="fx-button" type="button" id="reset">Reset knobs</button>
+      </div>
+      <div id="models" role="group" aria-label="Reflection on the stone">
+        <button class="fx-button" type="button" id="exact" aria-pressed="true">Exact</button>
+        <button class="fx-button" type="button" id="approx" aria-pressed="false">Schlick</button>
+        <button class="fx-button" type="button" id="off" aria-pressed="false">Fresnel off</button>
+      </div>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div>
+          <p class="fx-cook-label">Looks good</p>
+          <ul>
+            <li>On&nbsp;<strong>curved, glossy things</strong>. Give a&nbsp;button a&nbsp;rounded lip and put a&nbsp;bright window to&nbsp;one side. As&nbsp;you turn it, the reflection wraps round the lip.</li>
+            <li>On&nbsp;dark stone, wet paint or&nbsp;water. Leave enough contrast to&nbsp;see the sky take over from the colour underneath.</li>
+            <li>Start with an&nbsp;index of&nbsp;1.33 for water or&nbsp;1.50 for glass. Pause at&nbsp;80° and switch Fresnel off. Watch how much of&nbsp;the rim you lose.</li>
+          </ul>
+        </div>
+        <div>
+          <p class="fx-cook-label">Looks bad</p>
+          <ul>
+            <li>A&nbsp;white outline all the way round. If&nbsp;one side faces a&nbsp;dark wall, let that bit of&nbsp;the rim go&nbsp;dark.</li>
+            <li>On&nbsp;a&nbsp;flat card facing you. Every pixel sees much the same angle. Round the edges or&nbsp;tilt the card.</li>
+            <li>Turning the exponent down to&nbsp;1 to&nbsp;get more shine. The reflection spreads across the face and washes out the detail. Try a&nbsp;brighter window first.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section">
+      <h2 class="fx-h">What’s going on</h2>
+      <p><strong>Simplest version.</strong> Follow the white ring. It&nbsp;stays on&nbsp;one spot on&nbsp;the stone. When the spot faces you, its polish reflects about 4% of&nbsp;the light at&nbsp;the default setting. Turn it&nbsp;to&nbsp;80° and it&nbsp;reflects nearly 39%. Right at&nbsp;the edge it&nbsp;approaches 100%.</p>
+      <p><strong>Which angle?</strong> Imagine a&nbsp;pin sticking straight out of&nbsp;the stone at&nbsp;the ring. That’s the surface <strong>normal</strong>. The angle <code>θ</code> is&nbsp;between the pin and the line to&nbsp;your eye. Looking straight down the pin is&nbsp;0°. Looking along the surface is&nbsp;90°, or&nbsp;<strong>grazing</strong>. The fraction of&nbsp;light reflected is&nbsp;the <strong>reflectance</strong>, <code>F</code>.</p>
+      <p><strong>Why the angle matters.</strong> Light is&nbsp;a&nbsp;wave. Where air meets glass, the parts of&nbsp;its electric and magnetic fields that run along the surface have to&nbsp;match on&nbsp;both sides. The incoming and reflected waves together have to&nbsp;match the wave going into the glass. Tilt the glass and you change how much of&nbsp;each field lies along it. That changes how much has to&nbsp;bounce back. These matching rules are Maxwell’s <strong>boundary conditions</strong>.</p>
+      <p><strong>Why two equations?</strong> The incoming ray and the pin make a&nbsp;plane. Split the electric field into two directions, one across that plane (<strong>s</strong>, perpendicular) and one in&nbsp;it (<strong>p</strong>, parallel). The two polarisations reflect by&nbsp;different amounts. At&nbsp;one angle the p&nbsp;reflection even vanishes. For unpolarised light, average the two reflected fractions.</p>
+      <p><strong>Exact Fresnel.</strong> Take a&nbsp;smooth boundary between air and a&nbsp;clear, non-magnetic material such as&nbsp;glass, a&nbsp;dielectric. Call its refractive index relative to&nbsp;air <code>n</code>. The incoming ray makes the same angle <code>θ</code> as&nbsp;the reflection. Snell’s law gives the angle inside, <code>θₜ</code>. Square each wave amplitude ratio to&nbsp;get the fraction of&nbsp;power reflected.</p>
+      <div class="fx-math">sin θₜ = sin θ / n
+c = cos θ       t = cos θₜ = √(1 − (1 − c²) / n²)
+
+Rₛ = ((c − n·t) / (c + n·t))²
+Rₚ = ((n·c − t) / (n·c + t))²
+F  = (Rₛ + Rₚ) / 2</div>
+      <p><strong>Face-on.</strong> Both cosines are 1. Both polarisations give the same answer. This starting value is&nbsp;called <code>F₀</code>.</p>
+      <div class="fx-math">F₀ = ((n − 1) / (n + 1))²
+water   n = 1.33    F₀ ≈ 2%
+glass   n = 1.50    F₀ = 4%</div>
+      <p>At&nbsp;one wavelength a&nbsp;single real index works for clear glass, but metals absorb light so&nbsp;quickly that you need a&nbsp;complex index to&nbsp;describe their often coloured reflections.</p>
+      <p><strong>Schlick’s shortcut.</strong> Keep the same two ends and fit a&nbsp;curve between them. Raising to&nbsp;the fifth power keeps the reflection low across the face and saves most of&nbsp;the climb for the rim.</p>
+      <div class="fx-math">F ≈ F₀ + (1 − F₀) · (1 − cos θ)⁵</div>
+      <p>With <code>n = 1.50</code> at&nbsp;60°, that gives 7.00% against 8.92% exact. At&nbsp;80° it&nbsp;goes the other way, 40.99% against 38.77%. Try an&nbsp;exponent of&nbsp;3 or&nbsp;8 and look at&nbsp;the gap. Five is&nbsp;a&nbsp;useful fit. It&nbsp;isn’t a&nbsp;law of&nbsp;optics.</p>
+      <p><strong>In&nbsp;games.</strong> Physically based rendering (PBR) uses Fresnel to&nbsp;weight the mirror-like, or&nbsp;specular, part of&nbsp;the light. On&nbsp;a&nbsp;rough surface the renderer treats tiny facets as&nbsp;mirrors. For a&nbsp;single light it&nbsp;uses the angle to&nbsp;the facet normal halfway between the light and view directions. On&nbsp;a&nbsp;smooth surface the normal you already have does the job.</p>
+      <p><strong>What the demo actually computes.</strong> The camera sends parallel rays towards a&nbsp;flattened sphere, one per pixel. At&nbsp;the first hit, the shader finds the normal, reflects the ray and looks up&nbsp;a&nbsp;sky, a&nbsp;window and a&nbsp;dark floor in&nbsp;that direction. It&nbsp;mixes that reflection with a&nbsp;shaded pattern of&nbsp;mineral bands in&nbsp;linear light, then compresses the highlights for display. The stone and lighting are an&nbsp;art model. Only the smooth outer boundary gets the Fresnel calculation.</p>
+      <div class="fx-math">V = direction to the eye       N = surface normal
+c = cos θ = N · V
+mirror direction = 2cN − V
+colour = (1 − F) · stone + F · brightness · environment</div>
+      <p>The graph follows the normal at&nbsp;the ring. Its percentages tell you how much of&nbsp;the incoming light comes back, so&nbsp;turning up&nbsp;the window leaves both curves alone. <strong>Fresnel off</strong> holds <code>F</code> at&nbsp;<code>F₀</code> everywhere. You still get the window. You lose the extra reflection at&nbsp;the edge.</p>
+    </section>
+
+    <section class="fx-section">
+      <h2 class="fx-h">Knobs</h2>
+      <table class="fx-table">
+        <thead><tr><th>Knob</th><th>What changes on screen</th><th>Real-world cause</th></tr></thead>
+        <tbody>
+          <tr data-knob="angle"><td>View angle <code>θ</code></td><td>Turns the marked spot from facing you to&nbsp;the rim. Dragging the graph or&nbsp;stone does the same and pauses the turn.</td><td>Where your eye is&nbsp;relative to&nbsp;the surface normal.</td></tr>
+          <tr data-knob="ior"><td>Refractive index <code>n</code></td><td>Raise it&nbsp;to&nbsp;see more reflection head-on. Both curves start higher.</td><td>How much slower light travels in&nbsp;the polish than in&nbsp;air.</td></tr>
+          <tr data-knob="power"><td>Exponent</td><td>Switches to&nbsp;the dashed curve. Higher values squeeze the shine towards the edge. Set it&nbsp;to&nbsp;5 for Schlick.</td><td>None. It’s a&nbsp;way to&nbsp;fit the exact curve.</td></tr>
+          <tr data-knob="light"><td>Environment</td><td>Brightens the reflected sky and window. The stone’s own shading stays fixed.</td><td>How bright the surroundings are in&nbsp;the mirror direction.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="fx-section">
+      <h2 class="fx-h">Sources</h2>
+      <ul class="fx-sources">
+        <li><a href="https://phys.libretexts.org/Bookshelves/Optics/BSc_Optics_%28Konijnenberg_Adam_and_Urbach%29/01%3A_Basic_Electromagnetic_and_Wave_Optics/1.10%3A_Reflection_and_Transmission_at_an_Interface" target="_blank" rel="noopener">Konijnenberg, Adam and Urbach, <em>BSc Optics</em>, Reflection and Transmission at&nbsp;an&nbsp;Interface</a>. Derives the two polarisations from the boundary conditions.</li>
+        <li><a href="https://pbr-book.org/4ed/Reflection_Models/Specular_Reflection_and_Transmission" target="_blank" rel="noopener">Pharr, Jakob and Humphreys, <em>Physically Based Rendering</em>, 4th ed., §9.3 (2023)</a>. Snell’s law, the exact dielectric calculation and what absorption changes for metals.</li>
+        <li><a href="https://google.github.io/filament/main/filament.html" target="_blank" rel="noopener">Google, <em>Filament</em>, §4.4.3</a>. Schlick’s fifth power in&nbsp;a&nbsp;real-time renderer, the facet angle and typical face-on reflectances.</li>
+      </ul>
+    </section>
+  </main>
+
+  <!--
+    Anticipation: absent on purpose. The view follows the drag immediately.
+    Attack and recovery: present. A damped turn swings out quickly and takes longer to return.
+    Z axis: present. An orbit changes depth, the silhouette and the reflected directions.
+    Changes what it passes over: present. The reflected room displaces the colour of the stone.
+    Secondary motion: absent on purpose. Particles would get in the way of reading the ring.
+    Falloff: n/a. The reflected fraction depends on angle, with no travelling disturbance.
+    Size matters: n/a. Scaling a smooth stone leaves its angular response alone.
+    Alive: present. A spring follows fresh targets on each pass over randomly seeded mineral bands.
+    Impact: n/a. Nothing collides, so the camera stays steady.
+  -->
+  <script>
+  (() => {
+    const embed = new URLSearchParams(location.search).has('embed');
+    if (embed) document.documentElement.classList.add('embed');
+    const byId = id => document.getElementById(id);
+    const demo = byId('demo'), canvas = byId('gl'), plot = byId('plot'), spot = byId('spot');
+    const playBtn = byId('play');
+    const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+    const radians = Math.PI / 180;
+    const depth = 0.76; // front pole of the ellipsoid, in units of its equatorial radius
+    // WebGL2 evaluates a ray, a normal, a reflection and 3D noise per pixel. Canvas 2D draws the graph.
+    const gl = canvas.getContext('webgl2', { antialias: false, depth: false, premultipliedAlpha: false });
+    const g = plot.getContext('2d');
+    if (!gl) {
+      demo.querySelector('.fx-demo-note').textContent = 'This demo needs WebGL2.';
+      spot.hidden = true;
+      for (const b of document.querySelectorAll('.fx-button')) b.disabled = true;
+      return;
+    }
+
+    // ---------------------------------------------------------------- knobs
+    const KNOBS = [
+      { id: 'angle', label: 'View angle',       min: 0,    max: 90,  step: 0.1,  value: 68,  unit: '°' },
+      { id: 'ior',   label: 'Refractive index', min: 1.05, max: 2.5, step: 0.01, value: 1.5, unit: '' },
+      { id: 'power', label: 'Exponent',         min: 1,    max: 10,  step: 0.1,  value: 5,   unit: '' },
+      { id: 'light', label: 'Environment',      min: 0,    max: 3,   step: 0.05, value: 1,   unit: '×' },
+    ];
+    const P = {};
+    let mode = 'exact';
+    for (const k of KNOBS) {
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.innerHTML = `<span>${k.label}</span><output></output><input type="range" aria-label="${k.label}" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}">`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      const show = () => {
+        P[k.id] = +input.value;
+        out.textContent = (k.id === 'ior' ? P.ior.toFixed(2) : input.value) + k.unit;
+      };
+      if (k.id === 'angle') {
+        input.addEventListener('pointerdown', () => setPlaying(false));
+        // The graph has the same value. Avoid announcing a live region every frame.
+        out.setAttribute('aria-live', 'off');
+      }
+      input.addEventListener('input', () => {
+        show();
+        if (k.id === 'angle') holdAngle(P.angle);
+        if (k.id === 'power') selectModel('approx');
+        render();
+      });
+      k.input = input; k.show = show; show();
+      byId('knobs').append(row);
+    }
+    const angleKnob = KNOBS.find(k => k.id === 'angle');
+    const approximation = () => P.power === 5 ? 'Schlick' : 'Power ' + P.power;
+    function selectModel(id) {
+      mode = id;
+      byId('approx').textContent = approximation();
+      for (const b of byId('models').children) b.setAttribute('aria-pressed', String(b.id === mode));
+    }
+    for (const b of byId('models').children) b.onclick = () => { selectModel(b.id); render(); };
+
+    // ---------------------------------------------------------------- scene
+    const VS = `#version 300 es
+    precision highp float;
+    void main() {
+      vec2 p = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);
+      gl_Position = vec4(p, 0.0, 1.0);
+    }`;
+    const FS = `#version 300 es
+    precision highp float;
+    precision highp sampler3D;
+    uniform sampler3D uNoise;
+    uniform vec2 uCentre, uTurn;
+    uniform float uRadius, uDepth, uIor, uPower, uLight;
+    uniform int uMode;
+    out vec4 colour;
+
+    float reflectance(float c) {
+      float n = uIor;
+      if (uMode == 0) {
+        float t = sqrt(1.0 - (1.0 - c*c) / (n*n));
+        float rs = (c - n*t) / (c + n*t);
+        float rp = (n*c - t) / (n*c + t);
+        return 0.5 * (rs*rs + rp*rp);
+      }
+      float a = (n - 1.0) / (n + 1.0);
+      float f0 = a*a;
+      return uMode == 1 ? f0 + (1.0 - f0) * pow(1.0 - c, uPower) : f0;
+    }
+
+    // Sample a volume in stone coordinates. The bands stay attached as the view moves.
+    float grain(vec3 p) {
+      return textureLod(uNoise, p / 64.0, 0.0).r - 0.5;
+    }
+    float veins(vec3 p) {
+      return grain(p) + 0.50 * grain(p * 2.13) + 0.25 * grain(p * 4.37)
+           + 0.125 * grain(p * 8.93) + 0.0625 * grain(p * 18.1);
+    }
+    vec3 mineral(vec3 p, vec3 N) {
+      vec3 q = vec3(p.x + 0.35*p.z, p.y - 0.37*p.x, p.z + 0.32*p.y);
+      float warp = veins(q * 2.3);
+      float cloud = veins(q * vec3(3.0, 6.5, 3.0) + 1.4 * warp);
+      float bed = q.y + 0.34*warp + 0.12*cloud + 0.22*q.z;
+      float band = 0.5 + 0.5*sin(14.0*bed + 2.0*cloud);
+      float fine = 0.5 + 0.5*sin(83.0*bed + 3.0*warp);
+      float jade = smoothstep(-0.35, 0.62, 0.68*cloud + 0.75*warp + 0.5*band);
+      vec3 stone = mix(vec3(0.002, 0.009, 0.026), vec3(0.008, 0.19, 0.24), jade*jade);
+      stone += vec3(0.008, 0.047, 0.045) * fine * band * jade;
+      float seam = 1.0 - smoothstep(0.01, 0.085, abs(sin(8.0*bed + 0.4*cloud)));
+      stone += vec3(0.21, 0.38, 0.33) * seam * smoothstep(-0.15, 0.4, warp + cloud);
+      float key = max(0.0, dot(N, normalize(vec3(-0.65, 0.76, 0.24))));
+      return stone * (0.21 + 0.84*key + 0.13*N.y);
+    }
+
+    // Radiance in the mirror direction. The three tall panes sit on a plane
+    // facing the origin, so their straight edges bend around the curved polish.
+    vec3 environment(vec3 d) {
+      float back = smoothstep(-0.24, 0.92, dot(d, vec3(0.7071, 0.0, -0.7071)));
+      float haze = exp(-4.0*abs(d.y));
+      vec3 sky = mix(vec3(0.085, 0.24, 0.53), vec3(1.0, 1.32, 1.55), haze);
+      sky *= 0.38 + 2.4*back;
+      vec3 floorLight = vec3(0.033, 0.049, 0.075) + vec3(0.22, 0.39, 0.55) * back * haze;
+      vec3 room = mix(floorLight, sky, smoothstep(-0.16, -0.045, d.y));
+      room += vec3(1.1, 0.68, 0.32) * back * exp(-22.0*abs(d.y + 0.03));
+
+      vec3 axis = normalize(vec3(-0.91, 0.69, -0.77));
+      vec3 across = normalize(cross(vec3(0.0, 1.0, 0.0), axis));
+      vec3 up = cross(axis, across);
+      float facing = dot(d, axis);
+      vec2 uv = vec2(dot(d, across), dot(d, up)) / max(0.01, facing);
+      vec2 edge = abs(uv) - vec2(0.48, 0.34);
+      float box = 1.0 - smoothstep(-0.014, 0.014, max(edge.x, edge.y));
+      float panes = smoothstep(0.006, 0.024, abs(abs(uv.x) - 0.16));
+      panes *= smoothstep(0.005, 0.022, abs(uv.y - 0.12));
+      room += vec3(18.0, 21.0, 24.0) * box * panes * step(0.0, facing);
+      room += vec3(1.1, 1.4, 1.7) * pow(max(0.0, facing), 6.0);
+
+      // Warm light from a narrow opening on the other side.
+      float sun = max(0.0, dot(d, normalize(vec3(0.90, 0.21, 0.37))));
+      room += vec3(1.0, 0.56, 0.25) * (3.4*pow(sun, 19.0) + 38.0*pow(sun, 640.0));
+      return room;
+    }
+
+    void main() {
+      vec2 p = (gl_FragCoord.xy - uCentre) / uRadius;
+      float c = uTurn.x, s = uTurn.y;
+      // In the unit sphere's xz plane the projected x basis is (c, depth*s).
+      // The perpendicular basis points towards the eye. Take the nearer root.
+      vec2 basis = vec2(c, uDepth*s);
+      float span = length(basis);
+      basis /= span;
+      vec2 disc = vec2(p.x/span, p.y);
+      float r2 = dot(disc, disc);
+      float aa = 1.4 / uRadius;
+      if (r2 > 1.0 + aa) {
+        vec2 v = vec2(p.x / span, (p.y + 1.045)*7.0);
+        float shadow = exp(-3.7*dot(v,v));
+        colour = vec4(0.0, 0.0, 0.0, 0.78*shadow);
+        return;
+      }
+      vec2 xz = basis * disc.x + vec2(-basis.y, basis.x) * sqrt(max(0.0, 1.0 - r2));
+      vec3 surface = vec3(xz.x, p.y, xz.y);
+      vec3 N = normalize(surface / vec3(1.0, 1.0, uDepth));
+      vec3 V = vec3(-s, 0.0, c);
+      float F = reflectance(clamp(dot(N,V), 0.0, 1.0));
+      vec3 light = mix(mineral(surface, N), uLight * environment(reflect(-V, N)), F);
+      vec3 mapped = light / (1.0 + light);
+      colour = vec4(pow(mapped, vec3(1.0/2.2)), 1.0 - smoothstep(1.0-aa, 1.0+aa, r2));
+    }`;
+
+    function shader(type, src) {
+      const sh = gl.createShader(type);
+      gl.shaderSource(sh, src); gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+      return sh;
+    }
+    const prog = gl.createProgram();
+    gl.attachShader(prog, shader(gl.VERTEX_SHADER, VS));
+    gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+    gl.useProgram(prog);
+    const U = {};
+    for (const name of ['uNoise', 'uCentre', 'uTurn', 'uRadius', 'uDepth', 'uIor', 'uPower', 'uLight', 'uMode']) {
+      U[name] = gl.getUniformLocation(prog, name);
+    }
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_3D, texture);
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    const volume = new Uint8Array(64 ** 3);
+    for (let i = 0; i < volume.length; i++) volume[i] = Math.random() * 256;
+    gl.texImage3D(gl.TEXTURE_3D, 0, gl.R8, 64, 64, 64, 0, gl.RED, gl.UNSIGNED_BYTE, volume);
+    gl.uniform1i(U.uNoise, 0);
+    gl.uniform1f(U.uDepth, depth);
+
+    // ---------------------------------------------------------------- graph
+    const normal = n => ((n - 1) / (n + 1)) ** 2;
+    function exact(angle) {
+      const n = P.ior, c = Math.cos(angle * radians);
+      const t = Math.sqrt(1 - (1 - c*c) / (n*n));
+      const rs = (c - n*t) / (c + n*t), rp = (n*c - t) / (n*c + t);
+      return (rs*rs + rp*rp) / 2;
+    }
+    function approx(angle) {
+      const f0 = normal(P.ior);
+      return f0 + (1 - f0) * (1 - Math.cos(angle * radians)) ** P.power;
+    }
+    const percent = f => (100 * f).toFixed(2) + '%';
+    const aqua = '#8ee6ee', peach = '#ffb27e', white = '#f6f7f8';
+    let W, H, DPR, R, cy, plotW, left, right;
+    function graph() {
+      const size = clamp(plotW * 0.045, 10, 14);
+      const tick = Math.max(9, size - 2);
+      const top = H * 0.18 + size * 0.8, bottom = H * 0.64 - size * 1.5;
+      left = tick * 3.3; right = plotW - tick * 1.2;
+      const x = a => left + (right - left) * a / 90;
+      const y = f => bottom - (bottom - top) * f;
+      const flat = mode === 'off';
+      const f = exact(P.angle), fit = approx(P.angle), f0 = normal(P.ior);
+      const current = flat ? f0 : mode === 'approx' ? fit : f;
+      const ink = flat ? white : mode === 'approx' ? peach : aqua;
+      g.clearRect(0, 0, plotW, H);
+      g.textBaseline = 'middle';
+      function label(str, px, py, colour, fontSize, align = 'left') {
+        g.fillStyle = colour; g.textAlign = align;
+        g.font = '500 ' + fontSize + 'px Inter, system-ui, sans-serif';
+        g.fillText(str, px, py);
+      }
+      function line(x1, y1, x2, y2, colour, width = 1) {
+        g.strokeStyle = colour; g.lineWidth = width;
+        g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+      }
+      const heading = H * 0.113;
+      label('Reflectance', 1, heading, white, size);
+      label(P.angle.toFixed(1) + '°', plotW - 1, heading, white, size, 'right');
+      for (const v of [0, 0.5, 1]) {
+        line(left, y(v), right, y(v), '#ffffff30');
+        line(x(v*90), top, x(v*90), bottom, '#ffffff1f');
+        label((v*100) + '%', left - 4, y(v), '#acb4bc', tick, 'right');
+        label((v*90) + '°', x(v*90), bottom + tick * 1.42, '#acb4bc', tick, 'center');
+      }
+      function curve(fn, colour, width) {
+        g.strokeStyle = colour; g.lineWidth = width;
+        g.beginPath();
+        for (let i = 0; i <= 180; i++) g.lineTo(x(i / 2), y(fn(i / 2)));
+        g.stroke();
+      }
+      g.globalAlpha = flat ? 0.35 : 1;
+      curve(exact, aqua, size * 0.19);
+      g.setLineDash([size * 0.45, size * 0.31]);
+      curve(approx, peach, size * 0.14);
+      g.setLineDash([]);
+      g.globalAlpha = 1;
+      if (flat) line(left, y(f0), right, y(f0), white, 1.8);
+      const px = x(P.angle);
+      line(px, top, px, bottom, '#ffffff80');
+      function dot(value, colour, radius) {
+        g.beginPath(); g.arc(px, y(value), radius, 0, 2*Math.PI);
+        g.fillStyle = colour; g.fill();
+        g.lineWidth = 1.2; g.strokeStyle = '#101317'; g.stroke();
+      }
+      if (!flat) dot(mode === 'approx' ? f : fit, mode === 'approx' ? aqua : peach, size * 0.28);
+      dot(current, ink, size * 0.41);
+      function legend(name, value, colour, py, dashed) {
+        if (dashed) g.setLineDash([size * 0.45, size * 0.3]);
+        line(1, py, 1 + size*1.9, py, colour, 2);
+        g.setLineDash([]);
+        label(name, size*2.4, py, colour, size);
+        label(percent(value), plotW - 1, py, colour, size, 'right');
+      }
+      if (flat) {
+        legend('Fixed F₀', f0, white, H * 0.72);
+        label('Same at every angle', 1, H * 0.815, '#acb4bc', size);
+      } else {
+        legend('Exact', f, aqua, H * 0.72);
+        legend(approximation(), fit, peach, H * 0.815, true);
+      }
+      plot.setAttribute('aria-label', 'At ' + P.angle + ' degrees, ' +
+        (flat ? 'fixed reflection ' + percent(f0) : 'exact ' + percent(f) + ', ' + approximation() + ' ' + percent(fit)));
+    }
+
+    function render() {
+      if (!W || !H) return;
+      const a = P.angle * radians;
+      gl.uniform2f(U.uTurn, Math.cos(a), Math.sin(a));
+      gl.uniform1f(U.uIor, P.ior);
+      gl.uniform1f(U.uPower, P.power);
+      gl.uniform1f(U.uLight, P.light);
+      gl.uniform1i(U.uMode, mode === 'exact' ? 0 : mode === 'approx' ? 1 : 2);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (!embed) {
+        // The local pole (0, 0, depth) has normal (0, 0, 1), so N·V = cos(angle).
+        spot.style.left = (W / 2 + R * depth * Math.sin(a)) + 'px';
+        graph();
+      }
+    }
+    function resize() {
+      const box = canvas.getBoundingClientRect();
+      W = box.width; H = box.height; DPR = Math.min(2, devicePixelRatio || 1);
+      if (!W || !H) return;
+      R = Math.min(W * 0.445, H * (embed ? 0.414 : 0.375));
+      cy = H * (embed ? 0.48 : 0.465);
+      canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.uniform2f(U.uCentre, canvas.width / 2, canvas.height - cy * DPR);
+      gl.uniform1f(U.uRadius, R * DPR);
+      if (!embed) {
+        spot.style.top = cy + 'px';
+        plotW = plot.getBoundingClientRect().width;
+        plot.width = Math.round(plotW * DPR); plot.height = Math.round(H * DPR);
+        g.setTransform(DPR, 0, 0, DPR, 0, 0);
+      }
+      render();
+    }
+
+    // ---------------------------------------------------------------- turn
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let playing = !reduce, raf = 0, last = 0;
+    let angle = P.angle, velocity = 0, outward = true, target = 88;
+    function setAngle(a) {
+      const next = Math.round(clamp(a, 0, 90) * 10) / 10;
+      if (P.angle === next) return;
+      if (embed) P.angle = next;
+      else {
+        angleKnob.input.value = next;
+        angleKnob.show();
+      }
+    }
+    function holdAngle(a) {
+      setPlaying(false);
+      angle = clamp(a, 0, 90); velocity = 0;
+      outward = angle < 78; target = outward ? 88 : 12;
+      setAngle(angle);
+    }
+    function frame(now) {
+      const dt = clamp((now - last) / 1000, 0, 0.05); last = now;
+      // Exact step for a critically damped spring. Pick a new endpoint as it settles.
+      const rate = outward ? 2.05 : 1.38;
+      const gap = angle - target, v = velocity + rate * gap, decay = Math.exp(-rate * dt);
+      angle = target + (gap + v * dt) * decay;
+      velocity = (velocity - rate * v * dt) * decay;
+      if (Math.abs(angle - target) < 0.55) {
+        outward = !outward;
+        target = outward ? 85 + 4.5 * Math.random() : 4 + 17 * Math.random();
+      }
+      const previous = P.angle;
+      setAngle(angle);
+      if (previous !== P.angle) render();
+      raf = requestAnimationFrame(frame);
+    }
+    function syncLoop() {
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      if (playing && !document.hidden) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    }
+    function setPlaying(on) {
+      playing = on;
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed', String(playing));
+      syncLoop();
+    }
+    playBtn.onclick = () => setPlaying(!playing);
+    byId('reset').onclick = () => {
+      for (const k of KNOBS) { k.input.value = k.value; k.show(); }
+      angle = P.angle; velocity = 0; outward = true; target = 88;
+      selectModel('exact'); render();
+    };
+
+    if (embed) {
+      window.addEventListener('message', e => {
+        if (e.source !== window.parent) return;
+        if (e.data?.fx === 'pause') setPlaying(false);
+        if (e.data?.fx === 'play') setPlaying(true);
+      });
+    } else {
+      // Scrub the plot by absolute angle, or drag anywhere on the stone relative to the grab.
+      let drag = null;
+      function move(e) {
+        if (drag?.id !== e.pointerId) return;
+        const dx = e.clientX - drag.x;
+        holdAngle(drag.graph ? 90 * dx / (right - left) : drag.start + 90 * dx / (1.65 * R));
+        render();
+      }
+      demo.addEventListener('pointerdown', e => {
+        if (drag || e.button !== 0) return;
+        const origin = plot.getBoundingClientRect().left;
+        const graph = e.clientX >= origin;
+        drag = { id: e.pointerId, x: graph ? origin + left : e.clientX, graph, start: P.angle };
+        demo.setPointerCapture(e.pointerId);
+        move(e);
+      });
+      demo.addEventListener('pointermove', move);
+      demo.addEventListener('lostpointercapture', e => { if (e.pointerId === drag?.id) drag = null; });
+    }
+    new ResizeObserver(resize).observe(demo);
+    window.addEventListener('resize', resize);
+    document.fonts.ready.then(resize);
+    document.addEventListener('visibilitychange', syncLoop);
+    resize();
+    setPlaying(playing);
+  })();
+  </script>
+</body>
+
+</html>
