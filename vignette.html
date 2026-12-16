@@ -12,7 +12,10 @@
   <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
   <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
   <link rel="stylesheet" href="../../styles.css" />
-  <link rel="stylesheet" href="fx.css?v=4" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
   <style>
     #demo { cursor: crosshair; }
     .fx-demo-note { right: 0.75rem; }
@@ -28,7 +31,7 @@
 </head>
 
 <body>
-  <main class="fx-shell">
+  <main class="fx-shell fx-page">
     <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
 
     <p class="fx-kicker">fx 11 · Post-processing</p>
@@ -47,95 +50,114 @@
 
     <div class="fx-controls" id="knobs"></div>
 
-    <section class="fx-section">
+    <section class="fx-section" id="cooking">
       <h2 class="fx-h">Cooking advice</h2>
       <div class="fx-cook">
-        <div>
-          <p class="fx-cook-label">Looks good</p>
-          <ul>
-            <li><strong>Small enough that you notice it leaving, not arriving.</strong> 25–45% at the corners (under half a&nbsp;stop to almost one) with a&nbsp;wide feather. Toggle it off: if the photo suddenly feels loose, it was doing its job.</li>
-            <li><strong>Centred on the subject</strong>, not the frame. An off-centre boat, face or product gets the brightest spot, and the falloff starts past&nbsp;it.</li>
-            <li>On photos with <strong>busy or bright edges</strong>: reeds, branches, a&nbsp;lamp at the border, a&nbsp;white sky in a&nbsp;corner. Those are what pull the eye out of the frame.</li>
-            <li>With <strong>highlight protection</strong> on, so the sun and its glitter stay bright where the shadows darken.</li>
-            <li>Applied <strong>in linear light</strong>, as a&nbsp;plain multiply. That’s how a&nbsp;lens loses light, so it reads as real.</li>
-          </ul>
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">5</span></p>
+          <ol class="fx-tips">
+            <li><p><strong>Small enough that you notice it leaving, not arriving.</strong> 25–45% at the corners (under half a&nbsp;stop to almost one) with a&nbsp;wide feather. Toggle it off: if the photo suddenly feels loose, it was doing its job.</p></li>
+            <li><p><strong>Centred on the subject</strong>, not the frame. An off-centre boat, face or product gets the brightest spot, and the falloff starts past&nbsp;it.</p></li>
+            <li><p>On photos with <strong>busy or bright edges</strong>: reeds, branches, a&nbsp;lamp at the border, a&nbsp;white sky in a&nbsp;corner. Those are what pull the eye out of the frame.</p></li>
+            <li><p>With <strong>highlight protection</strong> on, so the sun and its glitter stay bright where the shadows darken.</p></li>
+            <li><p>Applied <strong>in linear light</strong>, as a&nbsp;plain multiply. That’s how a&nbsp;lens loses light, so it reads as real.</p></li>
+          </ol>
         </div>
-        <div>
-          <p class="fx-cook-label">Looks bad</p>
-          <ul>
-            <li>A <strong>heavy black oval</strong>: amount near 100%, feather near zero. It stops being light and becomes a&nbsp;frame drawn on the picture.</li>
-            <li>A centred vignette on an off-centre subject. Turn off Follow subject and drag the centre to the right: the boat sits in the dark while empty water gets the light.</li>
-            <li>Highlights turned to grey mud. A setting sun with no protection becomes a&nbsp;dull disc.</li>
-            <li>On flat graphics, product shots on white, UI screenshots and text. There’s no depth to sell, so it just looks dirty.</li>
-            <li>Multiplied on gamma-encoded values. The same amount comes on sooner and harder, and the corners go muddy.</li>
-            <li>A strong vignette on top of a&nbsp;wide lens that already falls off. Check the raw corners first.</li>
-          </ul>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">6</span></p>
+          <ol class="fx-tips">
+            <li><p>A <strong>heavy black oval</strong>: amount near 100%, feather near zero. It stops being light and becomes a&nbsp;frame drawn on the picture.</p></li>
+            <li><p>A centred vignette on an off-centre subject. Turn off Follow subject and drag the centre to the right: the boat sits in the dark while empty water gets the light.</p></li>
+            <li><p>Highlights turned to grey mud. A setting sun with no protection becomes a&nbsp;dull disc.</p></li>
+            <li><p>On flat graphics, product shots on white, UI screenshots and text. There’s no depth to sell, so it just looks dirty.</p></li>
+            <li><p>Multiplied on gamma-encoded values. The same amount comes on sooner and harder, and the corners go muddy.</p></li>
+            <li><p>A strong vignette on top of a&nbsp;wide lens that already falls off. Check the raw corners first.</p></li>
+          </ol>
         </div>
       </div>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="how">
       <h2 class="fx-h">What’s going on</h2>
-      <p><strong>Simplest version.</strong> Less light reaches the corners of the sensor than the middle. A&nbsp;lens does this by itself, which is why old photos and cheap cameras have dark corners. Because a&nbsp;darker border makes us look inward, editors fake the same falloff on purpose.</p>
-      <p><strong>Four real causes.</strong> Photographers split lens vignetting into four kinds:</p>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+      <p>Less light reaches the corners of the sensor than the middle. A&nbsp;lens does this by itself, which is why old photos and cheap cameras have dark corners. Because a&nbsp;darker border makes us look inward, editors fake the same falloff on purpose.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Four real causes</h3>
+      <p>Photographers split lens vignetting into four kinds:</p>
       <ul class="vg-list">
         <li><strong>Mechanical.</strong> Something in front of the lens blocks light coming in at an&nbsp;angle: a&nbsp;lens hood made for a&nbsp;longer lens, stacked filters. The corners can go fully black with a&nbsp;hard edge.</li>
         <li><strong>Optical.</strong> Inside a&nbsp;long lens barrel, the front elements shade the rear ones for light coming in off axis. The opening the corner sees is a&nbsp;cat’s-eye shape, smaller than the round one the middle sees. Stopping down two or three stops mostly cures&nbsp;it.</li>
         <li><strong>Natural.</strong> Nothing is blocked. Light reaching the corners just arrives at a&nbsp;slant and from further away. This is the cos⁴ law, and stopping down does not fix&nbsp;it.</li>
         <li><strong>Pixel.</strong> A digital sensor’s pixels sit at the bottom of little wells under microlenses. Light arriving at a&nbsp;slant is caught less well than light coming straight down, so a&nbsp;sensor adds its own falloff on top.</li>
       </ul>
-      <p><strong>The cos⁴ law.</strong> Take a&nbsp;point on the sensor that sees the scene at an&nbsp;angle <code>θ</code> off the lens axis. Compared with the middle, three things go against it:</p>
-      <div class="fx-math">E(θ) = E₀ · cos⁴θ
-
-cos θ    seen from off axis, the round opening looks narrower
-cos² θ   it is d / cos θ away, not d: inverse square
-cos θ    light lands on the sensor at a slant, spread wider
-
-tan θ = r / f    r: distance from image centre, f: focal length</div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">The cos⁴ law</h3>
+      <p>Take a&nbsp;point on the sensor that sees the scene at an&nbsp;angle <span class="tex">θ</span> off the lens axis. Compared with the middle, three things go against it:</p>
+      <div class="fx-eqs">
+  <div class="fx-eq is-result"><div class="tex-d">E(\theta) = E_0\cos^4\theta</div></div>
+  <div class="fx-eq is-text"><p>One <span class="tex">\cos\theta</span>: seen from off axis, the round opening looks narrower. <span class="tex">\cos^2\theta</span>: it is <span class="tex">d/\cos\theta</span> away, not <span class="tex">d</span> (inverse square). One more <span class="tex">\cos\theta</span>: light lands on the sensor at a slant, spread wider.</p></div>
+  <div class="fx-eq"><div class="tex-d">\tan\theta = \frac{r}{f}</div><p><span class="tex">r</span>: distance from image centre, <span class="tex">f</span>: focal length.</p></div>
+</div>
       <p>At 15° off axis you keep about 87% of the light, at 30° about 56%. A&nbsp;wide-angle lens with a&nbsp;corner at 42° keeps only about 30%, almost two stops darker, before any blocking. Lens designers fight this, which is why real lenses usually do a&nbsp;bit better than the bare&nbsp;law.</p>
-      <p><strong>How editors fake it.</strong> Tools like Lightroom don’t trace rays. They build a&nbsp;mask that is 0 in the middle and 1 at the edges, and darken by it. Midpoint says where the falloff starts, feather how soft it is, roundness whether it follows the frame’s shape, a&nbsp;circle, or a&nbsp;rounded rectangle:</p>
-      <div class="fx-math">d = ‖ (p − c) / s ‖ₙ              distance from the centre c
-m = smoothstep(R − w, R + w, d)    mask: 0 inside, 1 outside
-h = H · smoothstep(0.55, 1, Y)     highlight protection
-g = 1 − A · m · (1 − h)            gain
-colour′ = colour · g
-
-c: centre   s: frame half-size, or a circle   n: 2 for an oval, more is squarer
-R: midpoint   w: feather   Y: pixel brightness   H: protection   A: amount</div>
-      <p><strong>Linear light vs gamma.</strong> Pixel values are stored gamma-encoded: a&nbsp;stored value <code>v</code> shows roughly <code>v^2.2</code> worth of light. Multiplying the stored value by <code>g</code> multiplies the light by <code>g^2.2</code>. A&nbsp;gain of 0.6 meant as “lose 40%” becomes “lose 68%”. Gamma-space vignettes come on sooner, bite harder, and sink the shadows first. A&nbsp;lens multiplies light, so the honest place for the multiply is linear light, then encode.</p>
-      <div class="fx-math">linear:  out = encode( decode(v) · g )
-gamma:   out = v · g  =  encode( decode(v) · g^2.2 )</div>
-      <p><strong>What the demo actually computes.</strong> The sky, hills, water, reeds and boat are painted once into three canvases. A&nbsp;WebGL shader decodes them to linear light with a&nbsp;2.2 power curve, ripples the water with scrolling value noise, adds sun glitter (which can go brighter than white), floats the boat and its reflection, and sways the reeds. Then it applies the artistic mask exactly as above, with <code>R = 0.2 + midpoint</code> and <code>w = 0.015 + 0.6 · feather</code>, measured in half-frame units. Lens falloff multiplies in <code>cos⁴θ</code> with <code>tan θ = (r / r_corner) · tan(FOV / 2)</code>, always around the frame centre, because the lens axis doesn’t care where your subject is. Follow subject pulls the centre to the boat with a&nbsp;loose spring, so it trails and overshoots a&nbsp;little. Only the cos⁴ term is physics; the optical, mechanical and pixel kinds are not modelled, and the artistic mask is an&nbsp;art model, like the editors’.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">How editors fake it</h3>
+      <p>Tools like Lightroom don’t trace rays. They build a&nbsp;mask that is 0 in the middle and 1 at the edges, and darken by it. Midpoint says where the falloff starts, feather how soft it is, roundness whether it follows the frame’s shape, a&nbsp;circle, or a&nbsp;rounded rectangle:</p>
+      <div class="fx-eqs">
+  <div class="fx-eq"><div class="tex-d">d = \left\lVert \frac{p - c}{s} \right\rVert_n</div><p>Distance from the centre <span class="tex">c</span>. <span class="tex">s</span>: frame half-size, or a circle. <span class="tex">n</span>: 2 for an oval, more is squarer.</p></div>
+  <div class="fx-eq"><div class="tex-d">m = \operatorname{smoothstep}(R - w,\ R + w,\ d)</div><p>Mask: 0 inside, 1 outside. <span class="tex">R</span>: midpoint, <span class="tex">w</span>: feather.</p></div>
+  <div class="fx-eq"><div class="tex-d">h = H\cdot\operatorname{smoothstep}(0.55,\ 1,\ Y)</div><p>Highlight protection. <span class="tex">Y</span>: pixel brightness.</p></div>
+  <div class="fx-eq"><div class="tex-d">g = 1 - A\,m\,(1 - h)</div><p>Gain. <span class="tex">A</span>: amount.</p></div>
+  <div class="fx-eq is-result"><div class="tex-d">\text{colour}' = \text{colour}\cdot g</div></div>
+</div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Linear light vs gamma</h3>
+      <p>Pixel values are stored gamma-encoded: a&nbsp;stored value <span class="tex">v</span> shows roughly <code>v^2.2</code> worth of light. Multiplying the stored value by <span class="tex">g</span> multiplies the light by <code>g^2.2</code>. A&nbsp;gain of 0.6 meant as “lose 40%” becomes “lose 68%”. Gamma-space vignettes come on sooner, bite harder, and sink the shadows first. A&nbsp;lens multiplies light, so the honest place for the multiply is linear light, then encode.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq"><div class="tex-d">\text{out} = \operatorname{encode}\big(\operatorname{decode}(v)\cdot g\big)</div><p>Linear.</p></div>
+  <div class="fx-eq is-long"><div class="tex-d">\text{out} = v\cdot g = \operatorname{encode}\big(\operatorname{decode}(v)\cdot g^{2.2}\big)</div><p>Gamma.</p></div>
+</div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+      <p>The sky, hills, water, reeds and boat are painted once into three canvases. A&nbsp;WebGL shader decodes them to linear light with a&nbsp;2.2 power curve, ripples the water with scrolling value noise, adds sun glitter (which can go brighter than white), floats the boat and its reflection, and sways the reeds. Then it applies the artistic mask exactly as above, with <code>R = 0.2 + midpoint</code> and <code>w = 0.015 + 0.6 · feather</code>, measured in half-frame units. Lens falloff multiplies in <code>cos⁴θ</code> with <code>tan θ = (r / r_corner) · tan(FOV / 2)</code>, always around the frame centre, because the lens axis doesn’t care where your subject is. Follow subject pulls the centre to the boat with a&nbsp;loose spring, so it trails and overshoots a&nbsp;little. Only the cos⁴ term is physics; the optical, mechanical and pixel kinds are not modelled, and the artistic mask is an&nbsp;art model, like the editors’.</p>
+        </li>
+      </ol>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="knob-notes">
       <h2 class="fx-h">Knobs</h2>
       <table class="fx-table">
         <thead><tr><th>Knob</th><th>What changes on screen</th><th>Real-world cause</th></tr></thead>
         <tbody>
-          <tr><td>Amount <code>A</code></td><td>How dark the edges get. 40% is about three quarters of a&nbsp;stop.</td><td>None; an&nbsp;editing choice. Like burning the edges of a&nbsp;print in the darkroom.</td></tr>
-          <tr><td>Midpoint <code>R</code></td><td>How far from the centre the darkening starts. Low eats into the subject; high leaves only the corners.</td><td>Where the burn starts. In a&nbsp;lens: the angle at which blocking begins.</td></tr>
-          <tr><td>Feather <code>w</code></td><td>How soft the edge of the falloff is. Zero draws a&nbsp;visible oval.</td><td>Real falloff is always soft; a&nbsp;hard edge only happens with a&nbsp;hood or filter right in the light path.</td></tr>
+          <tr><td>Amount <span class="tex">A</span></td><td>How dark the edges get. 40% is about three quarters of a&nbsp;stop.</td><td>None; an&nbsp;editing choice. Like burning the edges of a&nbsp;print in the darkroom.</td></tr>
+          <tr><td>Midpoint <span class="tex">R</span></td><td>How far from the centre the darkening starts. Low eats into the subject; high leaves only the corners.</td><td>Where the burn starts. In a&nbsp;lens: the angle at which blocking begins.</td></tr>
+          <tr><td>Feather <span class="tex">w</span></td><td>How soft the edge of the falloff is. Zero draws a&nbsp;visible oval.</td><td>Real falloff is always soft; a&nbsp;hard edge only happens with a&nbsp;hood or filter right in the light path.</td></tr>
           <tr><td>Roundness</td><td>Below 0 the shape goes toward a&nbsp;rounded rectangle; 0 follows the frame’s oval; above 0 becomes a&nbsp;circle.</td><td>Lenses cast a&nbsp;round image; a&nbsp;rectangular falloff is purely a&nbsp;look.</td></tr>
-          <tr><td>Highlight protection <code>H</code></td><td>Keeps the sun and glitter bright inside the dark zone.</td><td>None in a&nbsp;lens: it loses light evenly. Copies Lightroom’s Highlight Priority.</td></tr>
-          <tr><td>Lens field of view</td><td>How strong the cos⁴ falloff is when Lens falloff is on. Wider is darker at the corners.</td><td>Shorter focal length: corners see the scene at a&nbsp;bigger angle <code>θ</code>.</td></tr>
+          <tr><td>Highlight protection <span class="tex">H</span></td><td>Keeps the sun and glitter bright inside the dark zone.</td><td>None in a&nbsp;lens: it loses light evenly. Copies Lightroom’s Highlight Priority.</td></tr>
+          <tr><td>Lens field of view</td><td>How strong the cos⁴ falloff is when Lens falloff is on. Wider is darker at the corners.</td><td>Shorter focal length: corners see the scene at a&nbsp;bigger angle <span class="tex">θ</span>.</td></tr>
           <tr><td>Lens falloff (cos⁴)</td><td>Adds natural vignetting, centred on the frame, ignoring highlights.</td><td>The cos⁴ law of a&nbsp;real lens.</td></tr>
           <tr><td>Follow subject</td><td>The centre springs to the boat and tracks it. Dragging the demo turns it off.</td><td>A radial filter placed on the subject instead of the frame centre.</td></tr>
           <tr><td>Linear light</td><td>Off multiplies gamma-encoded values: the same amount looks heavier and muddier.</td><td>Light adds and multiplies linearly; stored pixels don’t.</td></tr>
-          <tr><td>Falloff map</td><td>Shows the result as brightness bands (warm is where the eye lands) with blue lines every 10% of gain.</td><td>A way to see the gain <code>g</code> and the brightness it leaves.</td></tr>
+          <tr><td>Falloff map</td><td>Shows the result as brightness bands (warm is where the eye lands) with blue lines every 10% of gain.</td><td>A way to see the gain <span class="tex">g</span> and the brightness it leaves.</td></tr>
           <tr><td>Vignette</td><td>Turns the whole effect off to compare.</td><td>A lens with no falloff, which doesn’t exist.</td></tr>
         </tbody>
       </table>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="sources">
       <h2 class="fx-h">Sources</h2>
-      <ul class="fx-sources">
-        <li><a href="https://en.wikipedia.org/wiki/Vignetting" target="_blank" rel="noopener">Vignetting</a>, Wikipedia: the four kinds (mechanical, optical, natural, pixel), the cos⁴ figures at 15° and 30°, and adding it in post to keep the eye in.</li>
-        <li><a href="https://wp.optics.arizona.edu/jgreivenkamp/wp-content/uploads/sites/11/2019/08/502-11-Radiative-Transfer.pdf" target="_blank" rel="noopener">Greivenkamp, OPTI-502 notes: Radiative Transfer</a>, University of Arizona: the camera equation, and how obliquity factors off axis give the cos⁴ fall of image irradiance.</li>
-        <li><a href="https://www.digitalcameraworld.com/uk/tutorials/lightroom-tutorial-6-draw-viewers-attention-with-a-vignette-effect" target="_blank" rel="noopener">Draw viewers’ attention with a&nbsp;vignette effect</a>, Digital Camera World: what amount, midpoint, roundness, feather and highlights do in Lightroom, and the radial filter for off-centre subjects.</li>
-        <li><a href="https://developer.nvidia.com/gpugems/gpugems3/part-iv-image-effects/chapter-24-importance-being-linear" target="_blank" rel="noopener">Gritz and d’Eon, The importance of being linear</a>, GPU Gems 3: why lighting and blending maths belongs in linear light, not on gamma-encoded values.</li>
-      </ul>
+      <ol class="fx-refs">
+        <li><a href="https://en.wikipedia.org/wiki/Vignetting" target="_blank" rel="noopener">Vignetting</a><span class="fx-src-host">en.wikipedia.org</span><p>The four kinds (mechanical, optical, natural, pixel), the cos⁴ figures at 15° and 30°, and adding it in post to keep the eye in.</p></li>
+        <li><a href="https://wp.optics.arizona.edu/jgreivenkamp/wp-content/uploads/sites/11/2019/08/502-11-Radiative-Transfer.pdf" target="_blank" rel="noopener">Greivenkamp, OPTI-502 notes: Radiative Transfer</a><span class="fx-src-host">wp.optics.arizona.edu</span><p>University of Arizona: the camera equation, and how obliquity factors off axis give the cos⁴ fall of image irradiance.</p></li>
+        <li><a href="https://www.digitalcameraworld.com/uk/tutorials/lightroom-tutorial-6-draw-viewers-attention-with-a-vignette-effect" target="_blank" rel="noopener">Draw viewers’ attention with a&nbsp;vignette effect</a><span class="fx-src-host">digitalcameraworld.com</span><p>Digital Camera World: what amount, midpoint, roundness, feather and highlights do in Lightroom, and the radial filter for off-centre subjects.</p></li>
+        <li><a href="https://developer.nvidia.com/gpugems/gpugems3/part-iv-image-effects/chapter-24-importance-being-linear" target="_blank" rel="noopener">Gritz and d’Eon, The importance of being linear</a><span class="fx-src-host">developer.nvidia.com</span><p>GPU Gems 3: why lighting and blending maths belongs in linear light, not on gamma-encoded values.</p></li>
+      </ol>
     </section>
   </main>
 

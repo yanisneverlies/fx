@@ -12,11 +12,14 @@
   <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
   <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
   <link rel="stylesheet" href="../../styles.css" />
-  <link rel="stylesheet" href="fx.css?v=4" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
 </head>
 
 <body>
-  <main class="fx-shell">
+  <main class="fx-shell fx-page">
     <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
 
     <p class="fx-kicker">fx 04 · Web motion</p>
@@ -36,81 +39,101 @@
 
     <div class="fx-controls" id="knobs"></div>
 
-    <section class="fx-section">
+    <section class="fx-section" id="cooking">
       <h2 class="fx-h">Cooking advice</h2>
       <div class="fx-cook">
-        <div>
-          <p class="fx-cook-label">Looks good</p>
-          <ul>
-            <li><strong>Springs for anything the hand touches</strong>: sheets, drawers, toggles, cards that follow the pointer, anything flicked. They start from the finger’s speed and take a&nbsp;new target mid-flight without a&nbsp;jolt.</li>
-            <li><strong>No bounce by default</strong> (critically damped), and a&nbsp;little bounce only where you want it playful or where a&nbsp;gesture just let go. Apple suggests being careful above a&nbsp;bounce of about&nbsp;0.4.</li>
-            <li><strong>Eases for things that play once</strong> and nobody interrupts: fades, colour changes, a&nbsp;page transition with fixed choreography.</li>
-            <li>Eases when <strong>the exact length matters</strong>: syncing with a&nbsp;sound, or with other timed animations that must land together.</li>
-          </ul>
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">4</span></p>
+          <ol class="fx-tips">
+            <li><p><strong>Springs for anything the hand touches</strong>: sheets, drawers, toggles, cards that follow the pointer, anything flicked. They start from the finger’s speed and take a&nbsp;new target mid-flight without a&nbsp;jolt.</p></li>
+            <li><p><strong>No bounce by default</strong> (critically damped), and a&nbsp;little bounce only where you want it playful or where a&nbsp;gesture just let go. Apple suggests being careful above a&nbsp;bounce of about&nbsp;0.4.</p></li>
+            <li><p><strong>Eases for things that play once</strong> and nobody interrupts: fades, colour changes, a&nbsp;page transition with fixed choreography.</p></li>
+            <li><p>Eases when <strong>the exact length matters</strong>: syncing with a&nbsp;sound, or with other timed animations that must land together.</p></li>
+          </ol>
         </div>
-        <div>
-          <p class="fx-cook-label">Looks bad</p>
-          <ul>
-            <li>Bouncy springs on serious or data-heavy UI. A&nbsp;chart axis or a&nbsp;bank balance that wobbles feels unsure of itself.</li>
-            <li>Big bounce on big surfaces. A&nbsp;full-height sheet overshooting by 10% moves a&nbsp;lot of pixels; small things can bounce more than large ones (rule of thumb).</li>
-            <li>Linear eases for movement. Constant speed with a&nbsp;hard start and stop reads as mechanical. Linear is fine for opacity or progress bars.</li>
-            <li>Long eases on UI people hit all the time, and eases on anything that gets interrupted: each new click throws away the speed it had and you get the kink in the top lane.</li>
-          </ul>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">4</span></p>
+          <ol class="fx-tips">
+            <li><p>Bouncy springs on serious or data-heavy UI. A&nbsp;chart axis or a&nbsp;bank balance that wobbles feels unsure of itself.</p></li>
+            <li><p>Big bounce on big surfaces. A&nbsp;full-height sheet overshooting by 10% moves a&nbsp;lot of pixels; small things can bounce more than large ones (rule of thumb).</p></li>
+            <li><p>Linear eases for movement. Constant speed with a&nbsp;hard start and stop reads as mechanical. Linear is fine for opacity or progress bars.</p></li>
+            <li><p>Long eases on UI people hit all the time, and eases on anything that gets interrupted: each new click throws away the speed it had and you get the kink in the top lane.</p></li>
+          </ol>
         </div>
       </div>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="how">
       <h2 class="fx-h">What’s going on</h2>
-      <p><strong>Simplest version.</strong> An&nbsp;ease is a&nbsp;recipe written in advance: “go from here to there in 500&nbsp;ms, slow at the end”. A&nbsp;spring is a&nbsp;rule applied every instant: “the further you are from the target, the harder you’re pulled toward it, and friction slows you down”. Nobody tells the spring how long to take. That falls out of the rule.</p>
-      <p><strong>Why interruptions differ.</strong> When you click mid-flight, the ease has no idea it was moving. It starts a&nbsp;fresh recipe from the current position, and every ease curve starts from its own beginning. With ease-out or the site curve that means a&nbsp;sudden jump to full speed in the new direction; with ease-in-out it means stopping dead and starting again. Either way the speed jumps, and you see a&nbsp;corner in the graph. The spring only had its target moved. Its position and speed stay what they were, the pull just points somewhere new, so the curve bends smoothly. Apple’s WWDC23 talk on springs calls this velocity preservation and says it is why interruptions “feel smooth and natural”.</p>
-      <p><strong>The ease, exactly.</strong> CSS describes an&nbsp;ease as a&nbsp;cubic Bézier curve from (0,&nbsp;0) to (1,&nbsp;1). The horizontal axis is the fraction of time gone by (input progress), the vertical axis is the fraction of the distance covered (output progress). You pick the two middle control points; their x values must stay between 0 and 1 so the curve can’t go back in time.</p>
-      <div class="fx-math">x(s) = 3(1−s)²·s·x1 + 3(1−s)·s²·x2 + s³      s runs 0 → 1 along the curve
-y(s) = 3(1−s)²·s·y1 + 3(1−s)·s²·y2 + s³
-
-time fraction p = (now − start) / duration
-find s with x(s) = p, then progress = y(s)
-position = from + (to − from) · progress</div>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+      <p>An&nbsp;ease is a&nbsp;recipe written in advance: “go from here to there in 500&nbsp;ms, slow at the end”. A&nbsp;spring is a&nbsp;rule applied every instant: “the further you are from the target, the harder you’re pulled toward it, and friction slows you down”. Nobody tells the spring how long to take. That falls out of the rule.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Why interruptions differ</h3>
+      <p>When you click mid-flight, the ease has no idea it was moving. It starts a&nbsp;fresh recipe from the current position, and every ease curve starts from its own beginning. With ease-out or the site curve that means a&nbsp;sudden jump to full speed in the new direction; with ease-in-out it means stopping dead and starting again. Either way the speed jumps, and you see a&nbsp;corner in the graph. The spring only had its target moved. Its position and speed stay what they were, the pull just points somewhere new, so the curve bends smoothly. Apple’s WWDC23 talk on springs calls this velocity preservation and says it is why interruptions “feel smooth and natural”.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">The ease, exactly</h3>
+      <p>CSS describes an&nbsp;ease as a&nbsp;cubic Bézier curve from (0,&nbsp;0) to (1,&nbsp;1). The horizontal axis is the fraction of time gone by (input progress), the vertical axis is the fraction of the distance covered (output progress). You pick the two middle control points; their x values must stay between 0 and 1 so the curve can’t go back in time.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq"><div class="tex-d">x(s) = 3(1-s)^2 s\,x_1 + 3(1-s)s^2\,x_2 + s^3</div><p><span class="tex">s</span> runs 0 → 1 along the curve.</p></div>
+  <div class="fx-eq"><div class="tex-d">y(s) = 3(1-s)^2 s\,y_1 + 3(1-s)s^2\,y_2 + s^3</div></div>
+  <div class="fx-eq"><div class="tex-d">p = \frac{\text{now} - \text{start}}{\text{duration}}</div><p>Time fraction. Find <span class="tex">s</span> with <span class="tex">x(s) = p</span>, then progress <span class="tex">= y(s)</span>.</p></div>
+  <div class="fx-eq is-result"><div class="tex-d">\text{position} = \text{from} + (\text{to} - \text{from})\cdot\text{progress}</div></div>
+</div>
       <p>Presets as CSS defines them: <code>ease-out</code> is <code>cubic-bezier(0, 0, 0.58, 1)</code>, <code>ease-in-out</code> is <code>cubic-bezier(0.42, 0, 0.58, 1)</code>, <code>linear</code> is a&nbsp;straight line. The fourth button is this site’s own curve, <code>cubic-bezier(0.32, 0.72, 0, 1)</code>: fast start, long soft landing.</p>
-      <p><strong>The spring, exactly.</strong> It’s a&nbsp;damped harmonic oscillator. Three numbers: mass <code>m</code> (how heavy the card is), stiffness <code>k</code> (how hard the spring pulls per unit of stretch) and damping <code>c</code> (friction that resists speed).</p>
-      <div class="fx-math">m·x'' + c·x' + k·(x − target) = 0
-
-ω₀ = √(k / m)            natural frequency: how fast it would swing with no friction
-ζ  = c / (2·√(m·k))      damping ratio: friction compared with “just enough”
-
-ζ &lt; 1   underdamped: overshoots and oscillates, each swing smaller
-ζ = 1   critically damped: fastest return with no oscillation
-ζ &gt; 1   overdamped: no overshoot, but creeps in slowly</div>
-      <p>Mass and stiffness alone set the tempo (<code>ω₀</code>). The bounce comes from <code>ζ</code>, which mixes all three, so doubling the mass makes the card both slower and bouncier. Apple’s “bounce&nbsp;0” spring is the critically damped one.</p>
-      <p><strong>A spring never quite finishes.</strong> The swings shrink exponentially, so in theory it moves forever, just less and less. Animation systems stop it once it is close enough and slow enough, a&nbsp;rest threshold. So a&nbsp;spring has no fixed duration: the time it takes depends on how far it goes, how fast it was already moving, and the three knobs.</p>
-      <p><strong>What the demo actually computes.</strong> Both lanes are real, not faked. The ease lane solves <code>x(s) = p</code> for each frame with a&nbsp;few Newton steps (falling back to bisection), and on every click restarts from the current position. The spring lane is a&nbsp;simulation of the equation above, stepped 240 times per simulated second with semi-implicit Euler, the version that updates speed first and then moves with the new speed. Wikipedia notes it is symplectic and almost conserves energy, where plain Euler slowly gains energy. Frame time is accumulated from <code>performance.now()</code> and capped at 50&nbsp;ms so a&nbsp;background tab doesn’t make it jump. The spring stops when it is within 0.0001 of a&nbsp;track length of the target and slower than 0.001 track lengths per second (thresholds picked for this demo). Units are arbitrary: the track is 1 long. The card’s lift, stretch, brightness and shadow are decoration driven by its speed, so you can see speed without reading the graph.</p>
-      <div class="fx-math">every 1/240 s:
-  a = (−k·(x − target) − c·v) / m
-  v ← v + a·h               speed first
-  x ← x + v·h               then position, using the new speed</div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">The spring, exactly</h3>
+      <p>It’s a&nbsp;damped harmonic oscillator. Three numbers: mass <span class="tex">m</span> (how heavy the card is), stiffness <span class="tex">k</span> (how hard the spring pulls per unit of stretch) and damping <span class="tex">c</span> (friction that resists speed).</p>
+      <div class="fx-eqs">
+  <div class="fx-eq is-result"><div class="tex-d">m\ddot x + c\dot x + k\,(x - \text{target}) = 0</div></div>
+  <div class="fx-eq"><div class="tex-d">\omega_0 = \sqrt{k/m}</div><p>Natural frequency: how fast it would swing with no friction.</p></div>
+  <div class="fx-eq"><div class="tex-d">\zeta = \frac{c}{2\sqrt{mk}}</div><p>Damping ratio: friction compared with “just enough”.</p></div>
+  <div class="fx-eq is-text"><p><span class="tex">\zeta &lt; 1</span> underdamped: overshoots and oscillates, each swing smaller. <span class="tex">\zeta = 1</span> critically damped: fastest return with no oscillation. <span class="tex">\zeta &gt; 1</span> overdamped: no overshoot, but creeps in slowly.</p></div>
+</div>
+      <p>Mass and stiffness alone set the tempo (<span class="tex">ω_ω</span>). The bounce comes from <span class="tex">ζ</span>, which mixes all three, so doubling the mass makes the card both slower and bouncier. Apple’s “bounce&nbsp;0” spring is the critically damped one.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">A spring never quite finishes</h3>
+      <p>The swings shrink exponentially, so in theory it moves forever, just less and less. Animation systems stop it once it is close enough and slow enough, a&nbsp;rest threshold. So a&nbsp;spring has no fixed duration: the time it takes depends on how far it goes, how fast it was already moving, and the three knobs.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+      <p>Both lanes are real, not faked. The ease lane solves <code>x(s) = p</code> for each frame with a&nbsp;few Newton steps (falling back to bisection), and on every click restarts from the current position. The spring lane is a&nbsp;simulation of the equation above, stepped 240 times per simulated second with semi-implicit Euler, the version that updates speed first and then moves with the new speed. Wikipedia notes it is symplectic and almost conserves energy, where plain Euler slowly gains energy. Frame time is accumulated from <code>performance.now()</code> and capped at 50&nbsp;ms so a&nbsp;background tab doesn’t make it jump. The spring stops when it is within 0.0001 of a&nbsp;track length of the target and slower than 0.001 track lengths per second (thresholds picked for this demo). Units are arbitrary: the track is 1 long. The card’s lift, stretch, brightness and shadow are decoration driven by its speed, so you can see speed without reading the graph.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq is-text"><p>Every <span class="tex">1/240</span> s:</p></div>
+  <div class="fx-eq"><div class="tex-d">a = \frac{-k\,(x - \text{target}) - c\,v}{m}</div></div>
+  <div class="fx-eq"><div class="tex-d">v \leftarrow v + a\,h</div><p>Speed first.</p></div>
+  <div class="fx-eq"><div class="tex-d">x \leftarrow x + v\,h</div><p>Then position, using the new speed.</p></div>
+</div>
+        </li>
+      </ol>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="knob-notes">
       <h2 class="fx-h">Knobs</h2>
       <table class="fx-table">
         <thead><tr><th>Knob</th><th>What changes on screen</th><th>Real-world cause</th></tr></thead>
         <tbody>
-          <tr><td>Stiffness <code>k</code></td><td>Higher is snappier and swings faster. Raises <code>ω₀</code> and lowers <code>ζ</code>, so it also gets bouncier unless you add damping.</td><td>How hard the spring pulls for each unit of stretch.</td></tr>
-          <tr><td>Damping <code>c</code></td><td>Low: overshoots and rings for a&nbsp;while. High: no overshoot, slow crawl at the end. Only changes <code>ζ</code>.</td><td>Friction or drag that pushes against the speed.</td></tr>
-          <tr><td>Mass <code>m</code></td><td>Heavier is slower to start, slower to stop, and bouncier.</td><td>Inertia: a&nbsp;heavy door on the same hinge spring.</td></tr>
+          <tr><td>Stiffness <span class="tex">k</span></td><td>Higher is snappier and swings faster. Raises <span class="tex">ω_ω</span> and lowers <span class="tex">ζ</span>, so it also gets bouncier unless you add damping.</td><td>How hard the spring pulls for each unit of stretch.</td></tr>
+          <tr><td>Damping <span class="tex">c</span></td><td>Low: overshoots and rings for a&nbsp;while. High: no overshoot, slow crawl at the end. Only changes <span class="tex">ζ</span>.</td><td>Friction or drag that pushes against the speed.</td></tr>
+          <tr><td>Mass <span class="tex">m</span></td><td>Heavier is slower to start, slower to stop, and bouncier.</td><td>Inertia: a&nbsp;heavy door on the same hinge spring.</td></tr>
           <tr><td>Ease duration</td><td>How long each ease takes, whatever the distance. Short distances look slow, long ones fast.</td><td>None. It is a&nbsp;number you chose, which is the point.</td></tr>
         </tbody>
       </table>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="sources">
       <h2 class="fx-h">Sources</h2>
-      <ul class="fx-sources">
-        <li><a href="https://en.wikipedia.org/wiki/Harmonic_oscillator" target="_blank" rel="noopener">Harmonic oscillator</a>, Wikipedia: the damped equation, natural frequency, damping ratio, and the under-, critically and overdamped cases.</li>
-        <li><a href="https://www.w3.org/TR/css-easing-1/" target="_blank" rel="noopener">CSS Easing Functions Level 1</a>, W3C: <code>cubic-bezier()</code>, input and output progress, and the keyword presets.</li>
-        <li><a href="https://developer.apple.com/videos/play/wwdc2023/10158/" target="_blank" rel="noopener">Animate with springs</a>, Apple WWDC23: velocity preservation on retarget, bounce&nbsp;0 as the default, caution above about 0.4, and why a&nbsp;spring has no fixed end.</li>
-        <li><a href="https://en.wikipedia.org/wiki/Semi-implicit_Euler_method" target="_blank" rel="noopener">Semi-implicit Euler method</a>, Wikipedia: the integrator used for the spring lane.</li>
-      </ul>
+      <ol class="fx-refs">
+        <li><a href="https://en.wikipedia.org/wiki/Harmonic_oscillator" target="_blank" rel="noopener">Harmonic oscillator</a><span class="fx-src-host">en.wikipedia.org</span><p>The damped equation, natural frequency, damping ratio, and the under-, critically and overdamped cases.</p></li>
+        <li><a href="https://www.w3.org/TR/css-easing-1/" target="_blank" rel="noopener">CSS Easing Functions Level 1</a><span class="fx-src-host">w3.org</span><p>W3C: <code>cubic-bezier()</code>, input and output progress, and the keyword presets.</p></li>
+        <li><a href="https://developer.apple.com/videos/play/wwdc2023/10158/" target="_blank" rel="noopener">Animate with springs</a><span class="fx-src-host">developer.apple.com</span><p>Apple WWDC23: velocity preservation on retarget, bounce&nbsp;0 as the default, caution above about 0.4, and why a&nbsp;spring has no fixed end.</p></li>
+        <li><a href="https://en.wikipedia.org/wiki/Semi-implicit_Euler_method" target="_blank" rel="noopener">Semi-implicit Euler method</a><span class="fx-src-host">en.wikipedia.org</span><p>The integrator used for the spring lane.</p></li>
+      </ol>
     </section>
   </main>
 

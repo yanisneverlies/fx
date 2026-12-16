@@ -12,7 +12,10 @@
   <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
   <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
   <link rel="stylesheet" href="../../styles.css" />
-  <link rel="stylesheet" href="fx.css?v=4" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
   <style>
     #demo { cursor: grab; touch-action: none; }
     #demo:active { cursor: grabbing; }
@@ -26,7 +29,7 @@
 </head>
 
 <body>
-  <main class="fx-shell">
+  <main class="fx-shell fx-page">
     <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
 
     <p class="fx-kicker">fx 12 · Light</p>
@@ -46,78 +49,87 @@
 
     <div class="fx-controls" id="knobs"></div>
 
-    <section class="fx-section">
+    <section class="fx-section" id="cooking">
       <h2 class="fx-h">Cooking advice</h2>
       <div class="fx-cook">
-        <div>
-          <p class="fx-cook-label">Looks good</p>
-          <ul>
-            <li>Put the <strong>light behind something</strong>. Try a&nbsp;row of trees, half-closed blinds or the spokes of a&nbsp;rose window. Leave a&nbsp;dark wall for the beams to cross.</li>
-            <li>Drag the sun just above and to the right of the centre. Watch the bottom left of the window. A&nbsp;small move up here swings the light a&nbsp;long way down on the steps.</li>
-            <li>Start with <strong>Haze at zero</strong>. Bring it up until you can pick out two separate beams over the visitor’s head. Check you can still see the steps.</li>
-          </ul>
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p>Put the <strong>light behind something</strong>. Try a&nbsp;row of trees, half-closed blinds or the spokes of a&nbsp;rose window. Leave a&nbsp;dark wall for the beams to cross.</p></li>
+            <li><p>Drag the sun just above and to the right of the centre. Watch the bottom left of the window. A&nbsp;small move up here swings the light a&nbsp;long way down on the steps.</p></li>
+            <li><p>Start with <strong>Haze at zero</strong>. Bring it up until you can pick out two separate beams over the visitor’s head. Check you can still see the steps.</p></li>
+          </ol>
         </div>
-        <div>
-          <p class="fx-cook-label">Looks bad</p>
-          <ul>
-            <li>Blurring the whole picture, or every pane at full strength. The streaks fill the room and the stone turns to mush. Give the blur only the glass the sun is behind, and keep dark air between the beams.</li>
-            <li>Too few samples with a&nbsp;fixed start. You get copies of the window stepping down the wall. Here each pixel starts its walk at a&nbsp;random point, so at 6 samples you see grain instead. Try 6, then 48.</li>
-            <li>Every speck of dust lit all the time. Pause, then drag the light across a&nbsp;speck. It should disappear in the gap between beams.</li>
-          </ul>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p>Blurring the whole picture, or every pane at full strength. The streaks fill the room and the stone turns to mush. Give the blur only the glass the sun is behind, and keep dark air between the beams.</p></li>
+            <li><p>Too few samples with a&nbsp;fixed start. You get copies of the window stepping down the wall. Here each pixel starts its walk at a&nbsp;random point, so at 6 samples you see grain instead. Try 6, then 48.</p></li>
+            <li><p>Every speck of dust lit all the time. Pause, then drag the light across a&nbsp;speck. It should disappear in the gap between beams.</p></li>
+          </ol>
         </div>
       </div>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="how">
       <h2 class="fx-h">What’s going on</h2>
-      <p><strong>Simplest version.</strong> The stone casts a&nbsp;shadow in the air. A&nbsp;grain of dust in that shadow gets very little sunlight. One a&nbsp;few inches to the side gets the full sun and sends a&nbsp;little of it your way. You see a&nbsp;bright stripe next to a&nbsp;dark one.</p>
-      <p><strong>Why the fan?</strong> The outdoor version, with sunlight coming through breaks in cloud, is called <strong>crepuscular rays</strong>. The sun is so far away that the beams are almost parallel. Look along them and they seem to meet at the sun, just as railway tracks seem to meet in the distance. That’s perspective.</p>
-      <p><strong>Which way does the light go?</strong> Air molecules are much smaller than a&nbsp;wavelength of visible light and scatter blue more strongly than red, roughly as <code>1/λ⁴</code> with wavelength <code>λ</code> (Rayleigh scattering). Many haze droplets and dust grains are about as big as a&nbsp;wavelength or bigger, so much of the scattered light keeps going nearly straight ahead (Mie scattering for spheres). That’s why backlit haze can be so bright. The light only has to turn a&nbsp;little to reach you.</p>
-      <p>Call that turn <code>θ</code>. A&nbsp;curve giving the share of scattered light per unit of solid angle is a&nbsp;<strong>phase function</strong>. Henyey and Greenstein’s 1941 approximation lets you change the shape with one number, the average cosine of the turn.</p>
-      <div class="fx-math">p(θ) = (1 − g²) / (4π · (1 + g² − 2g cos θ)^(3/2))
-
-θ = 0 means straight ahead
-−1 &lt; g &lt; 1
-g = 0 gives equal light in every direction
-g &gt; 0 favours small turns, g &lt; 0 favours turns back</div>
-      <p><strong>How to draw the stripes.</strong> Make a&nbsp;copy of the picture with just the glass lit up and everything else black. That’s the occlusion mask. From a&nbsp;pixel on the wall, walk towards the sun across this picture. Add a&nbsp;little light every time you cross glass. Do it for every pixel and each pane leaves a&nbsp;streak pointing away from the sun. That’s a&nbsp;screen-space radial blur.</p>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+      <p>The stone casts a&nbsp;shadow in the air. A&nbsp;grain of dust in that shadow gets very little sunlight. One a&nbsp;few inches to the side gets the full sun and sends a&nbsp;little of it your way. You see a&nbsp;bright stripe next to a&nbsp;dark one.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Why the fan?</h3>
+      <p>The outdoor version, with sunlight coming through breaks in cloud, is called <strong>crepuscular rays</strong>. The sun is so far away that the beams are almost parallel. Look along them and they seem to meet at the sun, just as railway tracks seem to meet in the distance. That’s perspective.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Which way does the light go?</h3>
+      <p>Air molecules are much smaller than a&nbsp;wavelength of visible light and scatter blue more strongly than red, roughly as <code>1/λ⁴</code> with wavelength <span class="tex">λ</span> (Rayleigh scattering). Many haze droplets and dust grains are about as big as a&nbsp;wavelength or bigger, so much of the scattered light keeps going nearly straight ahead (Mie scattering for spheres). That’s why backlit haze can be so bright. The light only has to turn a&nbsp;little to reach you.</p>
+      <p>Call that turn <span class="tex">θ</span>. A&nbsp;curve giving the share of scattered light per unit of solid angle is a&nbsp;<strong>phase function</strong>. Henyey and Greenstein’s 1941 approximation lets you change the shape with one number, the average cosine of the turn.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq"><div class="tex-d">p(\theta) = \frac{1 - g^2}{4\pi\,\big(1 + g^2 - 2g\cos\theta\big)^{3/2}}</div><p><span class="tex">\theta = 0</span> means straight ahead, <span class="tex">-1 &lt; g &lt; 1</span>.</p></div>
+  <div class="fx-eq is-text"><p><span class="tex">g = 0</span> gives equal light in every direction. <span class="tex">g &gt; 0</span> favours small turns, <span class="tex">g &lt; 0</span> favours turns back.</p></div>
+</div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">How to draw the stripes</h3>
+      <p>Make a&nbsp;copy of the picture with just the glass lit up and everything else black. That’s the occlusion mask. From a&nbsp;pixel on the wall, walk towards the sun across this picture. Add a&nbsp;little light every time you cross glass. Do it for every pixel and each pane leaves a&nbsp;streak pointing away from the sun. That’s a&nbsp;screen-space radial blur.</p>
       <p>In Kenny Mitchell’s <em>GPU Gems 3</em> shader, <strong>density</strong> sets the step length. <strong>Weight</strong> sets how much each sample adds. <strong>Decay</strong> multiplies that amount again at each step. <strong>Exposure</strong> scales the result.</p>
-      <div class="fx-math">x = pixel     s = sun     M = mask     N = samples
-step = (s − x) · density / N
-
-start with M(x)
-for i = 1 to N, add
-  M(x + i · step) · weight · decay^(i − 1)
-multiply the sum by exposure</div>
-      <p><strong>What the demo actually computes.</strong> The glass gets drawn separately, so the blur starts at zero. The mask is the glass times the glow of the sun behind it, so only panes near the sun throw strong shafts. Each pixel starts its walk at a&nbsp;different point inside the first step, picked from a&nbsp;fixed noise pattern. That turns the stepped copies of the window into fine grain, and four taps when reading the result smooth the grain out. The blur is stored at up to 960 pixels wide. I&nbsp;scale the weight and the decay to keep the brightness close as you change the sample count. At 48 samples the two settings work just as above.</p>
-      <div class="fx-math">k = 48 / N     j = noise(x), between 0 and 1
-d = distance from the sun on screen, in picture heights
-M(q) = glass(q)² · (0.06 + exp(−110 · d²))
-
-blur = sum over i = 0 … N − 1 of
-  M(x + (i + j) · step) · weight · k · decay^(i · k)
-
-r = distance to the sun on screen, in picture heights
-h = haze
-shafts = blur · brightness · h · exp(−h · r) · 4π p(θ)</div>
-      <p>I&nbsp;estimate the turn from the angle between the camera’s view of the pixel and its view of the sun. The <code>4π</code> makes the last factor 1 when <code>g</code> is zero. More haze catches more light but also cuts the reach of the beams. At zero the shafts and the dust both vanish. The window stays bright.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq is-text"><p><span class="tex">x</span> = pixel, <span class="tex">s</span> = sun, <span class="tex">M</span> = mask, <span class="tex">N</span> = samples.</p></div>
+  <div class="fx-eq"><div class="tex-d">\text{step} = \frac{(s - x)\cdot\text{density}}{N}</div></div>
+  <div class="fx-eq is-result is-long"><div class="tex-d">\text{rays}(x) = \text{exposure}\cdot\Big( M(x) + \sum_{i=1}^{N} M(x + i\cdot\text{step})\cdot\text{weight}\cdot\text{decay}^{\,i-1} \Big)</div></div>
+</div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+      <p>The glass gets drawn separately, so the blur starts at zero. The mask is the glass times the glow of the sun behind it, so only panes near the sun throw strong shafts. Each pixel starts its walk at a&nbsp;different point inside the first step, picked from a&nbsp;fixed noise pattern. That turns the stepped copies of the window into fine grain, and four taps when reading the result smooth the grain out. The blur is stored at up to 960 pixels wide. I&nbsp;scale the weight and the decay to keep the brightness close as you change the sample count. At 48 samples the two settings work just as above.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq"><div class="tex-d">k = \frac{48}{N}, \qquad j = \operatorname{noise}(x) \in [0, 1]</div></div>
+  <div class="fx-eq"><div class="tex-d">M(q) = \operatorname{glass}(q)^2\cdot\big(0.06 + e^{-110\,d^2}\big)</div><p><span class="tex">d</span> = distance from the sun on screen, in picture heights.</p></div>
+  <div class="fx-eq is-long"><div class="tex-d">\text{blur} = \sum_{i=0}^{N-1} M\big(x + (i + j)\,\text{step}\big)\cdot\text{weight}\cdot k\cdot\text{decay}^{\,ik}</div></div>
+  <div class="fx-eq is-result"><div class="tex-d">\text{shafts} = \text{blur}\cdot\text{brightness}\cdot h\,e^{-hr}\cdot 4\pi\,p(\theta)</div><p><span class="tex">r</span> = distance to the sun on screen, in picture heights. <span class="tex">h</span> = haze.</p></div>
+</div>
+      <p>I&nbsp;estimate the turn from the angle between the camera’s view of the pixel and its view of the sun. The <code>4π</code> makes the last factor 1 when <span class="tex">g</span> is zero. More haze catches more light but also cuts the reach of the beams. At zero the shafts and the dust both vanish. The window stays bright.</p>
       <p>The motes borrow their light from the same blur. I&nbsp;add the light to the room, fade it at the floor and apply exposure to the whole picture, including the glass. This is an&nbsp;art model. With <strong>volumetric ray marching</strong> you’d step into the room along the line of sight, check how much sunlight reaches each point in 3D and how much scattered light makes it back to the eye. The blur can’t tell how far away the wall is, or see a&nbsp;shadow cast from outside the picture.</p>
+        </li>
+      </ol>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="knob-notes">
       <h2 class="fx-h">Knobs</h2>
       <table class="fx-table">
         <thead><tr><th>Knob</th><th>What changes on screen</th><th>Real-world cause</th></tr></thead>
         <tbody>
           <tr id="knob-position"><td>Sun position</td><td>Drag across the window to swing the fan and stretch the beams on the far side.</td><td>The angle of the sun behind the window.</td></tr>
-          <tr id="knob-haze"><td>Haze <code>h</code></td><td>Starts clear. A&nbsp;little brings out the shafts. A&nbsp;lot cuts off their tails.</td><td>Particles scatter light both into and out of your line of sight.</td></tr>
-          <tr id="knob-bias"><td>Forward bias <code>g</code></td><td>Turn it up to gather more light around the sun.</td><td>How far the particles tend to turn light. Larger droplets favour smaller turns.</td></tr>
+          <tr id="knob-haze"><td>Haze <span class="tex">h</span></td><td>Starts clear. A&nbsp;little brings out the shafts. A&nbsp;lot cuts off their tails.</td><td>Particles scatter light both into and out of your line of sight.</td></tr>
+          <tr id="knob-bias"><td>Forward bias <span class="tex">g</span></td><td>Turn it up to gather more light around the sun.</td><td>How far the particles tend to turn light. Larger droplets favour smaller turns.</td></tr>
           <tr id="knob-ribs"><td>Stone width</td><td>Thicker spokes narrow the panes and leave wider gaps between shafts.</td><td>How much of the opening the stone blocks.</td></tr>
           <tr id="knob-brightness"><td>Sun brightness</td><td>Turns up the glass and everything lit by it. The unlit stone stays dark.</td><td>How much sunlight reaches the window.</td></tr>
           <tr id="knob-density"><td>Blur density</td><td>How far we walk towards the sun. At 50% we stop halfway. Short walks give short shafts.</td><td>None. This is the sampling distance. Haze controls the air.</td></tr>
           <tr id="knob-decay"><td>Decay</td><td>How much weight survives each step at 48 samples. At&nbsp;1 even the last sample counts in full.</td><td>Stands in for light lost along a&nbsp;path. The steps here are on a&nbsp;flat picture.</td></tr>
           <tr id="knob-weight"><td>Weight</td><td>How much light each sample adds to the shafts. Leaves the glass itself alone.</td><td>An&nbsp;artist’s scale for the share scattered towards you.</td></tr>
-          <tr id="knob-samples"><td>Samples <code>N</code></td><td>More readings give smoother streaks and take longer to draw. Too few look grainy.</td><td>None. It’s the number of places we look.</td></tr>
+          <tr id="knob-samples"><td>Samples <span class="tex">N</span></td><td>More readings give smoother streaks and take longer to draw. Too few look grainy.</td><td>None. It’s the number of places we look.</td></tr>
           <tr id="knob-dust"><td>Dust motes</td><td>How many individual flecks drift through the room. Leave it at zero to see just the haze.</td><td>Grains large enough to pick out against the wall.</td></tr>
           <tr id="knob-exposure"><td>Exposure</td><td>One extra stop doubles the light across the frame before it’s fitted to the display.</td><td>Doubling the time a&nbsp;camera shutter stays open.</td></tr>
           <tr id="knob-shafts"><td>Shafts</td><td>Switches the scattered light and motes off together. Keeps your settings.</td><td>The same view through perfectly clear air.</td></tr>
@@ -126,15 +138,15 @@ shafts = blur · brightness · h · exp(−h · r) · 4π p(θ)</div>
       </table>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="sources">
       <h2 class="fx-h">Sources</h2>
-      <ul class="fx-sources">
-        <li><a href="https://science.nasa.gov/earth/earth-observatory/crepuscular-rays-and-light-scattering-150090/" target="_blank" rel="noopener">NASA Earth Observatory, Crepuscular Rays and Light Scattering</a>. Cloud shadows and the dust that makes the gaps between them visible.</li>
-        <li><a href="https://courses.ems.psu.edu/meteo300/node/785" target="_blank" rel="noopener">Penn State, What about scattering?</a> The size of a&nbsp;particle compared with a&nbsp;wavelength, Rayleigh’s fourth power and the forward peak for larger particles.</li>
-        <li><a href="https://www.pbr-book.org/4ed/Volume_Scattering/Phase_Functions" target="_blank" rel="noopener">Physically Based Rendering, §11.3</a>. Henyey–Greenstein and the meaning of <code>g</code>. The book points both directions away from the grain, so its cosine term has the opposite sign.</li>
-        <li><a href="https://developer.nvidia.com/gpugems/gpugems3/part-ii-light-and-shadows/chapter-13-volumetric-light-scattering-post-process" target="_blank" rel="noopener">Kenny Mitchell, GPU Gems 3, chapter 13</a>. Perspective on parallel beams, the occlusion pass and the four controls in listing 13-1.</li>
-        <li><a href="https://www.scratchapixel.com/lessons/3d-basic-rendering/volume-rendering-for-developers/ray-marching-algorithm.html" target="_blank" rel="noopener">Scratchapixel, The Ray-Marching Algorithm</a>. Following a&nbsp;camera ray into a&nbsp;volume and accounting for shadows and light lost on the way.</li>
-      </ul>
+      <ol class="fx-refs">
+        <li><a href="https://science.nasa.gov/earth/earth-observatory/crepuscular-rays-and-light-scattering-150090/" target="_blank" rel="noopener">NASA Earth Observatory, Crepuscular Rays and Light Scattering</a><span class="fx-src-host">science.nasa.gov</span><p>. Cloud shadows and the dust that makes the gaps between them visible.</p></li>
+        <li><a href="https://courses.ems.psu.edu/meteo300/node/785" target="_blank" rel="noopener">Penn State, What about scattering?</a><span class="fx-src-host">courses.ems.psu.edu</span><p>The size of a&nbsp;particle compared with a&nbsp;wavelength, Rayleigh’s fourth power and the forward peak for larger particles.</p></li>
+        <li><a href="https://www.pbr-book.org/4ed/Volume_Scattering/Phase_Functions" target="_blank" rel="noopener">Physically Based Rendering, §11.3</a><span class="fx-src-host">pbr-book.org</span><p>. Henyey–Greenstein and the meaning of <span class="tex">g</span>. The book points both directions away from the grain, so its cosine term has the opposite sign.</p></li>
+        <li><a href="https://developer.nvidia.com/gpugems/gpugems3/part-ii-light-and-shadows/chapter-13-volumetric-light-scattering-post-process" target="_blank" rel="noopener">Kenny Mitchell, GPU Gems 3, chapter 13</a><span class="fx-src-host">developer.nvidia.com</span><p>. Perspective on parallel beams, the occlusion pass and the four controls in listing 13-1.</p></li>
+        <li><a href="https://www.scratchapixel.com/lessons/3d-basic-rendering/volume-rendering-for-developers/ray-marching-algorithm.html" target="_blank" rel="noopener">Scratchapixel, The Ray-Marching Algorithm</a><span class="fx-src-host">scratchapixel.com</span><p>. Following a&nbsp;camera ray into a&nbsp;volume and accounting for shadows and light lost on the way.</p></li>
+      </ol>
     </section>
   </main>
 

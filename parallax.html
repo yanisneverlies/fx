@@ -12,7 +12,10 @@
   <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
   <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
   <link rel="stylesheet" href="../../styles.css" />
-  <link rel="stylesheet" href="fx.css?v=4" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
   <style>
     #demo { container-type: inline-size; touch-action: pan-y; }
     .px-scroller {
@@ -63,7 +66,7 @@
 </head>
 
 <body>
-  <main class="fx-shell">
+  <main class="fx-shell fx-page">
     <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
 
     <p class="fx-kicker">fx 15 · Web motion</p>
@@ -95,54 +98,73 @@
 
     <div class="fx-controls" id="knobs"></div>
 
-    <section class="fx-section">
+    <section class="fx-section" id="cooking">
       <h2 class="fx-h">Cooking advice</h2>
       <div class="fx-cook">
-        <div>
-          <p class="fx-cook-label">Looks good</p>
-          <ul>
-            <li><strong>Three to six layers with a&nbsp;clear order</strong>: each one a&nbsp;step darker, sharper and bigger toward you. Haze on the far ones sells depth as much as speed&nbsp;does.</li>
-            <li>Speeds that follow depth. Far layers at 0.1–0.5 of the page speed, the nearest a&nbsp;little over&nbsp;1. Put the text on the focal plane so it moves at exactly the scroll.</li>
-            <li>On a&nbsp;hero or a&nbsp;story section you scroll past once. A&nbsp;landscape, a&nbsp;product exploded into parts, a&nbsp;stack of&nbsp;cards.</li>
-            <li>Reveals that finish early in their entry and then hold still while you read.</li>
-            <li>Transform and opacity only, driven by a&nbsp;scroll timeline where the browser has&nbsp;one.</li>
-          </ul>
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">5</span></p>
+          <ol class="fx-tips">
+            <li><p><strong>Three to six layers with a&nbsp;clear order</strong>: each one a&nbsp;step darker, sharper and bigger toward you. Haze on the far ones sells depth as much as speed&nbsp;does.</p></li>
+            <li><p>Speeds that follow depth. Far layers at 0.1–0.5 of the page speed, the nearest a&nbsp;little over&nbsp;1. Put the text on the focal plane so it moves at exactly the scroll.</p></li>
+            <li><p>On a&nbsp;hero or a&nbsp;story section you scroll past once. A&nbsp;landscape, a&nbsp;product exploded into parts, a&nbsp;stack of&nbsp;cards.</p></li>
+            <li><p>Reveals that finish early in their entry and then hold still while you read.</p></li>
+            <li><p>Transform and opacity only, driven by a&nbsp;scroll timeline where the browser has&nbsp;one.</p></li>
+          </ol>
         </div>
-        <div>
-          <p class="fx-cook-label">Looks bad</p>
-          <ul>
-            <li>Speeds that ignore depth: a&nbsp;far mountain overtaking a&nbsp;near hill. Press <strong>Random speeds</strong> and watch the scene stop making&nbsp;sense.</li>
-            <li>Under text or controls people work in. Text sliding against its background is harder to track, and it gets old by the third&nbsp;visit.</li>
-            <li>Heavy smoothing. Past about 100&nbsp;ms the page trails your finger and feels like&nbsp;wading.</li>
-            <li>Moving <code>top</code> or <code>background-position</code> from a&nbsp;scroll listener. That’s layout and paint every frame, and it stutters as soon as the main thread is&nbsp;busy.</li>
-            <li>Layers too short for their travel, so a&nbsp;hole opens at the bottom. Or big parallax with reduced motion ignored: some people get dizzy or&nbsp;sick.</li>
-          </ul>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">5</span></p>
+          <ol class="fx-tips">
+            <li><p>Speeds that ignore depth: a&nbsp;far mountain overtaking a&nbsp;near hill. Press <strong>Random speeds</strong> and watch the scene stop making&nbsp;sense.</p></li>
+            <li><p>Under text or controls people work in. Text sliding against its background is harder to track, and it gets old by the third&nbsp;visit.</p></li>
+            <li><p>Heavy smoothing. Past about 100&nbsp;ms the page trails your finger and feels like&nbsp;wading.</p></li>
+            <li><p>Moving <code>top</code> or <code>background-position</code> from a&nbsp;scroll listener. That’s layout and paint every frame, and it stutters as soon as the main thread is&nbsp;busy.</p></li>
+            <li><p>Layers too short for their travel, so a&nbsp;hole opens at the bottom. Or big parallax with reduced motion ignored: some people get dizzy or&nbsp;sick.</p></li>
+          </ol>
         </div>
       </div>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="how">
       <h2 class="fx-h">What’s going on</h2>
-      <p><strong>Simplest version.</strong> Look out of a&nbsp;train window. Fence posts whip past, the hills behind them drift, and the moon seems to ride along with you. Nothing out there is moving. You are, and the closer something is, the faster its image sweeps across your view. Your brain turns that difference in speed into distance. That’s <strong>motion parallax</strong>.</p>
-      <p><strong>Why nearer means faster.</strong> Treat your eye as a&nbsp;pinhole camera. A&nbsp;point at sideways offset <code>X</code> and distance <code>Z</code> lands on the image at <code>f · X / Z</code>. Move the camera by <code>Δ</code> and every point shifts by the same <code>Δ</code> in the world, but by <code>f · Δ / Z</code> on the image. Divide by time and you get angular speed: inversely proportional to distance.</p>
-      <div class="fx-math">x_image   = f · X / Z           pinhole projection, f = focal length
-Δx_image  = f · Δ / Z           move Δ: far points shift less
-ω         ≈ v / Z               angular speed abeam, v = your speed</div>
-      <p><strong>On a&nbsp;page.</strong> Scrolling is the camera moving. Pick one depth to be the <strong>focal plane</strong> <code>z_f</code>: things there move exactly with the scroll, like normal page content. Every other layer gets a&nbsp;speed factor relative to it.</p>
-      <div class="fx-math">k(z)  = z_f / z                 speed factor of a layer at depth z
-y(s)  = y₀ − k · s              its screen position after scrolling s pixels
-
-z = z_f   → k = 1               moves with the text
-z → ∞     → k → 0               sky and sun stay put
-z &lt; z_f   → k &gt; 1               passes the text</div>
-      <p><strong>The CSS 3D route.</strong> The older pure-CSS trick lets the browser do the projection. Give the scroller <code>perspective: p</code>, push a&nbsp;layer back with <code>translateZ(−d)</code>, and it now sits at distance <code>p + d</code>. It scrolls at <code>p / (p + d)</code>, which is the same <code>z_f / z</code> as above. It also shrinks by that factor, so you scale it back&nbsp;up.</p>
-      <div class="fx-math">speed  = p / (p + d)
-scale  = 1 + d / p              undoes the shrink, keeps the layer its drawn size
-
-.scroller { perspective: 1px; overflow-y: auto }
-.far      { transform: translateZ(-2px) scale(3) }   moves at ⅓ speed</div>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+      <p>Look out of a&nbsp;train window. Fence posts whip past, the hills behind them drift, and the moon seems to ride along with you. Nothing out there is moving. You are, and the closer something is, the faster its image sweeps across your view. Your brain turns that difference in speed into distance. That’s <strong>motion parallax</strong>.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Why nearer means faster</h3>
+      <p>Treat your eye as a&nbsp;pinhole camera. A&nbsp;point at sideways offset <span class="tex">X</span> and distance <span class="tex">Z</span> lands on the image at <code>f · X / Z</code>. Move the camera by <span class="tex">Δ</span> and every point shifts by the same <span class="tex">Δ</span> in the world, but by <code>f · Δ / Z</code> on the image. Divide by time and you get angular speed: inversely proportional to distance.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq"><div class="tex-d">x_{\text{image}} = \frac{f X}{Z}</div><p>Pinhole projection, <span class="tex">f</span> = focal length.</p></div>
+  <div class="fx-eq"><div class="tex-d">\Delta x_{\text{image}} = \frac{f\,\Delta}{Z}</div><p>Move <span class="tex">\Delta</span>: far points shift less.</p></div>
+  <div class="fx-eq is-result"><div class="tex-d">\omega \approx \frac{v}{Z}</div><p>Angular speed abeam, <span class="tex">v</span> = your speed.</p></div>
+</div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">On a&nbsp;page</h3>
+      <p>Scrolling is the camera moving. Pick one depth to be the <strong>focal plane</strong> <span class="tex">z_f</span>: things there move exactly with the scroll, like normal page content. Every other layer gets a&nbsp;speed factor relative to it.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq"><div class="tex-d">k(z) = \frac{z_f}{z}</div><p>Speed factor of a layer at depth <span class="tex">z</span>.</p></div>
+  <div class="fx-eq"><div class="tex-d">y(s) = y_0 - k\,s</div><p>Its screen position after scrolling <span class="tex">s</span> pixels.</p></div>
+  <div class="fx-eq"><div class="tex-d">z = z_f \Rightarrow k = 1</div><p>Moves with the text.</p></div>
+  <div class="fx-eq"><div class="tex-d">z \to \infty \Rightarrow k \to 0</div><p>Sky and sun stay put.</p></div>
+  <div class="fx-eq"><div class="tex-d">z &lt; z_f \Rightarrow k &gt; 1</div><p>Passes the text.</p></div>
+</div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">The CSS 3D route</h3>
+      <p>The older pure-CSS trick lets the browser do the projection. Give the scroller <code>perspective: p</code>, push a&nbsp;layer back with <code>translateZ(−d)</code>, and it now sits at distance <code>p + d</code>. It scrolls at <code>p / (p + d)</code>, which is the same <code>z_f / z</code> as above. It also shrinks by that factor, so you scale it back&nbsp;up.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq"><div class="tex-d">\text{speed} = \frac{p}{p + d}</div></div>
+  <div class="fx-eq"><div class="tex-d">\text{scale} = 1 + \frac{d}{p}</div><p>Undoes the shrink, keeps the layer its drawn size.</p></div>
+  <div class="fx-eq is-code"><pre>.scroller { perspective: 1px; overflow-y: auto }
+.far      { transform: translateZ(-2px) scale(3) }   /* moves at ⅓ speed */</pre></div>
+</div>
       <p>It needs no script, but it’s fussy. 3D transforms flatten inside some stacking contexts, sticky and fixed elements misbehave inside the 3D scroller, and the depth is baked into the&nbsp;layout.</p>
-      <p><strong>The scroll-timeline route.</strong> Scroll-driven animations swap the clock for scroll progress. <code>animation-timeline: scroll()</code> maps the scroller’s 0–100% to the animation’s 0–100%. <code>view()</code> maps an element’s trip across the scroller, from its top edge entering at the bottom to its bottom edge leaving at the top. You write ordinary keyframes and the browser handles the&nbsp;rest.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">The scroll-timeline route</h3>
+      <p>Scroll-driven animations swap the clock for scroll progress. <code>animation-timeline: scroll()</code> maps the scroller’s 0–100% to the animation’s 0–100%. <code>view()</code> maps an element’s trip across the scroller, from its top edge entering at the bottom to its bottom edge leaving at the top. You write ordinary keyframes and the browser handles the&nbsp;rest.</p>
       <div class="fx-math">.scroller { scroll-timeline: --px block }
 .layer    { animation: move auto linear both; animation-timeline: --px }
 @keyframes move { to { transform: translateY(var(--travel)) } }
@@ -153,29 +175,39 @@ scroll()  progress = scrollTop / S
           S = scrollHeight − clientHeight
 view()    progress = (scrollTop − (top − H)) / (H + h)
           top, h = element’s offset and height, H = box height</div>
-      <p><strong>Why transform and opacity.</strong> A&nbsp;browser frame runs style, layout, paint, then composite. Change <code>top</code> and it re-runs layout and paint. Change <code>transform</code> or <code>opacity</code> on a&nbsp;layer that’s already painted and only the last step runs, on the GPU. Scroll-driven animations of those two properties can then run on the compositor thread, which keeps going even when your JavaScript is busy. A&nbsp;scroll listener can’t: it waits for the main thread, reads <code>scrollTop</code>, writes a&nbsp;transform, and the layer lands a&nbsp;frame late. Turn on <strong>Busy main thread</strong> with the CSS driver off and you’ll see the ridges stutter while the captions, which scroll natively, stay&nbsp;smooth.</p>
-      <p><strong>Who it hurts.</strong> Motion your eyes see but your inner ear doesn’t feel is exactly what vestibular disorders are sensitive to: dizziness, nausea, headaches. Parallax is decoration, so flatten it under <code>@media (prefers-reduced-motion: reduce)</code>. This page keeps it on because you came to see it, but <strong>Parallax off</strong> shows what that fallback looks&nbsp;like.</p>
-      <p><strong>What the demo actually computes.</strong> <code>N</code> ridges sit at depths spaced evenly on a&nbsp;log scale, from <code>z = spread</code> at the back to <code>z = 1</code> at the front, and each gets <code>k = z_f / z</code>. The scene is a&nbsp;pinhole camera sinking straight down past ridges whose feet all share one height. That fixes the rest positions: <code>y₀ = 0.56 H + 0.55 H · k</code> in a&nbsp;box <code>H</code> tall, so all the feet line up at the moment the camera passes their height, <code>s = 0.55 H</code>. The scroll range is <code>S = 0.8 H</code>. Sky, sun and stars have <code>k = 0</code>.</p>
-      <div class="fx-math">z_i  = spread^(1 − i/(N−1))       i = 0 farthest … N−1 nearest
-k_i  = z_f / z_i
-y_i  = 0.56 H + 0.55 H · k_i − k_i · s
-
-CSS driver   translateY from 0 to −k_i · S on the scroller’s timeline, linear
-JS driver    scroll event → next frame → translateY(−k_i · ŝ)
-smoothing    ŝ″ = ω² (s − ŝ) − 2ζω ŝ′    ω = 1/τ, ζ = 0.6, stepped at 240 Hz
-captions     view() keyframes, the JS driver evaluates the same curve</div>
-      <p><strong>Random speeds</strong> shuffles the <code>k</code> values between ridges but keeps where they start. <strong>Parallax off</strong> sets <code>k = 1</code> for everything, sky included, so the scene scrolls like a&nbsp;flat picture. The speeds are exact geometry. The rest is an&nbsp;art model: ridges are value noise, fresh on every load, trees shrink as <code>1/z</code>, and colour and valley mist fade toward the sky colour with depth. Fireflies on the two nearest ridges drift on sums of sines. Mouse drags get a&nbsp;fling that decays exponentially, with a&nbsp;0.5&nbsp;s time&nbsp;constant.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Why transform and opacity</h3>
+      <p>A&nbsp;browser frame runs style, layout, paint, then composite. Change <code>top</code> and it re-runs layout and paint. Change <code>transform</code> or <code>opacity</code> on a&nbsp;layer that’s already painted and only the last step runs, on the GPU. Scroll-driven animations of those two properties can then run on the compositor thread, which keeps going even when your JavaScript is busy. A&nbsp;scroll listener can’t: it waits for the main thread, reads <code>scrollTop</code>, writes a&nbsp;transform, and the layer lands a&nbsp;frame late. Turn on <strong>Busy main thread</strong> with the CSS driver off and you’ll see the ridges stutter while the captions, which scroll natively, stay&nbsp;smooth.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Who it hurts</h3>
+      <p>Motion your eyes see but your inner ear doesn’t feel is exactly what vestibular disorders are sensitive to: dizziness, nausea, headaches. Parallax is decoration, so flatten it under <code>@media (prefers-reduced-motion: reduce)</code>. This page keeps it on because you came to see it, but <strong>Parallax off</strong> shows what that fallback looks&nbsp;like.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+      <p><span class="tex">N</span> ridges sit at depths spaced evenly on a&nbsp;log scale, from <code>z = spread</code> at the back to <code>z = 1</code> at the front, and each gets <code>k = z_f / z</code>. The scene is a&nbsp;pinhole camera sinking straight down past ridges whose feet all share one height. That fixes the rest positions: <code>y₀ = 0.56 H + 0.55 H · k</code> in a&nbsp;box <span class="tex">H</span> tall, so all the feet line up at the moment the camera passes their height, <code>s = 0.55 H</code>. The scroll range is <code>S = 0.8 H</code>. Sky, sun and stars have <code>k = 0</code>.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq"><div class="tex-d">z_i = \text{spread}^{\,1 - i/(N-1)}</div><p><span class="tex">i = 0</span> farthest … <span class="tex">N-1</span> nearest.</p></div>
+  <div class="fx-eq"><div class="tex-d">k_i = \frac{z_f}{z_i}</div></div>
+  <div class="fx-eq"><div class="tex-d">y_i = 0.56H + 0.55H\,k_i - k_i\,s</div></div>
+  <div class="fx-eq"><div class="tex-d">\ddot{\hat s} = \omega^2 (s - \hat s) - 2\zeta\omega\,\dot{\hat s}</div><p>Smoothing. <span class="tex">\omega = 1/\tau</span>, <span class="tex">\zeta = 0.6</span>, stepped at 240 Hz.</p></div>
+  <div class="fx-eq is-text"><p>CSS driver: translateY from 0 to <span class="tex">-k_i S</span> on the scroller’s timeline, linear. JS driver: scroll event → next frame → translateY<span class="tex">(-k_i \hat s)</span>. Captions: <code>view()</code> keyframes; the JS driver evaluates the same curve.</p></div>
+</div>
+      <p><strong>Random speeds</strong> shuffles the <span class="tex">k</span> values between ridges but keeps where they start. <strong>Parallax off</strong> sets <code>k = 1</code> for everything, sky included, so the scene scrolls like a&nbsp;flat picture. The speeds are exact geometry. The rest is an&nbsp;art model: ridges are value noise, fresh on every load, trees shrink as <code>1/z</code>, and colour and valley mist fade toward the sky colour with depth. Fireflies on the two nearest ridges drift on sums of sines. Mouse drags get a&nbsp;fling that decays exponentially, with a&nbsp;0.5&nbsp;s time&nbsp;constant.</p>
+        </li>
+      </ol>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="knob-notes">
       <h2 class="fx-h">Knobs</h2>
       <table class="fx-table">
         <thead><tr><th>Knob</th><th>What changes on screen</th><th>Real-world cause</th></tr></thead>
         <tbody>
           <tr><td>Depth spread</td><td>How far back the farthest ridge sits, as a&nbsp;multiple of the nearest. At 1 every ridge moves together.</td><td>How deep the landscape is.</td></tr>
-          <tr><td>Focal plane <code>z_f</code></td><td>Which depth moves with the text. Higher makes every layer faster and the near ones race.</td><td>Where your eyes are fixed while you move.</td></tr>
-          <tr><td>Layers <code>N</code></td><td>How many ridges. More gives a&nbsp;smoother fade into the distance.</td><td>Steps you sample the depth at. The real world is continuous.</td></tr>
-          <tr><td>Smoothing <code>τ</code></td><td>Ridges trail the scroll on a&nbsp;spring, overshoot a&nbsp;little and settle. Needs the JS&nbsp;driver.</td><td>Inertia. Nothing in real parallax lags, so keep it&nbsp;small.</td></tr>
+          <tr><td>Focal plane <span class="tex">z_f</span></td><td>Which depth moves with the text. Higher makes every layer faster and the near ones race.</td><td>Where your eyes are fixed while you move.</td></tr>
+          <tr><td>Layers <span class="tex">N</span></td><td>How many ridges. More gives a&nbsp;smoother fade into the distance.</td><td>Steps you sample the depth at. The real world is continuous.</td></tr>
+          <tr><td>Smoothing <span class="tex">τ</span></td><td>Ridges trail the scroll on a&nbsp;spring, overshoot a&nbsp;little and settle. Needs the JS&nbsp;driver.</td><td>Inertia. Nothing in real parallax lags, so keep it&nbsp;small.</td></tr>
           <tr><td>Parallax</td><td>Off: every layer, sky included, moves at the scroll speed. A&nbsp;flat picture.</td><td>One depth for everything, like a&nbsp;painted backdrop.</td></tr>
           <tr><td>Random speeds</td><td>Shuffles speeds between ridges. Far ones overtake near ones and the depth falls apart.</td><td>None. Speed has to follow distance.</td></tr>
           <tr><td>CSS driver</td><td>On: scroll timelines, off the main thread where supported. Off: a&nbsp;JS scroll listener writes the transforms.</td><td>Which thread does the work.</td></tr>
@@ -184,16 +216,16 @@ captions     view() keyframes, the JS driver evaluates the same curve</div>
       </table>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="sources">
       <h2 class="fx-h">Sources</h2>
-      <ul class="fx-sources">
-        <li><a href="https://en.wikipedia.org/wiki/Parallax" target="_blank" rel="noopener">Parallax</a>, Wikipedia: distant objects appear to move more slowly than near ones, and parallax scrolling in 2D games.</li>
-        <li><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC2735858" target="_blank" rel="noopener">Nawrot and Stroyan, The motion/pursuit law</a>, Vision Research 2009: how the eye turns retinal motion into relative depth, and why motion alone isn’t the whole story.</li>
-        <li><a href="https://developer.chrome.com/docs/css-ui/scroll-driven-animations" target="_blank" rel="noopener">Bramus, Animate elements on scroll with scroll-driven animations</a>, Chrome for Developers: <code>scroll()</code>, <code>view()</code>, named timelines, <code>animation-range</code>, running off the main thread.</li>
-        <li><a href="https://keithclark.co.uk/articles/pure-css-parallax-websites/" target="_blank" rel="noopener">Keith Clark, Pure CSS parallax scrolling websites</a>: the <code>perspective</code> plus <code>translateZ</code> route and its scale compensation.</li>
-        <li><a href="https://web.dev/articles/animations-guide" target="_blank" rel="noopener">How to create high-performance CSS animations</a>, web.dev: why transform and opacity skip layout and paint.</li>
-        <li><a href="https://www.w3.org/WAI/WCAG21/Understanding/animation-from-interactions.html" target="_blank" rel="noopener">Understanding SC 2.3.3, Animation from Interactions</a>, W3C: parallax and vestibular reactions, and <code>prefers-reduced-motion</code>.</li>
-      </ul>
+      <ol class="fx-refs">
+        <li><a href="https://en.wikipedia.org/wiki/Parallax" target="_blank" rel="noopener">Parallax</a><span class="fx-src-host">en.wikipedia.org</span><p>Distant objects appear to move more slowly than near ones, and parallax scrolling in 2D games.</p></li>
+        <li><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC2735858" target="_blank" rel="noopener">Nawrot and Stroyan, The motion/pursuit law</a><span class="fx-src-host">pmc.ncbi.nlm.nih.gov</span><p>Vision Research 2009: how the eye turns retinal motion into relative depth, and why motion alone isn’t the whole story.</p></li>
+        <li><a href="https://developer.chrome.com/docs/css-ui/scroll-driven-animations" target="_blank" rel="noopener">Bramus, Animate elements on scroll with scroll-driven animations</a><span class="fx-src-host">developer.chrome.com</span><p>Chrome for Developers: <code>scroll()</code>, <code>view()</code>, named timelines, <code>animation-range</code>, running off the main thread.</p></li>
+        <li><a href="https://keithclark.co.uk/articles/pure-css-parallax-websites/" target="_blank" rel="noopener">Keith Clark, Pure CSS parallax scrolling websites</a><span class="fx-src-host">keithclark.co.uk</span><p>The <code>perspective</code> plus <code>translateZ</code> route and its scale compensation.</p></li>
+        <li><a href="https://web.dev/articles/animations-guide" target="_blank" rel="noopener">How to create high-performance CSS animations</a><span class="fx-src-host">web.dev</span><p>Web.dev: why transform and opacity skip layout and paint.</p></li>
+        <li><a href="https://www.w3.org/WAI/WCAG21/Understanding/animation-from-interactions.html" target="_blank" rel="noopener">Understanding SC 2.3.3, Animation from Interactions</a><span class="fx-src-host">w3.org</span><p>W3C: parallax and vestibular reactions, and <code>prefers-reduced-motion</code>.</p></li>
+      </ol>
     </section>
   </main>
 

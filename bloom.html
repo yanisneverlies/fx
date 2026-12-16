@@ -12,11 +12,14 @@
   <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
   <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
   <link rel="stylesheet" href="../../styles.css" />
-  <link rel="stylesheet" href="fx.css?v=4" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
 </head>
 
 <body>
-  <main class="fx-shell">
+  <main class="fx-shell fx-page">
     <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
 
     <p class="fx-kicker">fx 03 · Post-processing</p>
@@ -36,60 +39,89 @@
 
     <div class="fx-controls" id="knobs"></div>
 
-    <section class="fx-section">
+    <section class="fx-section" id="cooking">
       <h2 class="fx-h">Cooking advice</h2>
       <div class="fx-cook">
-        <div>
-          <p class="fx-cook-label">Looks good</p>
-          <ul>
-            <li>On things that <strong>give off light</strong>: neon, fire, sparks, lamps, screens, the sun, muzzle flashes. The halo says “this is a&nbsp;light”, not “this is a&nbsp;white thing”.</li>
-            <li>In <strong>dark scenes</strong>. The spill is a&nbsp;small share of the light, so it needs dark surroundings to show.</li>
-            <li>As a&nbsp;<strong>short flash</strong> for impact: an&nbsp;explosion, a&nbsp;hit, a&nbsp;level-up. The halo grows and shrinks with the brightness, which sells the punch.</li>
-            <li>In an&nbsp;<strong>HDR pipeline</strong> (values above 1.0 kept until the end), with the threshold at or above white, so only things brighter than white glow.</li>
-          </ul>
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">4</span></p>
+          <ol class="fx-tips">
+            <li><p>On things that <strong>give off light</strong>: neon, fire, sparks, lamps, screens, the sun, muzzle flashes. The halo says “this is a&nbsp;light”, not “this is a&nbsp;white thing”.</p></li>
+            <li><p>In <strong>dark scenes</strong>. The spill is a&nbsp;small share of the light, so it needs dark surroundings to show.</p></li>
+            <li><p>As a&nbsp;<strong>short flash</strong> for impact: an&nbsp;explosion, a&nbsp;hit, a&nbsp;level-up. The halo grows and shrinks with the brightness, which sells the punch.</p></li>
+            <li><p>In an&nbsp;<strong>HDR pipeline</strong> (values above 1.0 kept until the end), with the threshold at or above white, so only things brighter than white glow.</p></li>
+          </ol>
         </div>
-        <div>
-          <p class="fx-cook-label">Looks bad</p>
-          <ul>
-            <li>Threshold too low, so walls, faces and sky glow too. Everything turns soft and milky. That’s the look many mid-2000s games got criticised for, and in my view it’s the main way bloom goes wrong.</li>
-            <li>On light or white UI backgrounds. There’s no dark area for the spill to show against, so it just washes out contrast.</li>
-            <li>On text and thin detail you need to read. The halo fills the gaps between strokes.</li>
-            <li>Strong enough to hide what’s in the light. A&nbsp;halo should sit around the source, not smear over the scene.</li>
-          </ul>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">4</span></p>
+          <ol class="fx-tips">
+            <li><p>Threshold too low, so walls, faces and sky glow too. Everything turns soft and milky. That’s the look many mid-2000s games got criticised for, and in my view it’s the main way bloom goes wrong.</p></li>
+            <li><p>On light or white UI backgrounds. There’s no dark area for the spill to show against, so it just washes out contrast.</p></li>
+            <li><p>On text and thin detail you need to read. The halo fills the gaps between strokes.</p></li>
+            <li><p>Strong enough to hide what’s in the light. A&nbsp;halo should sit around the source, not smear over the scene.</p></li>
+          </ol>
         </div>
       </div>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="how">
       <h2 class="fx-h">What’s going on</h2>
-      <p><strong>Simplest version.</strong> Point a&nbsp;camera at a&nbsp;single tiny light and you don’t get a&nbsp;single bright pixel. You get a&nbsp;small blurry blob. That blob is called the <strong>point spread function</strong> (PSF): what the optics do to one point of light. Every lens has one, even a&nbsp;perfect one, because light diffracts at the edge of the aperture and spreads into a&nbsp;pattern called the Airy disc.</p>
-      <p><strong>Where else the spread comes from.</strong> Real lenses add aberrations and stray reflections. In your eye, some light scatters off small particles in the lens and the jelly behind it. In film, light that passes through the emulsion can reflect off the back of the base and come back up as a&nbsp;halo around bright spots (halation). Camera sensors can leak charge from an&nbsp;overfull pixel into its neighbours. All of these send a&nbsp;little light sideways.</p>
-      <p><strong>Why only bright things bloom.</strong> The spill is the same small fraction for every light. Next to a&nbsp;grey wall it’s invisible. Next to a&nbsp;lamp many times brighter than the wall, that same fraction is bright enough to see over the dark around it.</p>
-      <p><strong>Why it works on a&nbsp;screen.</strong> A screen can’t show anything brighter than its own white. A&nbsp;lamp and a&nbsp;sheet of paper both end up as white pixels. But a&nbsp;white patch with a&nbsp;halo reads as brighter than the same patch without one, because in real life halos come with very bright lights. Yoshida and others measured this: a&nbsp;glare pattern around a&nbsp;patch made it look brighter than the display’s maximum.</p>
-      <p><strong>The maths.</strong> If the PSF is the same everywhere, the picture you get is the sharp picture convolved with the PSF: every pixel gets replaced by a&nbsp;copy of the PSF scaled by that pixel’s brightness, and all the copies add up. Bloom splits the image in two: a&nbsp;sharp part, and the over-bright part that gets blurred with a&nbsp;wide kernel and added back.</p>
-      <div class="fx-math">image = sharp ∗ PSF                      ∗ = convolution
-bloom ≈ sharp + k · ( bright(sharp) ∗ G )  G = a wide blur, k = intensity</div>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+      <p>Point a&nbsp;camera at a&nbsp;single tiny light and you don’t get a&nbsp;single bright pixel. You get a&nbsp;small blurry blob. That blob is called the <strong>point spread function</strong> (PSF): what the optics do to one point of light. Every lens has one, even a&nbsp;perfect one, because light diffracts at the edge of the aperture and spreads into a&nbsp;pattern called the Airy disc.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Where else the spread comes from</h3>
+      <p>Real lenses add aberrations and stray reflections. In your eye, some light scatters off small particles in the lens and the jelly behind it. In film, light that passes through the emulsion can reflect off the back of the base and come back up as a&nbsp;halo around bright spots (halation). Camera sensors can leak charge from an&nbsp;overfull pixel into its neighbours. All of these send a&nbsp;little light sideways.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Why only bright things bloom</h3>
+      <p>The spill is the same small fraction for every light. Next to a&nbsp;grey wall it’s invisible. Next to a&nbsp;lamp many times brighter than the wall, that same fraction is bright enough to see over the dark around it.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Why it works on a&nbsp;screen</h3>
+      <p>A screen can’t show anything brighter than its own white. A&nbsp;lamp and a&nbsp;sheet of paper both end up as white pixels. But a&nbsp;white patch with a&nbsp;halo reads as brighter than the same patch without one, because in real life halos come with very bright lights. Yoshida and others measured this: a&nbsp;glare pattern around a&nbsp;patch made it look brighter than the display’s maximum.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">The maths</h3>
+      <p>If the PSF is the same everywhere, the picture you get is the sharp picture convolved with the PSF: every pixel gets replaced by a&nbsp;copy of the PSF scaled by that pixel’s brightness, and all the copies add up. Bloom splits the image in two: a&nbsp;sharp part, and the over-bright part that gets blurred with a&nbsp;wide kernel and added back.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq"><div class="tex-d">\text{image} = \text{sharp} * \text{PSF}</div><p><span class="tex">*</span> is convolution.</p></div>
+  <div class="fx-eq is-result"><div class="tex-d">\text{bloom} \approx \text{sharp} + k\,\big(\operatorname{bright}(\text{sharp}) * G\big)</div><p><span class="tex">G</span> is a wide blur, <span class="tex">k</span> the intensity.</p></div>
+</div>
       <p>A real PSF has a&nbsp;sharp peak and a&nbsp;long, faint tail. One Gaussian blur can’t do both, and a&nbsp;truly wide blur is too slow per frame. The trick is to shrink the image again and again (half size, quarter size, …), blur a&nbsp;little at each size, and add the levels back up. A small blur on a&nbsp;tiny image covers a&nbsp;huge area on the full image. Summed, the levels give a&nbsp;narrow peak plus a&nbsp;wide tail, at a&nbsp;fraction of the cost.</p>
-      <p><strong>The threshold and its soft knee.</strong> To pick the “over-bright part”, take each pixel’s brightness <code>b</code> (its largest of R, G, B) and keep only what is above a&nbsp;threshold <code>t</code>. A hard cut makes halos pop on and off as a&nbsp;light crosses <code>t</code>, so a&nbsp;knee blends in a&nbsp;curve just below it. This is the curve from Catlike Coding’s bloom tutorial:</p>
-      <div class="fx-math">k    = t · knee
-soft = clamp(b − t + k, 0, 2k)² / (4k)
-keep = max(soft, b − t) / b                 multiply the pixel by this</div>
-      <p><strong>What the demo actually computes.</strong> The street is painted by hand in a&nbsp;shader, with lights set to values above 1.0 (neon around 6, lamps around 30, a&nbsp;full flash in the hundreds), into a&nbsp;half-float buffer. Then it runs the mip-chain bloom from LearnOpenGL’s “Physically Based Bloom”, which follows Jorge Jimenez’s Call of Duty: Advanced Warfare talk. First a&nbsp;13-tap downsample with the threshold and knee applied. On that first step, each group of 4 taps is weighted by <code>1/(1+luma)</code> (Karis average) so single hot pixels don’t flicker. Then more 13-tap downsamples, one per level. Then it goes back up, blurring each level with a&nbsp;3×3 tent and adding it onto the next larger one. The result is added to the scene, then tone mapped with Krzysztof Narkowicz’s ACES fit and gamma encoded. LearnOpenGL’s version skips the threshold and mixes a&nbsp;small share of bloom into the whole image. I use a&nbsp;threshold so the knob is there to play with, and I divide the summed levels by the square root of their count so the Radius knob changes reach more than brightness (my choice, not from a&nbsp;source). This is an&nbsp;art model of the PSF, not a&nbsp;measured one.</p>
-      <div class="fx-math">down  = 0.125·e + 0.125·(j+k+l+m) + 0.0625·(b+d+f+h) + 0.03125·(a+c+g+i)
-up    = ( 4·e + 2·(b+d+f+h) + (a+c+g+i) ) / 16          3×3 tent
-level[i] += up(level[i+1])                              from the smallest up
-out   = ACES( exposure · (scene + intensity · tint · level[0] / √levels) )
-ACES(x) = x(2.51x + 0.03) / ( x(2.43x + 0.59) + 0.14 )  Narkowicz fit</div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">The threshold and its soft knee</h3>
+      <p>To pick the “over-bright part”, take each pixel’s brightness <span class="tex">b</span> (its largest of R, G, B) and keep only what is above a&nbsp;threshold <span class="tex">t</span>. A hard cut makes halos pop on and off as a&nbsp;light crosses <span class="tex">t</span>, so a&nbsp;knee blends in a&nbsp;curve just below it. This is the curve from Catlike Coding’s bloom tutorial:</p>
+      <div class="fx-eqs">
+  <div class="fx-eq"><div class="tex-d">k_{\text{knee}} = t \cdot \text{knee}</div></div>
+  <div class="fx-eq is-long"><div class="tex-d">\text{soft} = \frac{\operatorname{clamp}(b - t + k_{\text{knee}},\ 0,\ 2k_{\text{knee}})^2}{4k_{\text{knee}}}</div></div>
+  <div class="fx-eq is-result"><div class="tex-d">\text{keep} = \frac{\max(\text{soft},\ b - t)}{b}</div><p>Multiply the pixel by this.</p></div>
+</div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+      <p>The street is painted by hand in a&nbsp;shader, with lights set to values above 1.0 (neon around 6, lamps around 30, a&nbsp;full flash in the hundreds), into a&nbsp;half-float buffer. Then it runs the mip-chain bloom from LearnOpenGL’s “Physically Based Bloom”, which follows Jorge Jimenez’s Call of Duty: Advanced Warfare talk. First a&nbsp;13-tap downsample with the threshold and knee applied. On that first step, each group of 4 taps is weighted by <code>1/(1+luma)</code> (Karis average) so single hot pixels don’t flicker. Then more 13-tap downsamples, one per level. Then it goes back up, blurring each level with a&nbsp;3×3 tent and adding it onto the next larger one. The result is added to the scene, then tone mapped with Krzysztof Narkowicz’s ACES fit and gamma encoded. LearnOpenGL’s version skips the threshold and mixes a&nbsp;small share of bloom into the whole image. I use a&nbsp;threshold so the knob is there to play with, and I divide the summed levels by the square root of their count so the Radius knob changes reach more than brightness (my choice, not from a&nbsp;source). This is an&nbsp;art model of the PSF, not a&nbsp;measured one.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq"><div class="tex-d">\text{down} = 0.125\,e + 0.125\,(j+k+l+m) + 0.0625\,(b+d+f+h) + 0.03125\,(a+c+g+i)</div><p>13-tap downsample.</p></div>
+  <div class="fx-eq"><div class="tex-d">\text{up} = \tfrac{1}{16}\big(4e + 2(b+d+f+h) + (a+c+g+i)\big)</div><p>3×3 tent.</p></div>
+  <div class="fx-eq"><div class="tex-d">\text{level}_i \mathrel{+}= \operatorname{up}(\text{level}_{i+1})</div><p>From the smallest up.</p></div>
+  <div class="fx-eq is-long"><div class="tex-d">\text{out} = \operatorname{ACES}\!\Big(\text{exposure}\cdot\big(\text{scene} + \text{intensity}\cdot\text{tint}\cdot\tfrac{\text{level}_0}{\sqrt{\text{levels}}}\big)\Big)</div></div>
+  <div class="fx-eq"><div class="tex-d">\operatorname{ACES}(x) = \frac{x\,(2.51x + 0.03)}{x\,(2.43x + 0.59) + 0.14}</div><p>Narkowicz fit.</p></div>
+</div>
+        </li>
+      </ol>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="knob-notes">
       <h2 class="fx-h">Knobs</h2>
       <table class="fx-table">
         <thead><tr><th>Knob</th><th>What changes on screen</th><th>Real-world cause</th></tr></thead>
         <tbody>
-          <tr><td>Threshold <code>t</code></td><td>How bright a&nbsp;pixel must be to glow. Low makes walls and windows glow too; high leaves only lamps and flashes.</td><td>None directly: real optics spread all light. It stands in for “the spill is only visible next to very bright things”.</td></tr>
+          <tr><td>Threshold <span class="tex">t</span></td><td>How bright a&nbsp;pixel must be to glow. Low makes walls and windows glow too; high leaves only lamps and flashes.</td><td>None directly: real optics spread all light. It stands in for “the spill is only visible next to very bright things”.</td></tr>
           <tr><td>Soft knee</td><td>How gently glow fades in as a&nbsp;light nears the threshold. 0 is a&nbsp;hard cut, so the flickering sign’s halo pops.</td><td>None. It hides an&nbsp;artefact of the threshold.</td></tr>
-          <tr><td>Intensity <code>k</code></td><td>How bright the halo is compared with the light itself.</td><td>How much light the optics scatter, for example off particles in the eye’s lens, or off a&nbsp;dirty or fogged camera lens.</td></tr>
+          <tr><td>Intensity <span class="tex">k</span></td><td>How bright the halo is compared with the light itself.</td><td>How much light the optics scatter, for example off particles in the eye’s lens, or off a&nbsp;dirty or fogged camera lens.</td></tr>
           <tr><td>Radius (levels)</td><td>How far the halo reaches. Each extra level doubles the reach of the widest blur.</td><td>The width of the PSF’s tail: wide-angle scatter in the eye, haze, cheap optics.</td></tr>
           <tr><td>Tint</td><td>Shifts the halo warm or cool without changing the lights.</td><td>The halo doesn’t have to match the light’s colour. In film, strong light scattered back into the red layer can leave a&nbsp;red fringe (halation).</td></tr>
           <tr><td>Exposure</td><td>Brightens or darkens everything before tone mapping. Bloom grows with it, since more pixels end up over the threshold.</td><td>Shutter time, aperture, or your pupil size.</td></tr>
@@ -97,18 +129,18 @@ ACES(x) = x(2.51x + 0.03) / ( x(2.43x + 0.59) + 0.14 )  Narkowicz fit</div>
       </table>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="sources">
       <h2 class="fx-h">Sources</h2>
-      <ul class="fx-sources">
-        <li><a href="https://learnopengl.com/Guest-Articles/2022/Phys.-Based-Bloom" target="_blank" rel="noopener">Jorge Jimenez’s method, explained on LearnOpenGL (“Phys. Based Bloom”, 2022)</a>: the 13-tap downsample weights, the 3×3 tent upsample, additive mip chain, Karis average, 5–6 levels.</li>
-        <li><a href="https://www.iryoku.com/next-generation-post-processing-in-call-of-duty-advanced-warfare/" target="_blank" rel="noopener">Jorge Jimenez, Next Generation Post Processing in Call of Duty: Advanced Warfare</a> (SIGGRAPH 2014): the original pyramid bloom; the comments discuss the tent radius and why a&nbsp;threshold isn’t needed with high dynamic range.</li>
-        <li><a href="https://catlikecoding.com/unity/tutorials/advanced-rendering/bloom/" target="_blank" rel="noopener">Catlike Coding, Bloom</a>: the soft threshold (knee) curve and a&nbsp;threshold of 1 to exclude non-HDR pixels.</li>
-        <li><a href="https://en.wikipedia.org/wiki/Bloom_(shader_effect)" target="_blank" rel="noopener">Bloom (shader effect)</a>, Wikipedia: lenses never focus perfectly, the Airy disc, charge bleeding, and criticism of overuse in mid-2000s games.</li>
-        <li><a href="https://en.wikipedia.org/wiki/Point_spread_function" target="_blank" rel="noopener">Point spread function</a>, Wikipedia: the image as the object convolved with the PSF.</li>
-        <li><a href="https://en.wikipedia.org/wiki/Halation" target="_blank" rel="noopener">Halation</a>, Wikipedia: halos in film from light reflecting back through the emulsion, and the red fringe.</li>
-        <li><a href="https://www.cl.cam.ac.uk/~rkm38/pdfs/yoshida08bgi.pdf" target="_blank" rel="noopener">Yoshida, Ihrke, Mantiuk, Seidel, Brightness of the Glare Illusion</a> (2008): glare makes a&nbsp;patch look brighter than the display’s maximum; scattering by particles in the eye’s lens and vitreous.</li>
-        <li><a href="https://knarkowicz.wordpress.com/2016/01/06/aces-filmic-tone-mapping-curve/" target="_blank" rel="noopener">Krzysztof Narkowicz, ACES Filmic Tone Mapping Curve</a>: the tone curve used here.</li>
-      </ul>
+      <ol class="fx-refs">
+        <li><a href="https://learnopengl.com/Guest-Articles/2022/Phys.-Based-Bloom" target="_blank" rel="noopener">Jorge Jimenez’s method, explained on LearnOpenGL (“Phys. Based Bloom”, 2022)</a><span class="fx-src-host">learnopengl.com</span><p>The 13-tap downsample weights, the 3×3 tent upsample, additive mip chain, Karis average, 5–6 levels.</p></li>
+        <li><a href="https://www.iryoku.com/next-generation-post-processing-in-call-of-duty-advanced-warfare/" target="_blank" rel="noopener">Jorge Jimenez, Next Generation Post Processing in Call of Duty: Advanced Warfare</a><span class="fx-src-host">SIGGRAPH 2014</span><p>The original pyramid bloom; the comments discuss the tent radius and why a&nbsp;threshold isn’t needed with high dynamic range.</p></li>
+        <li><a href="https://catlikecoding.com/unity/tutorials/advanced-rendering/bloom/" target="_blank" rel="noopener">Catlike Coding, Bloom</a><span class="fx-src-host">catlikecoding.com</span><p>The soft threshold (knee) curve and a&nbsp;threshold of 1 to exclude non-HDR pixels.</p></li>
+        <li><a href="https://en.wikipedia.org/wiki/Bloom_(shader_effect)" target="_blank" rel="noopener">Bloom (shader effect)</a><span class="fx-src-host">en.wikipedia.org</span><p>Lenses never focus perfectly, the Airy disc, charge bleeding, and criticism of overuse in mid-2000s games.</p></li>
+        <li><a href="https://en.wikipedia.org/wiki/Point_spread_function" target="_blank" rel="noopener">Point spread function</a><span class="fx-src-host">en.wikipedia.org</span><p>The image as the object convolved with the PSF.</p></li>
+        <li><a href="https://en.wikipedia.org/wiki/Halation" target="_blank" rel="noopener">Halation</a><span class="fx-src-host">en.wikipedia.org</span><p>Halos in film from light reflecting back through the emulsion, and the red fringe.</p></li>
+        <li><a href="https://www.cl.cam.ac.uk/~rkm38/pdfs/yoshida08bgi.pdf" target="_blank" rel="noopener">Yoshida, Ihrke, Mantiuk, Seidel, Brightness of the Glare Illusion</a><span class="fx-src-host">2008</span><p>Glare makes a&nbsp;patch look brighter than the display’s maximum; scattering by particles in the eye’s lens and vitreous.</p></li>
+        <li><a href="https://knarkowicz.wordpress.com/2016/01/06/aces-filmic-tone-mapping-curve/" target="_blank" rel="noopener">Krzysztof Narkowicz, ACES Filmic Tone Mapping Curve</a><span class="fx-src-host">knarkowicz.wordpress.com</span><p>The tone curve used here.</p></li>
+      </ol>
     </section>
   </main>
 

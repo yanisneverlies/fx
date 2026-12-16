@@ -11,7 +11,10 @@
   <link rel="icon" href="../../favicon.ico" sizes="any" />
   <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="../../styles.css" />
-  <link rel="stylesheet" href="fx.css?v=4" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
   <style>
     html.embed, .embed body { height: 100%; overflow: hidden; background: #0d0d0d; }
     .embed .fx-shell { width: 100%; height: 100%; padding: 0; }
@@ -103,7 +106,7 @@
 </head>
 
 <body>
-  <main class="fx-shell">
+  <main class="fx-shell fx-page">
     <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
 
     <p class="fx-kicker">fx 10 · Web motion</p>
@@ -128,59 +131,85 @@
 
     <div class="fx-controls" id="knobs"></div>
 
-    <section class="fx-section">
+    <section class="fx-section" id="cooking">
       <h2 class="fx-h">Cooking advice</h2>
       <div class="fx-cook">
-        <div>
-          <p class="fx-cook-label">Looks good</p>
-          <ul>
-            <li>On&nbsp;a&nbsp;big target with a&nbsp;small handle. Let the handle travel 4–8&nbsp;px and the card barely move. Keep the part you can click still.</li>
-            <li>In&nbsp;the gap between two dark cards. Catch <strong>both edges</strong> with the same light and the gap starts to&nbsp;look deep.</li>
-            <li>Try <strong>Strength at&nbsp;0</strong> first. Get the light right, then add just enough pull to&nbsp;feel the button give.</li>
-          </ul>
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p>On&nbsp;a&nbsp;big target with a&nbsp;small handle. Let the handle travel 4–8&nbsp;px and the card barely move. Keep the part you can click still.</p></li>
+            <li><p>In&nbsp;the gap between two dark cards. Catch <strong>both edges</strong> with the same light and the gap starts to&nbsp;look deep.</p></li>
+            <li><p>Try <strong>Strength at&nbsp;0</strong> first. Get the light right, then add just enough pull to&nbsp;feel the button give.</p></li>
+          </ol>
         </div>
-        <div>
-          <p class="fx-cook-label">Looks bad</p>
-          <ul>
-            <li>On&nbsp;every link in&nbsp;a&nbsp;menu. You aim for one word and the whole column starts to&nbsp;wriggle.</li>
-            <li>Try <strong>Strength at&nbsp;24</strong> and <strong>Damping at&nbsp;6</strong>. Flick across the arrows. By&nbsp;the time you want to&nbsp;click, the arrow’s still catching up.</li>
-            <li>A&nbsp;white spot right under a&nbsp;white label. If&nbsp;the words fade as&nbsp;you get closer, put more of&nbsp;the light on&nbsp;the border.</li>
-          </ul>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p>On&nbsp;every link in&nbsp;a&nbsp;menu. You aim for one word and the whole column starts to&nbsp;wriggle.</p></li>
+            <li><p>Try <strong>Strength at&nbsp;24</strong> and <strong>Damping at&nbsp;6</strong>. Flick across the arrows. By&nbsp;the time you want to&nbsp;click, the arrow’s still catching up.</p></li>
+            <li><p>A&nbsp;white spot right under a&nbsp;white label. If&nbsp;the words fade as&nbsp;you get closer, put more of&nbsp;the light on&nbsp;the border.</p></li>
+          </ol>
         </div>
       </div>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="how">
       <h2 class="fx-h">What’s going on</h2>
-      <p><strong>Simplest version.</strong> Point just to&nbsp;the right of&nbsp;a&nbsp;button and it&nbsp;moves a&nbsp;few pixels right. Aim dead centre and it&nbsp;has nowhere to&nbsp;go. Move far enough away and it&nbsp;lets go.</p>
-      <p><strong>Where the pull peaks.</strong> Measure from the button’s resting centre. That gives you an&nbsp;arrow pointing at&nbsp;the cursor. Take a&nbsp;fraction of&nbsp;that arrow, then shrink the fraction to&nbsp;zero at&nbsp;the edge of&nbsp;the magnet. That last part is&nbsp;called falloff.</p>
-      <div class="fx-math">offset = pointer − resting centre
-d      = length(offset)
-weight = max(0, 1 − d / R)
-target = 4 · S · weight · offset / R</div>
-      <p>Halfway out, the arrow is&nbsp;half a&nbsp;radius long and the weight is&nbsp;½. Multiply by&nbsp;4 and you get exactly the strength <code>S</code>. That’s the biggest target shift. A&nbsp;spring can carry you a&nbsp;little past&nbsp;it.</p>
-      <p><strong>Why it&nbsp;doesn’t snap.</strong> Think of&nbsp;a&nbsp;spring between the button and that moving target. Stiffness <code>k</code> pulls it&nbsp;across the gap. Damping <code>c</code> brakes it&nbsp;in&nbsp;proportion to&nbsp;its speed. Change direction and the button keeps the speed it&nbsp;had. The spring has to&nbsp;stop it&nbsp;before it&nbsp;can turn around.</p>
-      <div class="fx-math">For each axis, with mass 1 and time step h in seconds
-
-a = k · (target − x) − c · v
-v ← v + a · h
-x ← x + v · h</div>
-      <p><strong>One light, two edges.</strong> Subtract each card’s current top left corner from the pointer. Put those local coordinates in&nbsp;two CSS custom properties, <code>--x</code> and <code>--y</code>. They move a&nbsp;square filled with a&nbsp;<code>radial-gradient()</code>, bright in&nbsp;the middle and clear at&nbsp;the edges. Its centre can sit <em>outside</em> the card. That’s how the next edge lights up&nbsp;before you get there.</p>
-      <p><strong>What the demo actually computes.</strong> The magnet and light are visual tricks. The springs are simulated. Each card gets a&nbsp;quarter of&nbsp;the strength. Each round shuffle button gets the full amount. Both measure from their own resting centres. The code takes steps of&nbsp;at most 1/240&nbsp;s, up&nbsp;to 50&nbsp;ms per frame, updating speed first. Outside the radius it&nbsp;halves the stiffness and uses 60% of&nbsp;the damping for a&nbsp;softer return. A&nbsp;third spring makes the button grow as&nbsp;you approach, by&nbsp;up to&nbsp;12% at&nbsp;the centre.</p>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+      <p>Point just to&nbsp;the right of&nbsp;a&nbsp;button and it&nbsp;moves a&nbsp;few pixels right. Aim dead centre and it&nbsp;has nowhere to&nbsp;go. Move far enough away and it&nbsp;lets go.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Where the pull peaks</h3>
+      <p>Measure from the button’s resting centre. That gives you an&nbsp;arrow pointing at&nbsp;the cursor. Take a&nbsp;fraction of&nbsp;that arrow, then shrink the fraction to&nbsp;zero at&nbsp;the edge of&nbsp;the magnet. That last part is&nbsp;called falloff.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq"><div class="tex-d">\text{offset} = \text{pointer} - \text{resting centre}</div></div>
+  <div class="fx-eq"><div class="tex-d">d = \lVert\text{offset}\rVert</div></div>
+  <div class="fx-eq"><div class="tex-d">\text{weight} = \max\!\left(0,\ 1 - \frac{d}{R}\right)</div></div>
+  <div class="fx-eq is-result"><div class="tex-d">\text{target} = 4S\cdot\text{weight}\cdot\frac{\text{offset}}{R}</div></div>
+</div>
+      <p>Halfway out, the arrow is&nbsp;half a&nbsp;radius long and the weight is&nbsp;½. Multiply by&nbsp;4 and you get exactly the strength <span class="tex">S</span>. That’s the biggest target shift. A&nbsp;spring can carry you a&nbsp;little past&nbsp;it.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Why it&nbsp;doesn’t snap</h3>
+      <p>Think of&nbsp;a&nbsp;spring between the button and that moving target. Stiffness <span class="tex">k</span> pulls it&nbsp;across the gap. Damping <span class="tex">c</span> brakes it&nbsp;in&nbsp;proportion to&nbsp;its speed. Change direction and the button keeps the speed it&nbsp;had. The spring has to&nbsp;stop it&nbsp;before it&nbsp;can turn around.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq is-text"><p>For each axis, with mass 1 and time step <span class="tex">h</span> in seconds:</p></div>
+  <div class="fx-eq"><div class="tex-d">a = k\,(\text{target} - x) - c\,v</div></div>
+  <div class="fx-eq"><div class="tex-d">v \leftarrow v + a\,h</div></div>
+  <div class="fx-eq"><div class="tex-d">x \leftarrow x + v\,h</div></div>
+</div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">One light, two edges</h3>
+      <p>Subtract each card’s current top left corner from the pointer. Put those local coordinates in&nbsp;two CSS custom properties, <code>--x</code> and <code>--y</code>. They move a&nbsp;square filled with a&nbsp;<code>radial-gradient()</code>, bright in&nbsp;the middle and clear at&nbsp;the edges. Its centre can sit <em>outside</em> the card. That’s how the next edge lights up&nbsp;before you get there.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+      <p>The magnet and light are visual tricks. The springs are simulated. Each card gets a&nbsp;quarter of&nbsp;the strength. Each round shuffle button gets the full amount. Both measure from their own resting centres. The code takes steps of&nbsp;at most 1/240&nbsp;s, up&nbsp;to 50&nbsp;ms per frame, updating speed first. Outside the radius it&nbsp;halves the stiffness and uses 60% of&nbsp;the damping for a&nbsp;softer return. A&nbsp;third spring makes the button grow as&nbsp;you approach, by&nbsp;up to&nbsp;12% at&nbsp;the centre.</p>
       <p>One copy of&nbsp;the light sits behind the card face, so&nbsp;only a&nbsp;1&nbsp;px rim shows. A&nbsp;second copy sits under the drawing. Border share splits the intensity between them. The light follows the pointer straight away and fades when you leave.</p>
-      <p><strong>What to&nbsp;animate.</strong> Move the gradient with <code>transform</code> and fade it&nbsp;with <code>opacity</code>. The browser can often reuse the painted layers and just put them together again. That’s compositing. Changing the gradient stops can mean repainting it&nbsp;every frame. Moving the button’s drawing inside a&nbsp;fixed target also keeps the click from slipping out from under you.</p>
-      <p><strong>Without hover.</strong> On&nbsp;a&nbsp;touchscreen, drag to&nbsp;try the pull and lift to&nbsp;let go. A&nbsp;plain tap still shuffles the print. With reduced motion the demo starts on&nbsp;a&nbsp;still frame. You can use the cards as&nbsp;they are or&nbsp;press Play.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What to&nbsp;animate</h3>
+      <p>Move the gradient with <code>transform</code> and fade it&nbsp;with <code>opacity</code>. The browser can often reuse the painted layers and just put them together again. That’s compositing. Changing the gradient stops can mean repainting it&nbsp;every frame. Moving the button’s drawing inside a&nbsp;fixed target also keeps the click from slipping out from under you.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Without hover</h3>
+      <p>On&nbsp;a&nbsp;touchscreen, drag to&nbsp;try the pull and lift to&nbsp;let go. A&nbsp;plain tap still shuffles the print. With reduced motion the demo starts on&nbsp;a&nbsp;still frame. You can use the cards as&nbsp;they are or&nbsp;press Play.</p>
+        </li>
+      </ol>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="knob-notes">
       <h2 class="fx-h">Knobs</h2>
       <table class="fx-table">
         <thead><tr><th>Knob</th><th>What changes on screen</th><th>Real-world cause</th></tr></thead>
         <tbody>
-          <tr id="radius"><td>Magnet radius <code>R</code></td><td>How close you have to&nbsp;get. Double it&nbsp;and the strongest pull moves twice as&nbsp;far out.</td><td>A&nbsp;chosen reach. Real magnets have no&nbsp;sharp cut-off.</td></tr>
-          <tr id="strength"><td>Strength <code>S</code></td><td>How far the round button aims to&nbsp;move at&nbsp;half the radius.</td><td>How much give there is&nbsp;in the mounting.</td></tr>
-          <tr id="stiffness"><td>Stiffness <code>k</code></td><td>Turn it&nbsp;up for a&nbsp;quicker catch and more bounce at&nbsp;the same damping.</td><td>Force per unit of&nbsp;spring stretch.</td></tr>
-          <tr id="damping"><td>Damping <code>c</code></td><td>Too little and the button wobbles. Too much and it&nbsp;feels sticky.</td><td>Drag that pushes against motion, like oil in&nbsp;a&nbsp;door closer.</td></tr>
+          <tr id="radius"><td>Magnet radius <span class="tex">R</span></td><td>How close you have to&nbsp;get. Double it&nbsp;and the strongest pull moves twice as&nbsp;far out.</td><td>A&nbsp;chosen reach. Real magnets have no&nbsp;sharp cut-off.</td></tr>
+          <tr id="strength"><td>Strength <span class="tex">S</span></td><td>How far the round button aims to&nbsp;move at&nbsp;half the radius.</td><td>How much give there is&nbsp;in the mounting.</td></tr>
+          <tr id="stiffness"><td>Stiffness <span class="tex">k</span></td><td>Turn it&nbsp;up for a&nbsp;quicker catch and more bounce at&nbsp;the same damping.</td><td>Force per unit of&nbsp;spring stretch.</td></tr>
+          <tr id="damping"><td>Damping <span class="tex">c</span></td><td>Too little and the button wobbles. Too much and it&nbsp;feels sticky.</td><td>Drag that pushes against motion, like oil in&nbsp;a&nbsp;door closer.</td></tr>
           <tr id="light"><td>Light radius</td><td>How far the light spills onto the next card.</td><td>The width of&nbsp;a&nbsp;torch beam where it&nbsp;hits the surface.</td></tr>
           <tr id="intensity"><td>Light intensity</td><td>Turns up&nbsp;both the rim and the wash of&nbsp;colour.</td><td>The brightness of&nbsp;the lamp.</td></tr>
           <tr id="border"><td>Border share</td><td>0% lights just the face. 100% leaves a&nbsp;thin line around the edge.</td><td>A&nbsp;polished bevel catches more light than a&nbsp;matt face.</td></tr>
@@ -188,16 +217,16 @@ x ← x + v · h</div>
       </table>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="sources">
       <h2 class="fx-h">Sources</h2>
-      <ul class="fx-sources">
-        <li><a href="https://developer.apple.com/videos/play/wwdc2023/10158/" target="_blank" rel="noopener">Animate with springs</a>, Apple WWDC23. Why a&nbsp;spring keeps its velocity when the target moves.</li>
-        <li><a href="https://gafferongames.com/post/integration_basics/" target="_blank" rel="noopener">Integration Basics</a>, Glenn Fiedler, 2004. A&nbsp;damped spring and the speed-first update (semi-implicit Euler).</li>
-        <li><a href="https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/gradient/radial-gradient" target="_blank" rel="noopener">radial-gradient()</a>, MDN. How the circle’s radius sets the distance to&nbsp;the last colour stop.</li>
-        <li><a href="https://web.dev/articles/animations-overview" target="_blank" rel="noopener">Why are some animations slow?</a>, Rachel Andrew, web.dev. Layout, paint and the cost of&nbsp;compositing.</li>
-        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events" target="_blank" rel="noopener">Pointer events</a>, MDN. Touch, mouse and keeping hold of&nbsp;a&nbsp;drag with pointer capture.</li>
-        <li><a href="https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/prefers-reduced-motion" target="_blank" rel="noopener">prefers-reduced-motion</a>, MDN. How the page picks up&nbsp;your motion preference.</li>
-      </ul>
+      <ol class="fx-refs">
+        <li><a href="https://developer.apple.com/videos/play/wwdc2023/10158/" target="_blank" rel="noopener">Animate with springs</a><span class="fx-src-host">developer.apple.com</span><p>Apple WWDC23. Why a&nbsp;spring keeps its velocity when the target moves.</p></li>
+        <li><a href="https://gafferongames.com/post/integration_basics/" target="_blank" rel="noopener">Integration Basics</a><span class="fx-src-host">gafferongames.com</span><p>Glenn Fiedler, 2004. A&nbsp;damped spring and the speed-first update (semi-implicit Euler).</p></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/gradient/radial-gradient" target="_blank" rel="noopener">radial-gradient()</a><span class="fx-src-host">developer.mozilla.org</span><p>MDN. How the circle’s radius sets the distance to&nbsp;the last colour stop.</p></li>
+        <li><a href="https://web.dev/articles/animations-overview" target="_blank" rel="noopener">Why are some animations slow?</a><span class="fx-src-host">web.dev</span><p>Rachel Andrew, web.dev. Layout, paint and the cost of&nbsp;compositing.</p></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events" target="_blank" rel="noopener">Pointer events</a><span class="fx-src-host">developer.mozilla.org</span><p>MDN. Touch, mouse and keeping hold of&nbsp;a&nbsp;drag with pointer capture.</p></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/prefers-reduced-motion" target="_blank" rel="noopener">prefers-reduced-motion</a><span class="fx-src-host">developer.mozilla.org</span><p>MDN. How the page picks up&nbsp;your motion preference.</p></li>
+      </ol>
     </section>
   </main>
 

@@ -12,7 +12,10 @@
   <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
   <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
   <link rel="stylesheet" href="../../styles.css" />
-  <link rel="stylesheet" href="fx.css?v=4" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
   <style>
     #demo { cursor: crosshair; touch-action: none; }
     #demo:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
@@ -26,7 +29,7 @@
 </head>
 
 <body>
-  <main class="fx-shell">
+  <main class="fx-shell fx-page">
     <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
 
     <p class="fx-kicker">fx 13 · Game feel</p>
@@ -46,67 +49,91 @@
 
     <div class="fx-controls" id="knobs"></div>
 
-    <section class="fx-section">
+    <section class="fx-section" id="cooking">
       <h2 class="fx-h">Cooking advice</h2>
       <div class="fx-cook">
-        <div>
-          <p class="fx-cook-label">Looks good</p>
-          <ul>
-            <li>On <strong>rare, heavy events</strong>: an&nbsp;explosion, a&nbsp;landing from height, a&nbsp;boss slam, taking damage. Small hits should barely move the camera, big ones should rock&nbsp;it.</li>
-            <li>Short. Half a&nbsp;second for an&nbsp;ordinary hit. Square the trauma so small hits fade fast and only pile-ups linger.</li>
-            <li>Smooth noise at 8–20&nbsp;Hz with 1–3° of&nbsp;roll on a&nbsp;2D view, plus a&nbsp;push in the direction the hit travelled. That push tells you where it came&nbsp;from.</li>
-            <li>Over a&nbsp;scene with straight edges and depth: posts, rooftops, a&nbsp;horizon. Layers that move by different amounts make the shake feel like a&nbsp;real camera.</li>
-            <li>With a&nbsp;slider and an&nbsp;off switch in settings, and off by default under reduced&nbsp;motion.</li>
-          </ul>
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">5</span></p>
+          <ol class="fx-tips">
+            <li><p>On <strong>rare, heavy events</strong>: an&nbsp;explosion, a&nbsp;landing from height, a&nbsp;boss slam, taking damage. Small hits should barely move the camera, big ones should rock&nbsp;it.</p></li>
+            <li><p>Short. Half a&nbsp;second for an&nbsp;ordinary hit. Square the trauma so small hits fade fast and only pile-ups linger.</p></li>
+            <li><p>Smooth noise at 8–20&nbsp;Hz with 1–3° of&nbsp;roll on a&nbsp;2D view, plus a&nbsp;push in the direction the hit travelled. That push tells you where it came&nbsp;from.</p></li>
+            <li><p>Over a&nbsp;scene with straight edges and depth: posts, rooftops, a&nbsp;horizon. Layers that move by different amounts make the shake feel like a&nbsp;real camera.</p></li>
+            <li><p>With a&nbsp;slider and an&nbsp;off switch in settings, and off by default under reduced&nbsp;motion.</p></li>
+          </ol>
         </div>
-        <div>
-          <p class="fx-cook-label">Looks bad</p>
-          <ul>
-            <li>A new random offset every frame. It reads as a&nbsp;glitch, and it gets more frantic on a&nbsp;144&nbsp;Hz screen. Try <strong>Classic version</strong>, then turn <strong>Smooth noise</strong> back&nbsp;on.</li>
-            <li>The same strength for every hit, or a&nbsp;shake on every footstep and bullet. People stop noticing, then get&nbsp;tired.</li>
-            <li>Shaking the HUD, text or the aiming reticle. Shake the world camera, keep the interface still.</li>
-            <li>Long tails and big rotation, especially in first person. That’s where nausea starts.</li>
-            <li>Letting the edge of&nbsp;the world show. Paint past the frame or zoom in a&nbsp;touch so no black border ever slides&nbsp;in.</li>
-          </ul>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">5</span></p>
+          <ol class="fx-tips">
+            <li><p>A new random offset every frame. It reads as a&nbsp;glitch, and it gets more frantic on a&nbsp;144&nbsp;Hz screen. Try <strong>Classic version</strong>, then turn <strong>Smooth noise</strong> back&nbsp;on.</p></li>
+            <li><p>The same strength for every hit, or a&nbsp;shake on every footstep and bullet. People stop noticing, then get&nbsp;tired.</p></li>
+            <li><p>Shaking the HUD, text or the aiming reticle. Shake the world camera, keep the interface still.</p></li>
+            <li><p>Long tails and big rotation, especially in first person. That’s where nausea starts.</p></li>
+            <li><p>Letting the edge of&nbsp;the world show. Paint past the frame or zoom in a&nbsp;touch so no black border ever slides&nbsp;in.</p></li>
+          </ol>
         </div>
       </div>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="how">
       <h2 class="fx-h">What’s going on</h2>
-      <p><strong>Simplest version.</strong> When something hits, move the camera a&nbsp;few pixels in a&nbsp;random direction every frame for a&nbsp;fraction of&nbsp;a&nbsp;second, then stop. Most first attempts look like this. Press <strong>Classic version</strong> to see it: every hit the same, the shake dying away in a&nbsp;straight line, a&nbsp;new random jump every&nbsp;frame.</p>
-      <p><strong>Trauma.</strong> In his GDC 2016 talk on cameras, Squirrel Eiserloh separates what happened from how it looks. Each hit adds to a&nbsp;number called <em>trauma</em>, between 0 and&nbsp;1. Trauma drains at a&nbsp;steady rate. The shake you see is trauma raised to a&nbsp;power, so the curve falls quickly at first and then gently. Hits stack: two explosions close together build on each other instead of restarting the&nbsp;shake.</p>
-      <div class="fx-math">trauma ∈ [0, 1]
-on hit         trauma = min(1, trauma + hit)
-every frame    trauma = max(0, trauma − decay · dt)
-
-shake    = trauma^p                          p = 2 or 3
-offset.x = maxOffset · shake · noise(seed₁, t · f)
-offset.y = maxOffset · shake · noise(seed₂, t · f)
-angle    = maxAngle  · shake · noise(seed₃, t · f)</div>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+      <p>When something hits, move the camera a&nbsp;few pixels in a&nbsp;random direction every frame for a&nbsp;fraction of&nbsp;a&nbsp;second, then stop. Most first attempts look like this. Press <strong>Classic version</strong> to see it: every hit the same, the shake dying away in a&nbsp;straight line, a&nbsp;new random jump every&nbsp;frame.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Trauma</h3>
+      <p>In his GDC 2016 talk on cameras, Squirrel Eiserloh separates what happened from how it looks. Each hit adds to a&nbsp;number called <em>trauma</em>, between 0 and&nbsp;1. Trauma drains at a&nbsp;steady rate. The shake you see is trauma raised to a&nbsp;power, so the curve falls quickly at first and then gently. Hits stack: two explosions close together build on each other instead of restarting the&nbsp;shake.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq"><div class="tex-d">\text{trauma} \in [0, 1]</div></div>
+  <div class="fx-eq"><div class="tex-d">\text{trauma} \leftarrow \min(1,\ \text{trauma} + \text{hit})</div><p>On hit.</p></div>
+  <div class="fx-eq"><div class="tex-d">\text{trauma} \leftarrow \max(0,\ \text{trauma} - \text{decay}\cdot dt)</div><p>Every frame.</p></div>
+  <div class="fx-eq"><div class="tex-d">\text{shake} = \text{trauma}^{\,p}</div><p><span class="tex">p</span> = 2 or 3.</p></div>
+  <div class="fx-eq is-result is-long"><div class="tex-d">\begin{aligned}\text{offset}_x &amp;= \text{maxOffset}\cdot\text{shake}\cdot\operatorname{noise}(\text{seed}_1, t f)\\ \text{offset}_y &amp;= \text{maxOffset}\cdot\text{shake}\cdot\operatorname{noise}(\text{seed}_2, t f)\\ \text{angle} &amp;= \text{maxAngle}\cdot\text{shake}\cdot\operatorname{noise}(\text{seed}_3, t f)\end{aligned}</div></div>
+</div>
       <p>With <code>p = 2</code>, a&nbsp;small hit at trauma 0.3 gives a&nbsp;shake of&nbsp;0.09: a&nbsp;nudge. Three hits that reach 0.9 give 0.81. The gap between small and big gets wider, which is what makes a&nbsp;big hit feel&nbsp;big.</p>
-      <p><strong>Why smooth noise.</strong> A&nbsp;fresh random number every frame can land anywhere, so the camera jumps as far between two frames as the whole shake is wide. The eye sees teleporting, not motion. It also ties the speed to the frame rate. Perlin noise is a&nbsp;smooth curve through random slopes at whole numbers. Read it at <code>t · f</code> and you get about <code>f</code> wobbles a&nbsp;second on any screen, and it slows down properly in slow motion. Three channels read the same noise at different offsets, so x, y and angle don’t move in step.</p>
-      <p><strong>Sliding versus turning.</strong> Slide a&nbsp;real camera sideways and near things move across the frame more than far things. The demo copies that: the ground moves the full offset, the town 70% and the mountains 35%. Rolling the camera turns every layer by the same angle around the middle, and the corners swing most. On a&nbsp;flat 2D view a&nbsp;degree or two of&nbsp;roll adds weight that sliding alone doesn’t have. In 3D a&nbsp;small turn already moves the whole view, and it can’t push the camera into a&nbsp;wall.</p>
-      <p><strong>Directional kick.</strong> Noise has no direction. On top of&nbsp;it, the demo gives the camera a&nbsp;push along the path of&nbsp;the meteor and lets a&nbsp;damped spring bring it back. It snaps out fast, swings a&nbsp;little past rest and settles.</p>
-      <div class="fx-math">kick″ = −k · (kick − rest) − 2ζ · √k · kick′
-on hit                  kick′ += dir · K · 1.5 · √k
-140 ms before a hit     rest   = −dir · 0.35 · K   (lean back first)</div>
-      <p><strong>What the demo actually computes.</strong> Each meteor has a&nbsp;size from 0.6 to&nbsp;1.3. On impact it adds <em>Trauma per hit</em> times that size (or just <em>Trauma per hit</em> with <strong>Hit size matters</strong> off). Trauma drains linearly by <em>Trauma decay</em> per second and the shake is trauma to the <em>Exponent</em>. Smooth noise is two layers of&nbsp;1D Perlin noise, the second twice as fast and half as strong, read at seeds 0, 100 and 200. With it off, x, y and angle are new random numbers every drawn frame. The kick spring has <code>k&nbsp;=&nbsp;520</code> and <code>ζ&nbsp;=&nbsp;0.42</code>. A&nbsp;second spring zooms in by up to a&nbsp;few percent on impact, scaled by the kick. Offsets are measured on a&nbsp;view 720&nbsp;px wide and scale with the demo. The world is painted past the frame on every side, so the edges never show. A&nbsp;faint copy of&nbsp;the previous frame’s position stands in for motion blur. Shockwaves, sparks and dust are an&nbsp;art model, not a&nbsp;simulation.</p>
-      <p><strong>Accessibility.</strong> Shaking the whole view is the kind of&nbsp;motion that makes some people dizzy or sick. WCAG asks that motion triggered by your input can be turned off. In a&nbsp;game, give a&nbsp;shake slider and an&nbsp;off switch, and read <code>prefers-reduced-motion</code> on the web. Here, <strong>Shake off</strong> keeps the flash and the debris and leaves the camera still, and reduced motion starts the demo paused.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Why smooth noise</h3>
+      <p>A&nbsp;fresh random number every frame can land anywhere, so the camera jumps as far between two frames as the whole shake is wide. The eye sees teleporting, not motion. It also ties the speed to the frame rate. Perlin noise is a&nbsp;smooth curve through random slopes at whole numbers. Read it at <code>t · f</code> and you get about <span class="tex">f</span> wobbles a&nbsp;second on any screen, and it slows down properly in slow motion. Three channels read the same noise at different offsets, so x, y and angle don’t move in step.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Sliding versus turning</h3>
+      <p>Slide a&nbsp;real camera sideways and near things move across the frame more than far things. The demo copies that: the ground moves the full offset, the town 70% and the mountains 35%. Rolling the camera turns every layer by the same angle around the middle, and the corners swing most. On a&nbsp;flat 2D view a&nbsp;degree or two of&nbsp;roll adds weight that sliding alone doesn’t have. In 3D a&nbsp;small turn already moves the whole view, and it can’t push the camera into a&nbsp;wall.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Directional kick</h3>
+      <p>Noise has no direction. On top of&nbsp;it, the demo gives the camera a&nbsp;push along the path of&nbsp;the meteor and lets a&nbsp;damped spring bring it back. It snaps out fast, swings a&nbsp;little past rest and settles.</p>
+      <div class="fx-eqs">
+  <div class="fx-eq"><div class="tex-d">\ddot{\text{kick}} = -k\,(\text{kick} - \text{rest}) - 2\zeta\sqrt{k}\,\dot{\text{kick}}</div></div>
+  <div class="fx-eq"><div class="tex-d">\dot{\text{kick}} \mathrel{+}= \text{dir}\cdot K\cdot 1.5\sqrt{k}</div><p>On hit.</p></div>
+  <div class="fx-eq"><div class="tex-d">\text{rest} = -\text{dir}\cdot 0.35\,K</div><p>140 ms before a hit (lean back first).</p></div>
+</div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+      <p>Each meteor has a&nbsp;size from 0.6 to&nbsp;1.3. On impact it adds <em>Trauma per hit</em> times that size (or just <em>Trauma per hit</em> with <strong>Hit size matters</strong> off). Trauma drains linearly by <em>Trauma decay</em> per second and the shake is trauma to the <em>Exponent</em>. Smooth noise is two layers of&nbsp;1D Perlin noise, the second twice as fast and half as strong, read at seeds 0, 100 and 200. With it off, x, y and angle are new random numbers every drawn frame. The kick spring has <code>k&nbsp;=&nbsp;520</code> and <code>ζ&nbsp;=&nbsp;0.42</code>. A&nbsp;second spring zooms in by up to a&nbsp;few percent on impact, scaled by the kick. Offsets are measured on a&nbsp;view 720&nbsp;px wide and scale with the demo. The world is painted past the frame on every side, so the edges never show. A&nbsp;faint copy of&nbsp;the previous frame’s position stands in for motion blur. Shockwaves, sparks and dust are an&nbsp;art model, not a&nbsp;simulation.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Accessibility</h3>
+      <p>Shaking the whole view is the kind of&nbsp;motion that makes some people dizzy or sick. WCAG asks that motion triggered by your input can be turned off. In a&nbsp;game, give a&nbsp;shake slider and an&nbsp;off switch, and read <code>prefers-reduced-motion</code> on the web. Here, <strong>Shake off</strong> keeps the flash and the debris and leaves the camera still, and reduced motion starts the demo paused.</p>
+        </li>
+      </ol>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="knob-notes">
       <h2 class="fx-h">Knobs</h2>
       <table class="fx-table">
         <thead><tr><th>Knob</th><th>What changes on screen</th><th>Real-world cause</th></tr></thead>
         <tbody>
           <tr data-knob="offset"><td>Max offset</td><td>How far the ground slides at full trauma. Far layers move less.</td><td>How hard the camera mount gets knocked.</td></tr>
           <tr data-knob="angle"><td>Max angle</td><td>How far the view rolls at full trauma. Corners swing most.</td><td>The camera twisting on its mount.</td></tr>
-          <tr data-knob="freq"><td>Noise frequency <code>f</code></td><td>Wobbles per second. Low is a&nbsp;slow rock, high is a&nbsp;rattle.</td><td>How stiff and light the thing holding the camera is.</td></tr>
+          <tr data-knob="freq"><td>Noise frequency <span class="tex">f</span></td><td>Wobbles per second. Low is a&nbsp;slow rock, high is a&nbsp;rattle.</td><td>How stiff and light the thing holding the camera is.</td></tr>
           <tr data-knob="decay"><td>Trauma decay</td><td>How fast trauma drains, so how long a&nbsp;shake lasts.</td><td>Damping in the mount and the ground.</td></tr>
-          <tr data-knob="exp"><td>Exponent <code>p</code></td><td>1 makes shake follow trauma in a&nbsp;straight line. 2–3 hushes small hits and sharpens the tail.</td><td>A&nbsp;design choice, no physical cause.</td></tr>
+          <tr data-knob="exp"><td>Exponent <span class="tex">p</span></td><td>1 makes shake follow trauma in a&nbsp;straight line. 2–3 hushes small hits and sharpens the tail.</td><td>A&nbsp;design choice, no physical cause.</td></tr>
           <tr data-knob="hit"><td>Trauma per hit</td><td>How much one meteor adds. Higher means fewer hits to reach full shake.</td><td>Energy of&nbsp;the impact reaching the camera.</td></tr>
-          <tr data-knob="kick"><td>Directional kick <code>K</code></td><td>The push along the meteor’s path, the lean before it and the punch-in zoom.</td><td>A&nbsp;shove has a&nbsp;direction. Noise alone doesn’t.</td></tr>
+          <tr data-knob="kick"><td>Directional kick <span class="tex">K</span></td><td>The push along the meteor’s path, the lean before it and the punch-in zoom.</td><td>A&nbsp;shove has a&nbsp;direction. Noise alone doesn’t.</td></tr>
           <tr data-knob="on"><td>Shake</td><td>Off leaves the camera still. Flash and debris stay, for comparison.</td><td>A&nbsp;tripod, or a&nbsp;player who turned it off.</td></tr>
           <tr data-knob="smooth"><td>Smooth noise</td><td>Off swaps Perlin noise for a&nbsp;new random number every frame.</td><td>Real objects can’t teleport between frames.</td></tr>
           <tr data-knob="roll"><td>Rotation</td><td>Off drops the roll and keeps only sliding.</td><td>A&nbsp;knock both moves and twists a&nbsp;camera.</td></tr>
@@ -115,15 +142,15 @@ on hit                  kick′ += dir · K · 1.5 · √k
       </table>
     </section>
 
-    <section class="fx-section">
+    <section class="fx-section" id="sources">
       <h2 class="fx-h">Sources</h2>
-      <ul class="fx-sources">
-        <li><a href="https://gdcvault.com/play/1023146/Math-for-Game-Programmers-Juicing" target="_blank" rel="noopener">Squirrel Eiserloh, Math for Game Programmers: Juicing Your Cameras With Math</a>, GDC Vault, 2016. The talk itself, with camera shake among its topics.</li>
-        <li><a href="https://gamedeveloper.com/programming/video-sprucing-up-cameras-with-math" target="_blank" rel="noopener">Video: Sprucing up cameras with math</a>, Game Developer. A&nbsp;short write-up of&nbsp;the same talk and its free recording.</li>
-        <li><a href="https://bevy.org/examples/camera/2d-screen-shake/" target="_blank" rel="noopener">2D screen shake</a>, Bevy examples. A&nbsp;working version of&nbsp;the trauma model: trauma 0–1, linear decay, shake = trauma², Perlin noise with seed offsets, max angle and offset.</li>
-        <li><a href="https://en.wikipedia.org/wiki/Perlin_noise" target="_blank" rel="noopener">Perlin noise</a>, Wikipedia. Gradient noise: random slopes on a&nbsp;grid, smoothly interpolated between them.</li>
-        <li><a href="https://www.w3.org/WAI/WCAG21/Understanding/animation-from-interactions.html" target="_blank" rel="noopener">Understanding SC 2.3.3: Animation from Interactions</a>, W3C. Motion triggered by input should be possible to turn off. Vestibular disorders and <code>prefers-reduced-motion</code>.</li>
-      </ul>
+      <ol class="fx-refs">
+        <li><a href="https://gdcvault.com/play/1023146/Math-for-Game-Programmers-Juicing" target="_blank" rel="noopener">Squirrel Eiserloh, Math for Game Programmers: Juicing Your Cameras With Math</a><span class="fx-src-host">gdcvault.com</span><p>GDC Vault, 2016. The talk itself, with camera shake among its topics.</p></li>
+        <li><a href="https://gamedeveloper.com/programming/video-sprucing-up-cameras-with-math" target="_blank" rel="noopener">Video: Sprucing up cameras with math</a><span class="fx-src-host">gamedeveloper.com</span><p>Game Developer. A&nbsp;short write-up of&nbsp;the same talk and its free recording.</p></li>
+        <li><a href="https://bevy.org/examples/camera/2d-screen-shake/" target="_blank" rel="noopener">2D screen shake</a><span class="fx-src-host">bevy.org</span><p>Bevy examples. A&nbsp;working version of&nbsp;the trauma model: trauma 0–1, linear decay, shake = trauma², Perlin noise with seed offsets, max angle and offset.</p></li>
+        <li><a href="https://en.wikipedia.org/wiki/Perlin_noise" target="_blank" rel="noopener">Perlin noise</a><span class="fx-src-host">en.wikipedia.org</span><p>Wikipedia. Gradient noise: random slopes on a&nbsp;grid, smoothly interpolated between them.</p></li>
+        <li><a href="https://www.w3.org/WAI/WCAG21/Understanding/animation-from-interactions.html" target="_blank" rel="noopener">Understanding SC 2.3.3: Animation from Interactions</a><span class="fx-src-host">w3.org</span><p>W3C. Motion triggered by input should be possible to turn off. Vestibular disorders and <code>prefers-reduced-motion</code>.</p></li>
+      </ol>
     </section>
   </main>
 
