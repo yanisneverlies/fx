@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Motion blur – fx – Yanis</title>
+  <meta name="description" content="Spin a wheel of light. Change the shutter angle, follow the wheel with the camera or make the spokes run backwards." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
+</head>
+
+<body>
+  <main class="fx-shell fx-page">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 22 · Post-processing</p>
+    <h1 class="fx-title">Motion blur</h1>
+    <p class="fx-def">A&nbsp;camera collects light for a&nbsp;little while each frame. Anything that moves across the image in&nbsp;that time leaves a&nbsp;smear along its path.</p>
+
+    <div class="fx-demo" id="demo">
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <canvas id="gl" aria-label="Swept blades of blue light spin inside a graduated ring. A single amber mark on the rim shows which way the wheel really turns."></canvas>
+      <p class="fx-demo-note">Drag to&nbsp;change speed.</p>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="step">Next frame</button>
+      <button class="fx-button" type="button" id="effect" aria-pressed="true">Effect on</button>
+      <button class="fx-button" type="button" id="object" aria-pressed="true">Object blur on</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section" id="cooking">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">4</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Start at&nbsp;180°.</strong> Watch the amber mark stretch into a&nbsp;short arc. Pause and tap Next frame. The centre of&nbsp;the mark travels half a&nbsp;frame’s distance during the exposure.</p><button class="fx-try" type="button" data-preset="half">Show me</button></li>
+            <li><p><strong class="lead">Keep a&nbsp;sharp reference.</strong> Lock the camera. The outer ticks stay crisp while the spoke tips sweep past. Try this on&nbsp;a&nbsp;fan in&nbsp;a&nbsp;still room.</p><button class="fx-try" type="button" data-preset="locked">Show me</button></li>
+            <li><p><strong class="lead">Follow the subject.</strong> Match the camera’s turn to the wheel. The amber mark holds still and the ticks streak backwards. You can do&nbsp;the same by&nbsp;panning with a&nbsp;passing car.</p><button class="fx-try" type="button" data-preset="track">Show me</button></li>
+            <li><p><strong class="lead">Shorten the exposure for detail.</strong> Try 90° at&nbsp;60&nbsp;fps when you need to&nbsp;read the edge of&nbsp;each blade. A&nbsp;higher frame rate also shortens the jumps between pictures.</p><button class="fx-try" type="button" data-preset="detail">Show me</button></li>
+          </ol>
+        </div>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">4</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">The wheel runs backwards.</strong> At&nbsp;0°, watch the spokes drift anticlockwise. Now follow the amber mark. It’s going clockwise. Step through two frames to&nbsp;see the swap.</p><button class="fx-try" type="button" data-preset="reverse">Show me</button></li>
+            <li><p><strong class="lead">The spokes freeze.</strong> Add just 10&nbsp;rpm to&nbsp;the previous example. Each spoke lands exactly where its neighbour was. The amber mark is&nbsp;the only giveaway.</p><button class="fx-try" type="button" data-preset="freeze">Show me</button></li>
+            <li><p><strong class="lead">The gaps fill in.</strong> At&nbsp;360° and one spoke spacing per frame, every gap gets as&nbsp;much light as&nbsp;every blade. The wheel turns into a&nbsp;set of&nbsp;rings.</p><button class="fx-try" type="button" data-preset="wash">Show me</button></li>
+            <li><p><strong class="lead">Camera blur alone.</strong> Follow the wheel again, this time with Object blur off. The mark stays put but looks smeared. The camera’s motion needs the wheel’s motion to&nbsp;cancel it&nbsp;out.</p><button class="fx-try" type="button" data-preset="camera">Show me</button></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section" id="how">
+      <h2 class="fx-h">What’s going on</h2>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+          <p>Imagine the amber mark is&nbsp;a&nbsp;tiny lamp. Open the shutter, let the wheel turn a&nbsp;little, then close it. The picture contains light from everywhere the lamp went. A&nbsp;point near the hub turns through the same angle but travels a&nbsp;shorter path, so&nbsp;it blurs less.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Why 180° looks familiar</h3>
+          <p>Picture a&nbsp;disc with a&nbsp;slice cut out, turning once per frame in&nbsp;front of&nbsp;the film. The width of&nbsp;the opening is&nbsp;the <strong>shutter angle</strong>. It&nbsp;sets how long light gets through, even on&nbsp;an&nbsp;electronic camera with no&nbsp;disc.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">\Delta t=\frac{1}{\knob{fps}{f}}</div><p>At&nbsp;24 frames per second there’s 1/24 of&nbsp;a&nbsp;second between frames.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">T=\frac{\knob{angle}{\theta}}{360^\circ}\,\frac{1}{\knob{fps}{f}}</div><p>At&nbsp;180° and 24&nbsp;fps the exposure lasts <strong>1/48&nbsp;s</strong>. At&nbsp;360° it&nbsp;lasts the whole 1/24&nbsp;s.</p></div>
+          </div>
+          <p>At&nbsp;steady speed a&nbsp;180° shutter records half the journey and skips half. That softens the jump to&nbsp;the next frame while leaving edges you can follow. It’s a&nbsp;familiar cinema compromise. A&nbsp;fast pan can still judder. Here 0° means a&nbsp;sharp instant. A&nbsp;real shutter that never opened would let in&nbsp;no&nbsp;light.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">How a&nbsp;wheel goes backwards</h3>
+          <p>Six identical spokes make the same picture every 60°. At&nbsp;230&nbsp;rpm and 24&nbsp;fps the wheel turns 57.5° clockwise between pictures. The next spoke looks exactly like the old one moved 2.5° backwards.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">\delta=\frac{6\knob{rpm}{s}}{\knob{fps}{f}},\qquad p=\frac{360^\circ}{\knob{spokes}{N}}</div><p>With the camera still, each rpm adds 6° per second. Compare the turn per frame <span class="tex">\delta</span> with the gap between spokes <span class="tex">p</span>.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">57.5^\circ-60^\circ=-2.5^\circ</div><p>The shortest step goes <strong>backwards</strong>. At&nbsp;240&nbsp;rpm the step is&nbsp;zero.</p></div>
+          </div>
+          <p>This is&nbsp;the <strong>wagon-wheel effect</strong>, a&nbsp;case of&nbsp;temporal aliasing. Different spins give the same sequence of&nbsp;sharp pictures. Blur can hide the mistake by&nbsp;softening the repeating pattern. It&nbsp;can’t recover the missing pictures. The single mark breaks the symmetry.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">How games do&nbsp;it</h3>
+          <p>Take a&nbsp;point on&nbsp;a&nbsp;blade. Where did it&nbsp;land on&nbsp;screen last frame? Draw an&nbsp;arrow from there to&nbsp;where it&nbsp;lands now. Store one arrow per visible pixel and you have a&nbsp;<strong>velocity buffer</strong>. A&nbsp;simple post-processing pass averages colours along a&nbsp;fraction of&nbsp;each arrow set by&nbsp;the shutter angle.</p>
+          <p>Moving the camera changes where even a&nbsp;fixed point lands. For a&nbsp;moving blade you also need its previous pose. Compare “Follow the subject” with “Camera blur alone”. One arrow can miss a&nbsp;curved path, and a&nbsp;single image can’t supply the background a&nbsp;blade hid from view.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p>The light and metal are an&nbsp;art model. The blur follows circular paths. The demo advances the wheel and camera in&nbsp;whole frames at&nbsp;the selected rate. Each exposure uses a&nbsp;constant speed and is&nbsp;centred on&nbsp;that pose. The shader averages the moving strips and the light on&nbsp;the fixed ring separately, then shades the blades.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">v_w=\frac{\knob{rpm}{s}-\knob{camera}{c}}{60},\qquad v_b=-\frac{\knob{camera}{c}}{60}</div><p>Turns per second on&nbsp;screen for the wheel and the stationary outer ring. Positive is&nbsp;clockwise. With Object blur off, the wheel still turns but uses <span class="tex">v_b</span> for blur alone.</p></div>
+            <div class="fx-eq"><div class="tex-d">a\gets a+v/\knob{fps}{f},\qquad b=|v|T</div><p>Advance each layer by&nbsp;one frame. Its exposure spans <span class="tex">b</span> turns. Effect off sets both spans to&nbsp;zero.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">L=\frac{F(x+w/2)-F(x-w/2)}{w}</div><p>Take the light between the two ends of&nbsp;the arc and divide by&nbsp;its width. This keeps the average brightness steady as&nbsp;you open the shutter.</p></div>
+          </div>
+          <dl class="fx-where">
+            <div><dt class="tex">a, v</dt><dd>Layer angle in&nbsp;turns and its speed. Drag right to&nbsp;speed up, left to&nbsp;brake. Release to&nbsp;let the motor settle back.</dd></div>
+            <div><dt class="tex">x</dt><dd>Position around a&nbsp;ring relative to&nbsp;a&nbsp;light strip, measured in&nbsp;repeats. The spokes curve because their starting angle changes with radius.</dd></div>
+            <div><dt class="tex">w</dt><dd>Arc width in&nbsp;repeats. Multiply <span class="tex">b</span> by&nbsp;the number of&nbsp;strips around the ring, with a&nbsp;minimum of&nbsp;one pixel’s angular width to&nbsp;smooth the edges.</dd></div>
+            <div><dt class="tex">F</dt><dd>Running total of&nbsp;light under a&nbsp;repeating triangular profile. The shader adds several of&nbsp;these strips for each blade, then colours the result. It&nbsp;never needs to&nbsp;stack copies of&nbsp;old frames.</dd></div>
+            <div><dt>Knobs</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="angle">θ shutter angle</button><button class="fx-var" type="button" data-knob="fps">f frame rate</button><button class="fx-var" type="button" data-knob="rpm">s wheel speed</button><button class="fx-var" type="button" data-knob="camera">c camera roll</button><button class="fx-var" type="button" data-knob="spokes">N spokes</button></dd></div>
+          </dl>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fx-section" id="sources">
+      <h2 class="fx-h">Sources</h2>
+      <ol class="fx-refs">
+        <li><a href="https://www.arri.com/resource/blob/178016/ad23969317dafff402f0902d47bb4ab7/alexa-studio-electronic-and-mirror-shutter-white-paper-data.pdf#page=4" target="_blank" rel="noopener">ARRI, Electronic and Mirror Shutter</a><span class="fx-src-host">2015 · arri.com</span><p>Shutter angle, exposure time and why a&nbsp;shorter exposure makes motion look choppy.</p></li>
+        <li><a href="https://mude.citg.tudelft.nl/book/2025/signal/sampling.html" target="_blank" rel="noopener">TU Delft, Sampling</a><span class="fx-src-host">MUDE textbook</span><p>How repeated spokes change the frequency a&nbsp;camera has to&nbsp;capture.</p></li>
+        <li><a href="https://developer.nvidia.com/gpugems/gpugems3/part-iv-image-effects/chapter-27-motion-blur-post-processing-effect" target="_blank" rel="noopener">Motion Blur as a&nbsp;Post-Processing Effect</a><span class="fx-src-host">NVIDIA · GPU Gems 3</span><p>Deriving screen motion from camera transforms and adding moving objects.</p></li>
+        <li><a href="https://dev.epicgames.com/documentation/unreal-engine/setting-up-motion-blur?lang=en-US" target="_blank" rel="noopener">Epic Games, Setting Up Motion Blur</a><span class="fx-src-host">dev.epicgames.com</span><p>Limits of&nbsp;one velocity per pixel and the alternative of&nbsp;rendering several times per exposure.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    Anticipation: absent on purpose, the motor responds directly to the hand.
+    Attack and recovery: present, a quick change in torque, a longer coast and a small overshoot.
+    Z axis: absent on purpose, a front view keeps equal angles easy to compare.
+    Material change: present, the shutter spreads each strip's own light along its actual arc.
+    Secondary motion: present, a reflection follows the hand and lingers briefly on the rim.
+    Falloff: present, arc length falls to zero at the axle and light fades beyond the rim.
+    Size: n/a, all moving parts belong to one rigid wheel.
+    Alive: present, each exposure uses the current motor state and integrated angles.
+    Impact: n/a, nothing collides.
+  --> */
+  (() => {
+    const KNOBS = [
+      { id: 'angle', sym: 'θ', label: 'Shutter angle', min: 0, max: 360, step: 1, value: 180, unit: '°',
+        does: '0° freezes each exposure. 360° records the full frame interval.', cause: 'The open fraction of a rotating shutter.' },
+      { id: 'fps', sym: 'f', label: 'Frame rate', min: 12, max: 60, step: 1, value: 30, unit: ' fps',
+        does: 'More frames mean smaller jumps and shorter arcs at the same angle.', cause: 'How often the camera takes a picture.' },
+      { id: 'rpm', sym: 's', label: 'Wheel speed', min: 0, max: 360, step: 1, value: 72, unit: ' rpm',
+        does: 'Sets the clockwise speed the wheel returns to after a drag.', cause: 'Motor speed in revolutions per minute.' },
+      { id: 'camera', sym: 'c', label: 'Camera roll', min: -240, max: 240, step: 1, value: 0, unit: ' rpm',
+        does: 'Match the wheel to hold it still. Negative speeds turn against it.', cause: 'Turning the camera around the lens axis.' },
+      { id: 'spokes', sym: 'N', label: 'Spokes', min: 3, max: 12, step: 1, value: 6, unit: '',
+        does: 'More spokes bring the gaps closer together. The wheel can appear to reverse at a lower speed.', cause: 'How often the same shape repeats in one turn.' },
+    ];
+    const P = {};
+    const demo = document.getElementById('demo');
+    const embed = document.documentElement.classList.contains('fx-embed');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const playBtn = document.getElementById('play');
+    const effectBtn = document.getElementById('effect');
+    const objectBtn = document.getElementById('object');
+    const knobsEl = document.getElementById('knobs');
+    const showing = document.getElementById('showing');
+    let playing = !reduced.matches, enabled = true, objectBlur = true, preset = null;
+    for (const k of KNOBS) {
+      P[k.id] = k.value;
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.dataset.knob = k.id;
+      row.innerHTML = `<span>${k.label} <i class="fx-sym">${k.sym}</i></span><output></output><input type="range" aria-label="${k.label}" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}"><small class="fx-knob-why"><b>${k.does}</b> Real world: ${k.cause}</small>`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      const show = () => {
+        P[k.id] = +input.value;
+        out.textContent = P[k.id] + k.unit;
+      };
+      input.addEventListener('input', () => {
+        show();
+        clearPreset();
+        if (k.id === 'rpm') stopDrag();
+        if (k.id === 'fps') elapsed = 0;
+        if (k.id === 'angle') setBlur(true, objectBlur);
+        draw();
+      });
+      show();
+      Object.assign(k, { input, out, show });
+      knobsEl.append(row);
+    }
+    const K = Object.fromEntries(KNOBS.map(k => [k.id, k]));
+    const setKnob = (id, v) => { K[id].input.value = v; K[id].show(); };
+    const PRESETS = {
+      half:    { good: true, label: 'Half the journey', knobs: { angle: 180, fps: 24 } },
+      locked:  { good: true, label: 'Camera held still', knobs: { rpm: 108, camera: 0, angle: 225 } },
+      track:   { good: true, label: 'Following the wheel', knobs: { rpm: 90, camera: 90 } },
+      detail:  { good: true, label: 'Short exposure', knobs: { angle: 90, fps: 60 } },
+      reverse: { good: false, label: 'Backwards spokes', knobs: { angle: 0, fps: 24, rpm: 230 } },
+      freeze:  { good: false, label: 'Frozen spokes', knobs: { angle: 0, fps: 24, rpm: 240 } },
+      wash:    { good: false, label: 'One full gap', knobs: { angle: 360, fps: 24, rpm: 240 } },
+      camera:  { good: false, label: 'Camera blur alone', knobs: { rpm: 90, camera: 90 }, objectBlur: false },
+    };
+
+    function setBlur(on, object) {
+      enabled = on;
+      objectBlur = object;
+      effectBtn.setAttribute('aria-pressed', String(on));
+      effectBtn.textContent = on ? 'Effect on' : 'Effect off';
+      objectBtn.setAttribute('aria-pressed', String(object));
+      objectBtn.textContent = object ? 'Object blur on' : 'Object blur off';
+      objectBtn.disabled = !on;
+    }
+    function clearPreset() {
+      preset = null;
+      showing.textContent = '';
+      showing.className = 'fx-showing';
+      document.querySelectorAll('.fx-try[aria-pressed="true"]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    }
+    function reset() {
+      clearPreset();
+      setBlur(true, true);
+      stopDrag();
+      elapsed = 0;
+      wheel = 0.89;
+      bezel = 0;
+      for (const k of KNOBS) setKnob(k.id, k.value);
+    }
+    document.querySelectorAll('.fx-try').forEach(btn => btn.addEventListener('click', () => {
+      const id = btn.dataset.preset, pr = PRESETS[id];
+      const active = preset === id;
+      reset();
+      if (!active) {
+        for (const [kid, v] of Object.entries(pr.knobs)) setKnob(kid, v);
+        setBlur(true, pr.objectBlur !== false);
+        preset = id;
+        btn.setAttribute('aria-pressed', 'true');
+        showing.textContent = pr.label;
+        showing.className = 'fx-showing is-on ' + (pr.good ? 'is-good' : 'is-bad');
+      }
+      draw();
+      window.fxReveal && window.fxReveal(demo);
+    }));
+    document.getElementById('reset').onclick = () => { reset(); draw(); };
+    effectBtn.onclick = () => { clearPreset(); setBlur(!enabled, objectBlur); draw(); };
+    objectBtn.onclick = () => { clearPreset(); setBlur(enabled, !objectBlur); draw(); };
+
+    // WebGL2 integrates the light at each pixel in one pass, even for long, curved exposures.
+    const canvas = document.getElementById('gl');
+    const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false });
+    if (!gl) {
+      demo.querySelector('.fx-demo-note').textContent = 'This demo needs WebGL2.';
+      document.querySelectorAll('.fx-button, .fx-try, .fx-knob input').forEach(el => { el.disabled = true; });
+      return;
+    }
+    const VS = `#version 300 es
+    in vec2 p;
+    void main() { gl_Position = vec4(p, 0., 1.); }`;
+    const FS = `#version 300 es
+    precision highp float;
+    uniform vec2 uSize, uPose, uSpan, uCatch;
+    uniform float uSpokes;
+    out vec4 colour;
+
+    // One triangular strip per period, height 1, half width h, total area h.
+    float area(float x, float h) {
+      float n = floor(x + 0.5);
+      float d = x - n;
+      float edge = max(0., 1. - abs(d)/h);
+      return h * (n + 0.5 * sign(d) * (1. - edge*edge));
+    }
+    float strip(float x, float h, float w) {
+      x = fract(x + 0.5) - 0.5;
+      return max(0., (area(x + 0.5*w,h) - area(x - 0.5*w,h))/w);
+    }
+    float glow(float d) { return exp(-abs(d)); }
+
+    void main() {
+      float radius = min(uSize.x, uSize.y) * 0.405;
+      vec2 p = (gl_FragCoord.xy - 0.5*uSize) * vec2(1., -1.) / radius;
+      float r = length(p);
+      float a = r > 0.00001 ? atan(p.y,p.x) / 6.283185307 : 0.;
+      float aa = 1./radius;
+      float pixel = aa / (6.283185307 * max(aa, r));
+      float wheel = a - uPose.x;
+      float bezel = a - uPose.y;
+      float sw = max(pixel, uSpan.x);
+      float sb = max(pixel, uSpan.y);
+
+      // The stationary ring reflects two broad bands of light. A fine scale catches the roll.
+      float light = 0.09 + 0.86*strip(bezel + 0.36,0.22,sb) + 0.56*strip(bezel - 0.11,0.14,sb);
+      light += uCatch.y * strip(a-uCatch.x,0.16,sb);
+      float blue = 0.018*glow((r-0.87)*3.5) + 0.012*glow(r*2.);
+      float silver = 0.;
+      float gold = 0.;
+      if (r > 0.98) {
+        float ticks = strip(60.*bezel, 0.115, 60.*sb);
+        float major = strip(12.*bezel, 0.041, 12.*sb);
+        float key = strip(bezel+0.25, 0.006, sb);
+        float band = smoothstep(1.037-aa,1.037+aa,r);
+        silver += band * (0.48*ticks*(1.-smoothstep(1.063-aa,1.063+aa,r))
+                         + 0.79*major*(1.-smoothstep(1.09-aa,1.09+aa,r))
+                         + 1.55*key*(1.-smoothstep(1.12-aa,1.12+aa,r)));
+        silver += (0.19+light)*0.45*glow((r-1.016)/max(0.003,0.52*aa));
+      }
+      // The rim carries one amber timing mark. Its halo has the same shutter as its core.
+      blue += (0.09 + 0.31*light)*glow((r-0.957)*160.);
+      blue += (0.03 + 0.04*light)*glow((r-0.936)*22.);
+      if (r > 0.66 && r < 1.32) {
+        gold = 4.8*strip(wheel,0.009,sw)*glow((r-0.985)*90.)
+             + 0.95*strip(wheel,0.019,sw)*glow((r-0.985)*35.)
+             + 0.16*strip(wheel,0.047,sw)*glow((r-0.985)*16.);
+      }
+
+      // A curved, polished edge, a darker trailing face and a hot lip at the tip.
+      if (r > 0.11 && r < 1.45) {
+        float t = clamp((r-0.135)/0.79,0.,1.);
+        float x = wheel*uSpokes + 0.31*t*t + 0.06*t + 0.13;
+        float w = sw*uSpokes;
+        float blade = smoothstep(0.13,0.26,r)*(1.-smoothstep(0.918-aa,0.918+aa,r));
+        float tip = glow((r-0.91)*38.);
+        float face = strip(x+0.13,0.245,w);
+        float edge = strip(x,0.032,w);
+        float mist = strip(x+0.055,0.36,w);
+        float bevel = strip(x+0.25,0.015,w);
+        float shine = 0.18 + 0.62*t + 0.66*light;
+        blue += blade*shine*(0.22*face + 2.65*edge + 0.95*bevel
+                         + 0.31*strip(x+0.037,0.096,w) + 0.03*mist);
+        blue += (0.042 + 0.04*light)*mist*glow(max(0.,r-0.91)*9.);
+        float ridge = 0.5 + 0.5*cos(174.*r + 0.65*cos(48.*r));
+        float grooves = ridge*ridge*ridge*smoothstep(0.44,0.88,r);
+        blue += blade*grooves*(0.13*face + 0.35*bevel + 0.42*edge);
+        blue += blade*glow((r-0.858)/0.006)*0.64*strip(x+0.04,0.115,w);
+        blue += tip*(0.32*mist + 2.7*strip(x+0.032,0.092,w));
+        blue += glow((r-0.915)/max(0.004,aa))*(3.8*face + 2.1*edge);
+        blue += 0.12*glow((r-0.92)*8.)*strip(x,0.4,w);
+      }
+      // Dark central bearing. The same fixed light picks out its bevel.
+      if (r < 0.24) {
+        blue *= smoothstep(0.135-aa,0.135+aa,r);
+        silver += light*(0.72*glow((r-0.136)/max(0.004,aa))
+                       + 0.23*glow((r-0.112)/max(0.003,0.65*aa)));
+        silver += (0.035 + 0.16*light)*min(1.,r*8.)*(1.-smoothstep(0.11,0.13,r));
+      }
+
+      // Compress the light after exposure. The hottest blue edges approach white.
+      vec3 energy = blue*vec3(0.77,1.63,3.55) + silver*vec3(0.91,1.,1.14)
+                  + gold*vec3(3.5,1.14,0.29);
+      colour = vec4(vec3(0.018,0.021,0.032) + 0.965*(1.-exp(-energy)),1.);
+    }`;
+
+    function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(s); return s; }
+    const prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+    gl.useProgram(prog);
+    const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    const U = {};
+    for (const n of ['uSize', 'uPose', 'uSpan', 'uSpokes', 'uCatch']) {
+      U[n] = gl.getUniformLocation(prog, n);
+    }
+
+    let W = 0, H = 0, DPR = 1;
+    let wheel = 0.89, bezel = 0, elapsed = 0, cycle = 0;
+    let drag = null, boost = 0, recovery = 0;
+    let pointer = null, reflection = 0, intensity = 0;
+    const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+    const wrap = x => x - Math.floor(x);
+    const exposure = (angle, fps) => angle / 360 / fps;
+
+    // In the card, six turns in four seconds. The second harmonic gives a faster run-up.
+    function motor() {
+      const phase = 2 * Math.PI * cycle / (4 * P.fps);
+      const base = embed ? 90 + 34*Math.sin(phase) + 10*Math.sin(2*phase) : P.rpm;
+      return clamp(base + boost, 0, 360);
+    }
+    function speeds() {
+      return [(motor() - P.camera) / 60, -P.camera / 60];
+    }
+    function advance() {
+      const dt = 1 / P.fps;
+      if (pointer !== null) {
+        const delta = wrap(pointer - reflection + 0.5) - 0.5;
+        reflection = wrap(reflection + delta * (1 - Math.exp(-18*dt)));
+      }
+      const target = pointer === null ? 0 : 1.35;
+      intensity += (target - intensity) * (1 - Math.exp(-(pointer === null ? 6 : 19)*dt));
+      if (drag) {
+        boost += (drag.target - boost) * (1 - Math.exp(-32 * dt));
+        recovery = 0;
+      } else if (boost || recovery) {
+        const steps = Math.ceil(240 * dt), h = dt / steps;
+        for (let i = 0; i < steps; ++i) {
+          recovery -= (62 * boost + 11.5 * recovery) * h;
+          boost += recovery * h;
+        }
+        if (Math.abs(boost) + Math.abs(recovery) < 0.01) boost = recovery = 0;
+      }
+      if (embed) cycle = (cycle + 1) % (4 * P.fps);
+      const [vw, vb] = speeds();
+      wheel = wrap(wheel + vw * dt);
+      bezel = wrap(bezel + vb * dt);
+    }
+    function draw() {
+      if (!W || !H) return;
+      const [vw, vb] = speeds();
+      const T = enabled ? exposure(P.angle, P.fps) : 0;
+      gl.uniform2f(U.uSize, canvas.width, canvas.height);
+      gl.uniform2f(U.uPose, wheel, bezel);
+      gl.uniform2f(U.uCatch, reflection, intensity);
+      gl.uniform2f(U.uSpan, Math.abs(objectBlur ? vw : vb) * T, Math.abs(vb) * T);
+      gl.uniform1f(U.uSpokes, P.spokes);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (!embed) {
+        const shutter = P.angle + '° · ' + (T * 1000).toFixed(2) + ' ms';
+        const speed = Math.round(motor()) + ' rpm';
+        if (K.angle.out.textContent !== shutter) K.angle.out.textContent = shutter;
+        if (K.rpm.out.textContent !== speed) K.rpm.out.textContent = speed;
+      }
+    }
+    function resize() {
+      const r = demo.getBoundingClientRect();
+      W = r.width; H = r.height;
+      if (!W || !H) return;
+      DPR = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.max(1, Math.round(W * DPR));
+      canvas.height = Math.max(1, Math.round(H * DPR));
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      draw();
+    }
+
+    // Drag relative to the grab point. A paused drag previews an exposure at the new speed.
+    function stopDrag() {
+      drag = null;
+      boost = recovery = 0;
+    }
+    canvas.style.cursor = 'ew-resize';
+    function catchLight(e) {
+      if (!playing || !e.isPrimary) return;
+      const box = demo.getBoundingClientRect();
+      const x = e.clientX - box.left - W/2, y = e.clientY - box.top - H/2;
+      pointer = Math.hypot(x,y) < 0.06*H ? null : Math.atan2(y,x)/(2*Math.PI);
+      if (intensity < 0.01 && pointer !== null) reflection = pointer;
+    }
+    demo.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0) return;
+      catchLight(e);
+      demo.setPointerCapture(e.pointerId);
+      drag = { id: e.pointerId, start: e.clientX, initial: boost, target: boost };
+    });
+    demo.addEventListener('pointermove', e => {
+      catchLight(e);
+      if (e.pointerId !== drag?.id) return;
+      if (preset) clearPreset();
+      const base = embed ? motor() - boost : P.rpm;
+      drag.target = clamp(drag.initial + 520 * (e.clientX - drag.start) / W, -base, 360-base);
+      if (!playing) {
+        boost = drag.target;
+        draw();
+      }
+    });
+    function release(e) {
+      if (e.pointerId !== drag?.id) return;
+      pointer = null;
+      drag = null;
+      if (!playing) { stopDrag(); draw(); }
+    }
+    demo.addEventListener('pointerup', release);
+    demo.addEventListener('pointercancel', release);
+    demo.addEventListener('lostpointercapture', release);
+    demo.addEventListener('pointerleave', () => { pointer = null; });
+
+    let raf = 0, last = 0;
+    function frame(now) {
+      elapsed += clamp((now - last) / 1000, 0, 0.1);
+      last = now;
+      let changed = false;
+      // Hold each captured pose until the next exposure, independent of monitor refresh.
+      while (elapsed + 1e-9 >= 1 / P.fps) {
+        elapsed -= 1 / P.fps;
+        advance();
+        changed = true;
+      }
+      if (DPR !== Math.min(2, window.devicePixelRatio || 1)) resize();
+      else if (changed) draw();
+      raf = requestAnimationFrame(frame);
+    }
+    function sync() {
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed', String(playing));
+      cancelAnimationFrame(raf);
+      if (playing && !document.hidden) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    }
+    playBtn.onclick = () => { playing = !playing; sync(); };
+    document.getElementById('step').onclick = () => {
+      playing = false;
+      sync();
+      elapsed = 0;
+      advance();
+      draw();
+    };
+    document.addEventListener('visibilitychange', sync);
+    reduced.addEventListener('change', () => {
+      if (reduced.matches) { playing = false; sync(); }
+    });
+    if (embed) window.addEventListener('message', e => {
+      if (e.source !== parent) return;
+      if (e.data?.fx === 'pause') playing = false;
+      else if (e.data?.fx === 'play') playing = true;
+      else return;
+      sync();
+    });
+    new ResizeObserver(resize).observe(demo);
+    window.addEventListener('resize', resize);
+    resize();
+    sync();
+  })();
+  </script>
+</body>
+
+</html>

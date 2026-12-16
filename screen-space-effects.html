@@ -1,0 +1,725 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Screen-space effects – fx – Yanis</title>
+  <meta name="description" content="How to add contact shading, reflections and shadows from the pixels you already have, and what happens when the source slips out of frame." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
+</head>
+
+<body>
+  <main class="fx-shell fx-page">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 21 · VFX</p>
+    <h1 class="fx-title">Screen-space effects</h1>
+    <p class="fx-def">Screen-space effects use the colour and depth of the pixels you’ve already drawn to add shadows and reflections. Anything hidden behind another surface or outside the frame is missing from the calculation.</p>
+
+    <div class="fx-demo" id="demo">
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <canvas id="gl" aria-label="A wave of blue-white light runs along metal columns. Their feet cast short shadows and the floor reflects their tips. Drag up to crop the tips and lose their reflections."></canvas>
+      <p class="fx-demo-note">Sweep to lift. Drag up to crop the lights.</p>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="effect" aria-pressed="true">Effects on</button>
+      <button class="fx-button" type="button" id="ao" aria-pressed="true">SSAO on</button>
+      <button class="fx-button" type="button" id="ssr" aria-pressed="true">SSR on</button>
+      <button class="fx-button" type="button" id="shadows" aria-pressed="true">Shadows on</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section" id="cooking">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">4</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Ground the feet.</strong> Look at the slivers of floor between the columns. A&nbsp;small radius darkens those gaps and leaves the open floor alone. Switch SSAO off to see how the columns start to float.</p><button class="fx-try" type="button" data-preset="feet">Show me</button></li>
+            <li><p><strong class="lead">Leave a&nbsp;little blur.</strong> The floor only needs to carry the rhythm of the lights. A&nbsp;soft reflection hides small gaps in the trace.</p><button class="fx-try" type="button" data-preset="satin">Show me</button></li>
+            <li><p><strong class="lead">Fade before you run out of&nbsp;picture.</strong> Dim the reflection as its source nears the edge. Watch the tips as they cross the top. If you need a&nbsp;true mirror, render a&nbsp;second view from behind the mirror.</p><button class="fx-try" type="button" data-preset="fade">Show me</button></li>
+            <li><p><strong class="lead">Keep contact shadows short.</strong> Look just to the right of each foot. Even a&nbsp;small shadow tells you the light comes from the left. Use a&nbsp;shadow map for the long cast.</p><button class="fx-try" type="button" data-preset="contact">Show me</button></li>
+          </ol>
+        </div>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">4</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">A&nbsp;dirty halo.</strong> Reach too far and the columns darken floor pixels well behind them. The dark border follows their silhouettes even where there’s no contact.</p><button class="fx-try" type="button" data-preset="halo">Show me</button></li>
+            <li><p><strong class="lead">A&nbsp;hard cut in the floor.</strong> The tallest columns still have room in the reflection. Their tips vanish anyway. Drag down to bring the missing pixels back.</p><button class="fx-try" type="button" data-preset="cut">Show me</button></li>
+            <li><p><strong class="lead">Steps that skip the light.</strong> A&nbsp;single step can jump right over a&nbsp;short column. Pause and raise Ray steps to fill the gaps in the reflection.</p><button class="fx-try" type="button" data-preset="skip">Show me</button></li>
+            <li><p><strong class="lead">Too far with too few steps.</strong> Stretch the same twelve tests over a&nbsp;long shadow and you can see the gaps between them. Look at the ragged ends on the right.</p><button class="fx-try" type="button" data-preset="long">Show me</button></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section" id="how">
+      <h2 class="fx-h">What’s going on</h2>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+          <p>Pause and pick the tallest column. Find its bright tip in the floor. Now drag the original past the top of the frame. Its reflection loses the tip too, because the floor was borrowing those pixels.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the camera keeps</h3>
+          <p>Imagine a&nbsp;stack of pictures that line up exactly. One records how far away the nearest surface is at each pixel, another which way it faces (its <strong>normal</strong>). Others can hold the surface colour, roughness or other material properties. Together these make a&nbsp;geometry buffer, or <strong>G-buffer</strong>.</p>
+          <p>With depth and the camera settings you can put each pixel back in&nbsp;3D. You also have the lit colour image. What you don’t have here is a&nbsp;second layer behind the first, or anything beyond the frame.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">How much sky can the gap see?</h3>
+          <p>Out on the floor, soft light can arrive from almost anywhere above you. At the foot of a&nbsp;column, much of that view is blocked. <strong>Screen-space ambient occlusion</strong> (SSAO) estimates how much by testing points in a&nbsp;half-ball facing out of the surface.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">q_i=p+\knob{radius}{R}\,h_i</div><p>Centre the hemisphere on the surface point <span class="tex">p</span>. Each offset <span class="tex">h_i</span> has length at most one and points into the outward half.</p></div>
+            <div class="fx-eq"><div class="tex-d">D(\pi(q_i))+\knob{bias}{b} &lt; z(q_i)</div><p>Project a&nbsp;test point onto the picture. If the camera saw something closer by more than the bias, count a&nbsp;blocker. A&nbsp;small bias keeps a&nbsp;surface from shading itself by mistake.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">O=\frac{1}{\knob{samples}{N}}\sum_i w_i\,[\text{blocked}_i]</div><p>Each blocked sample votes one, the rest zero. Give large depth jumps less weight. Otherwise a&nbsp;column can cast a&nbsp;dark halo on a&nbsp;distant patch of floor just because their pixels sit side by side.</p></div>
+          </div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Where does the floor see the tip?</h3>
+          <p>Follow the viewing direction <span class="tex">v</span> to the floor. Flip the part pointing into the floor and keep the part travelling along it. That gives the reflected direction <span class="tex">r</span>.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">r=v-2(v\cdot n)n</div><p>The unit normal <span class="tex">n</span> points straight up here.</p></div>
+            <div class="fx-eq"><div class="tex-d">q(t)=p+t\,r</div><p>Walk along that direction, projecting each stop back onto the screen. Compare its depth with the depth you saved there.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">0\le z(q)-D(\pi(q))\le\knob{thickness}{T}</div><p>Accept a&nbsp;hit just behind the visible surface. The thickness is a&nbsp;guess because the camera never measured the far side.</p></div>
+          </div>
+          <p>Taking these steps is called <strong>ray marching</strong>. For a&nbsp;<strong>screen-space reflection</strong> (SSR), borrow the lit colour at the hit. For a&nbsp;<strong>screen-space shadow</strong>, walk towards the light instead. A&nbsp;hit means something stands in the way.</p>
+          <p>At the edge of the picture there’s no depth left to test. A&nbsp;reflection can end halfway across the floor, a&nbsp;shadow can vanish and a&nbsp;gap can get brighter as it loses votes. More steps won’t bring those pixels back. A&nbsp;reflection probe, a&nbsp;separate view of the surroundings, can fill in missing colour.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p>The first pass draws cylinders and a&nbsp;plane. The glow and metal highlights are painted with gradients. Turn Effects off to see this layer alone. The next pass gets two textures. One holds lit colour and a&nbsp;shading weight. The other holds depth and the surface normal. All three effects use those pixels, with no access to the cylinders themselves.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">\pi_y=0.48+\frac{\knob{pan}{P}}{100}+cY+sZ,\quad z=cZ-sY</div><p>The camera looks slightly down. Its rays are parallel, so objects keep their size as they move away. This is an&nbsp;orthographic view. <span class="tex">Y</span> points up, <span class="tex">Z</span> goes away along the floor, <span class="tex">s=0.4</span> and <span class="tex">c=\sqrt{1-s^2}</span>. One unit spans the frame height.</p></div>
+            <div class="fx-eq"><div class="tex-d">w_i=1-\operatorname{smoothstep}(\knob{radius}{R},2\knob{radius}{R},|D_i-z(p)|)</div><p>Rotate the sample pattern at each pixel. Give nearby blockers a&nbsp;full vote, distant ones less and off-screen samples zero.</p></div>
+            <div class="fx-eq"><div class="tex-d">t_j=1.25\,j/\knob{steps}{K}</div><p>Start reflections on the floor. If a&nbsp;step goes behind a&nbsp;column or past the end of its visible side, halve that interval five times to narrow down the crossing. Only keep hits on the side, inside the frame and within the thickness limit.</p></div>
+            <div class="fx-eq"><div class="tex-d">F=\operatorname{smoothstep}(0,\knob{fade}{E}/100,d)</div><p>Fade the hit by its distance <span class="tex">d</span> to the nearest screen edge, in fractions of the frame height. At zero fade keep the whole hit. This can soften the cut. It can’t recover the missing colour.</p></div>
+            <div class="fx-eq"><div class="tex-d">A=\min(0.95,\knob{strength}{a}\,O)</div><p>Scale the blocked fraction and cap the loss at 95%. This is an&nbsp;art model. It darkens the painted colour instead of separating direct and indirect light.</p></div>
+            <div class="fx-eq"><div class="tex-d">t_j=j\knob{reach}{L}/12,\quad S=0.76-0.54\,j/12</div><p>Take up to twelve steps towards the light from each floor pixel. Stop at the first step with a&nbsp;column side between zero and 0.055 units in front of it. A&nbsp;miss gives zero shadow.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">C_{\rm floor}=C_0\,\overline{(1-A)(1-S)}+\knob{gain}{g}\,B_{\knob{blur}{w}}(F\,f(t)\,C_{\rm hit})</div><p>Soften the shading and the reflection separately. Add the reflection only to the floor. On the columns, reduce the shading near the glowing tips so they stay bright.</p></div>
+          </div>
+          <dl class="fx-where">
+            <div><dt class="tex">D_i</dt><dd>Depth at the projected sample <span class="tex">\pi(q_i)</span>. Larger values are farther from the camera.</dd></div>
+            <div><dt class="tex">S</dt><dd>Contact shadow loss. The light is above and to the left, slightly behind the columns.</dd></div>
+            <div><dt class="tex">f(t)</dt><dd>Reflection falloff, <span class="tex">e^{-0.8t}</span>. The longer the ray travels, the dimmer the copy.</dd></div>
+            <div><dt class="tex">B_w</dt><dd>A&nbsp;soft filter, wider vertically than horizontally. The <button class="fx-var" type="button" data-knob="blur">blur</button> is measured at a&nbsp;frame height of 460&nbsp;px and scales with the picture.</dd></div>
+            <div><dt>Knobs</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="radius">R radius</button><button class="fx-var" type="button" data-knob="samples">N samples</button><button class="fx-var" type="button" data-knob="steps">K steps</button><button class="fx-var" type="button" data-knob="fade">E edge fade</button><button class="fx-var" type="button" data-knob="pan">P framing</button></dd></div>
+          </dl>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fx-section" id="sources">
+      <h2 class="fx-h">Sources</h2>
+      <ol class="fx-refs">
+        <li><a href="https://learnopengl.com/Advanced-Lighting/Deferred-Shading" target="_blank" rel="noopener">Joey de Vries, Deferred Shading</a><span class="fx-src-host">LearnOpenGL</span><p>How a&nbsp;G-buffer stores surface positions, normals and material colours.</p></li>
+        <li><a href="https://learnopengl.com/Advanced-Lighting/SSAO" target="_blank" rel="noopener">Joey de Vries, SSAO</a><span class="fx-src-host">LearnOpenGL</span><p>Normal-oriented hemisphere samples, depth bias and the range check that limits halos.</p></li>
+        <li><a href="https://jcgt.org/published/0003/04/04/paper.pdf" target="_blank" rel="noopener">McGuire &amp; Mara, Efficient GPU Screen-Space Ray Tracing</a><span class="fx-src-host">JCGT, 2014</span><p>Depth tests, finite thickness and a&nbsp;more efficient alternative to the fixed steps used here.</p></li>
+        <li><a href="https://dev.epicgames.com/documentation/en-us/unreal-engine/contact-shadows-in-unreal-engine" target="_blank" rel="noopener">Contact Shadows</a><span class="fx-src-host">Epic Games</span><p>Marching through scene depth towards a&nbsp;light to test for a&nbsp;blocker.</p></li>
+        <li><a href="https://docs.godotengine.org/en/4.6/tutorials/3d/environment_and_post_processing.html" target="_blank" rel="noopener">Environment and post-processing</a><span class="fx-src-host">Godot 4.6</span><p>Where screen-space reflections work and how other reflection sources can cover off-screen objects.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    Anticipation: absent on purpose, the columns respond as soon as you touch them.
+    Attack and recovery: present, quick lift followed by a softer spring return.
+    Z axis: present, the wave carries the columns towards and away from the viewer.
+    Material change: present, the depth tests change the floor and the metal between the lights.
+    Secondary motion: present, a short wave trails the pointer and settles behind it.
+    Falloff: present, distant columns lift less and long reflections dim.
+    Size: n/a, each actuator moves the same mass through a different stroke.
+    Alive: present, independent spring states follow travelling waves with drifting phases.
+    Impact: absent on purpose, the columns glide without striking the floor.
+  --> */
+  (() => {
+    const KNOBS = [
+      { id: 'radius', sym: 'R', label: 'AO radius', min: 0.01, max: 0.65, step: 0.005, value: 0.075, unit: ' u',
+        does: 'How far a neighbour can darken a surface.', cause: 'One column is 0.043 units wide. Start within a couple of widths.' },
+      { id: 'strength', sym: 'a', label: 'AO strength', min: 0, max: 5, step: 0.05, value: 1.65, unit: '',
+        does: 'Deepens the gaps between columns.', cause: 'This sets how much of the soft fill light a blocker can take away.' },
+      { id: 'bias', sym: 'b', label: 'Depth bias', min: 0, max: 0.03, step: 0.001, value: 0.004, unit: ' u',
+        does: 'Ignores tiny differences in depth.', cause: 'Nearby pixels can be different distances away even on a flat floor.' },
+      { id: 'samples', sym: 'N', label: 'AO samples', min: 2, max: 32, step: 1, value: 16, unit: '',
+        does: 'More tests give a steadier estimate.', cause: 'A few directions can all happen to point into the same gap.' },
+      { id: 'gain', sym: 'g', label: 'Reflection strength', min: 0, max: 1.5, step: 0.01, value: 0.8, unit: '',
+        does: 'Sets the brightness of the reflected light.', cause: 'A polished floor returns more of the image than a dull one.' },
+      { id: 'blur', sym: 'w', label: 'Reflection blur', min: 0, max: 10, step: 0.25, value: 2, unit: ' px',
+        does: 'Softens the reflected edges.', cause: 'Tiny variations in the surface angle scatter the light.' },
+      { id: 'steps', sym: 'K', label: 'Ray steps', min: 4, max: 64, step: 1, value: 40, unit: '',
+        does: 'Divides the same ray into shorter steps.', cause: 'The gap between tests decides which thin details you can miss.' },
+      { id: 'thickness', sym: 'T', label: 'Hit thickness', min: 0.0001, max: 0.01, step: 0.0001, value: 0.004, unit: ' u',
+        does: 'Sets how far behind a surface still counts as a hit.', cause: 'Each pixel gives you the front of a column. Its depth behind that is unknown.' },
+      { id: 'fade', sym: 'E', label: 'Edge fade', min: 0, max: 25, step: 1, value: 7, unit: ' %',
+        does: 'Dims reflections sourced near the frame edge.', cause: 'The closer a hit is to the edge, the sooner a small camera move can lose it.' },
+      { id: 'reach', sym: 'L', label: 'Shadow reach', min: 0.01, max: 0.65, step: 0.01, value: 0.1, unit: ' u',
+        does: 'How far to look towards the light.', cause: 'Short rays find local contact. Longer ones need more steps to catch the same detail.' },
+      { id: 'pan', sym: 'P', label: 'Framing', min: -10, max: 36, step: 0.5, value: 0, unit: ' %',
+        does: 'Moves the picture up. Try 30% with edge fade at zero.', cause: 'A mirror can see past the camera’s edge. The colour buffer ends there.' },
+    ];
+    const P = {};
+    const demo = document.getElementById('demo');
+    const embed = document.documentElement.classList.contains('fx-embed');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const playBtn = document.getElementById('play');
+    const knobsEl = document.getElementById('knobs');
+    const showing = document.getElementById('showing');
+    let playing = !reduced.matches, preset = null;
+    const allOn = { ao: true, ssr: true, shadows: true };
+    const enabled = { ...allOn };
+    let comparison = null;
+    const labels = { effect: 'Effects', ao: 'SSAO', ssr: 'SSR', shadows: 'Shadows' };
+    function buttons() {
+      for (const [key, label] of Object.entries(labels)) {
+        const btn = document.getElementById(key);
+        const on = key === 'effect' ? Object.values(enabled).some(Boolean) : enabled[key];
+        btn.textContent = label + (on ? ' on' : ' off');
+        btn.setAttribute('aria-pressed', String(on));
+      }
+    }
+    for (const key of Object.keys(labels)) {
+      document.getElementById(key).onclick = () => {
+        clearPreset();
+        if (key === 'effect' && Object.values(enabled).some(Boolean)) {
+          comparison = { ...enabled };
+          for (const name in enabled) enabled[name] = false;
+        } else {
+          if (key === 'effect') Object.assign(enabled, comparison || allOn);
+          else enabled[key] = !enabled[key];
+          comparison = null;
+        }
+        buttons();
+        draw();
+      };
+    }
+    for (const k of KNOBS) {
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.dataset.knob = k.id;
+      row.innerHTML = `<span>${k.label} <i class="fx-sym">${k.sym}</i></span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}"><small class="fx-knob-why"><b>${k.does}</b> ${k.cause}</small>`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      const show = () => { P[k.id] = +input.value; out.textContent = P[k.id] + k.unit; };
+      input.addEventListener('input', () => {
+        show();
+        clearPreset();
+        if (k.id === 'reach') enabled.shadows = true;
+        else if (['radius', 'strength', 'bias', 'samples'].includes(k.id)) enabled.ao = true;
+        else if (k.id !== 'pan') enabled.ssr = true;
+        buttons();
+        draw();
+      });
+      show();
+      k.input = input; k.show = show;
+      knobsEl.append(row);
+    }
+    const K = Object.fromEntries(KNOBS.map(k => [k.id, k]));
+    const setKnob = (id, v) => { K[id].input.value = v; K[id].show(); };
+
+    const PRESETS = {
+      feet:    { good: true, label: 'Ground the feet', knobs: { radius: 0.06, strength: 2, samples: 24 }, off: ['ssr', 'shadows'] },
+      satin:   { good: true, label: 'A soft reflection', knobs: { blur: 3, gain: 0.85 } },
+      fade:    { good: true, label: 'Fade before the edge', knobs: { pan: 30, fade: 10, blur: 1 } },
+      contact: { good: true, label: 'Short contact shadows', knobs: { reach: 0.1 }, off: ['ao', 'ssr'] },
+      halo:    { good: false, label: 'A dirty halo', knobs: { radius: 0.55, strength: 5, samples: 32 }, off: ['ssr', 'shadows'] },
+      cut:     { good: false, label: 'A hard cut', knobs: { pan: 30, fade: 0, blur: 1 } },
+      skip:    { good: false, label: 'Skipped tips', knobs: { steps: 5, blur: 0, gain: 1 } },
+      long:    { good: false, label: 'Long, broken shadows', knobs: { reach: 0.65 }, off: ['ao', 'ssr'] },
+    };
+    function clearPreset() {
+      preset = null;
+      showing.textContent = '';
+      showing.className = 'fx-showing';
+      document.querySelectorAll('.fx-try[aria-pressed="true"]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    }
+    function reset() {
+      clearPreset();
+      for (const k of KNOBS) setKnob(k.id, k.value);
+      comparison = null;
+      Object.assign(enabled, allOn);
+      buttons();
+    }
+    document.querySelectorAll('.fx-try').forEach(btn => btn.addEventListener('click', () => {
+      const id = btn.dataset.preset, pr = PRESETS[id], active = preset === id;
+      reset();
+      if (!active) {
+        for (const [kid, v] of Object.entries(pr.knobs)) setKnob(kid, v);
+        for (const name of pr.off || []) enabled[name] = false;
+        buttons();
+        preset = id;
+        btn.setAttribute('aria-pressed', 'true');
+        showing.textContent = pr.label;
+        showing.className = 'fx-showing is-on ' + (pr.good ? 'is-good' : 'is-bad');
+      }
+      draw();
+      window.fxReveal && window.fxReveal(demo);
+    }));
+    document.getElementById('reset').onclick = () => { reset(); draw(); };
+
+    // WebGL2 writes colour and geometry together, then tests dozens of depths per pixel in parallel.
+    const canvas = document.getElementById('gl');
+    const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false });
+    if (!gl) {
+      demo.querySelector('.fx-demo-note').textContent = 'This demo needs WebGL2.';
+      document.querySelectorAll('.fx-button, .fx-try, .fx-knob input').forEach(el => { el.disabled = true; });
+      return;
+    }
+
+    const VS = `#version 300 es
+    out vec2 uv;
+    void main() {
+      uv = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+      gl_Position = vec4(uv * 2. - 1., 0., 1.);
+    }`;
+    const COMMON = `#version 300 es
+    precision highp float;
+    precision highp sampler2D;
+    in vec2 uv;
+    uniform float aspect, origin;
+    const float s = 0.4, c = 0.916515139;
+    const vec3 view = vec3(0., -s, c);
+    const vec3 up = vec3(0., c, s);
+    float sq(float x) { return x*x; }
+    float bell(float x) { return exp(-x*x); }
+    `;
+    const SCENE = COMMON + `
+    uniform vec2 columns[23];
+    uniform float pixel;
+    layout(location=0) out vec4 lit;
+    layout(location=1) out vec4 geometry;
+    const float pitch = 0.0515, radius = 0.0215;
+
+    void main() {
+      float x = (uv.x - 0.5)*aspect;
+      float y = uv.y - origin;
+      float floorZ = y/s;
+      float depth = c*floorZ;
+      vec3 n = vec3(0., 1., 0.);
+      float weight = 1.;
+      // A single broad pool of light across the floor.
+      float pool = exp(-1.8*x*x - 4.5*floorZ*floorZ);
+      vec3 col = vec3(0.016, 0.019, 0.031) + pool*vec3(0.126, 0.164, 0.225);
+      col += vec3(0.018, 0.035, 0.083)*exp(-sq(x/0.64)-sq((floorZ-0.32)/0.55));
+
+      // Orthographic rays keep x constant. At most one cylinder can cover a pixel.
+      int i = clamp(int(floor(x/pitch+11.5)), 0, 22);
+      float dx = x - float(i-11)*pitch;
+      vec2 rod = columns[i];
+      float top = c*rod.x+s*rod.y;
+      float u = clamp(dx/radius, -1., 1.);
+      float halfChord = radius*sqrt(max(0., 1.-u*u));
+      float front = rod.y-halfChord;
+      float low = s*front, high = top+s*halfChord;
+      float cover = smoothstep(-pixel, pixel, min(radius-abs(dx), min(y-low, high-y)));
+      if (cover > 0.) {
+        float h = (y-low)/c;
+        float gap = max(0., rod.x-h);
+        float cap = smoothstep(-pixel, pixel, c*(h-rod.x));
+        float across = dx/radius;
+        float radial = length(vec2(across, (y-top)/(s*radius)));
+        // Long softbox highlights sweep around dark metal. The band lights the sleeve below it.
+        float light = 0.52+0.48*smoothstep(0.09, 0.35, rod.x);
+        float rim = pow(abs(u), 7.);
+        float stripe = 0.52*bell((u+0.62-rod.y)/0.16) + 0.23*bell((u+0.3)/0.5);
+        float edge = 0.42*bell((u-0.83)/0.09) + 0.48*rim;
+        vec3 metal = vec3(0.038, 0.06, 0.109) + vec3(0.52, 0.67, 0.9)*(stripe+edge);
+        metal *= 0.46+0.54*smoothstep(0., rod.x, h);
+        float sleeve = exp(-gap*15.)*(0.64+0.36*bell(u+0.25));
+        vec3 body = metal + light*vec3(0.012, 0.24, 0.81)*sleeve;
+        body += light*vec3(0.09, 0.66, 0.94)*exp(-gap*45.);
+        body += light*vec3(0.87, 0.77, 0.58)*(1.-smoothstep(0.006, 0.018, gap));
+        vec3 lid = mix(vec3(0.99, 1., 1.), vec3(0.48, 0.82, 1.), smoothstep(0.4, 1., radial));
+        col = mix(col, mix(body, lid, cap), cover);
+        if (cover >= 0.5) {
+          weight = 0.75*smoothstep(0.01, 0.105, gap);
+          n = vec3(u, 0., -halfChord/radius);
+          depth = c*front-s*h;
+          if (h >= rod.x) {
+            n = vec3(0., 1., 0.);
+            depth = (c*y-rod.x)/s;
+          }
+        }
+      }
+      // Tight bloom at the tips and a much wider blue penumbra.
+      float glow = 0.;
+      for (int j=-2; j<=2; ++j) {
+        int k = i+j;
+        if (k<0 || k>22) continue;
+        vec2 other = columns[k];
+        float xx = dx-float(j)*pitch;
+        float yy = y-dot(other, vec2(c,s));
+        float d2 = xx*xx+yy*yy;
+        float power = 0.47+0.65*smoothstep(0.09,0.34,other.x);
+        glow += power*(0.15*exp(-215.*d2) + 0.23*exp(-1160.*d2));
+      }
+      col += vec3(0.1, 0.47, 1.)*glow;
+      lit = vec4(col, weight);
+      // Two bytes of linear depth. The visible cylinder normals have non-positive Z.
+      float code = round((depth+3.)*(65535./6.));
+      geometry = vec4(floor(code/256.)/255., mod(code,256.)/255., n.x*0.5+0.5, n.y);
+    }`;
+
+    const EFFECTS = COMMON + `
+    uniform sampler2D colour, geom;
+    uniform bool doAO, doSSR, doShadow;
+    uniform float radius, strength, bias, thickness, fade, reach;
+    uniform int samples, steps;
+    uniform vec3 kernel[32];
+    out vec4 fx;
+    float unpackDepth(vec4 g) {
+      return dot(g.rg, vec2(256.,1.)*(6./257.))-3.;
+    }
+    bool outside(vec2 q) { return any(lessThan(q,vec2(0.))) || any(greaterThanEqual(q,vec2(1.))); }
+    vec2 projectDelta(vec3 d) { return vec2(d.x/aspect, dot(d,up)); }
+    float ambient(vec2 at, float z, vec3 n) {
+      vec3 tx = n.y > 0.5 ? vec3(1.,0.,0.) : vec3(-n.z,0.,n.x);
+      vec3 ty = cross(n,tx);
+      float angle = 6.2831853*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(0.06711,0.005837))));
+      vec2 a = vec2(cos(angle),sin(angle));
+      mat3 frame = mat3(a.x*tx+a.y*ty, a.x*ty-a.y*tx, n);
+      float blocked = 0.;
+      for (int j=0;j<32;++j) {
+        if (j>=samples) break;
+        vec3 delta = radius*(frame*kernel[j]);
+        vec2 q = at+projectDelta(delta);
+        if (outside(q)) continue;
+        float diff = unpackDepth(textureLod(geom,q,0.))-z;
+        if (diff+bias < dot(delta,view))
+          blocked += 1.-smoothstep(radius,2.*radius,abs(diff));
+      }
+      return min(0.95,strength*blocked/float(samples));
+    }
+
+    // A directional key. A depth discontinuity alone is not enough to cast a shadow.
+    float shadow(vec2 at, float z) {
+      vec3 light = normalize(vec3(-0.87,0.74,0.36));
+      vec2 slope = projectDelta(light);
+      for (int j=1;j<=12;++j) {
+        float fraction = float(j)/12.;
+        float t = fraction*reach;
+        vec2 q = at+t*slope;
+        if (outside(q)) break;
+        vec4 g = textureLod(geom,q,0.);
+        float gap = z+t*dot(light,view)-unpackDepth(g);
+        if (g.a<0.5 && gap>=0. && gap<=0.055) return 0.76-0.54*fraction;
+      }
+      return 0.;
+    }
+
+    // The reflected ray stays in one screen column. Never accept an off-screen hit.
+    vec3 trace(vec2 at, float z) {
+      vec3 r = reflect(view,vec3(0.,1.,0.));
+      float dy = dot(r,up), dz = dot(r,view);
+      float stride = 1.25/float(steps);
+      bool onSide = false;
+      for (int j=1;j<=64;++j) {
+        if (j>steps) break;
+        float t = float(j)*stride;
+        vec2 q = at+vec2(0.,dy*t);
+        if (q.y>=1. && !onSide) break;
+        vec4 g = textureLod(geom,q,0.);
+        bool side = q.y<1. && g.a<0.5;
+        if (side && z+dz*t < unpackDepth(g)) {
+          onSide = true;
+          continue;
+        }
+        if (!side && !onSide) continue;
+        // Refine both a depth crossing and a step that went past the top of
+        // the visible side. Otherwise a coarse step shaves off the bright rim.
+        float lo = t-stride;
+        for (int k=0;k<5;++k) {
+          float mid = (lo+t)*0.5;
+          vec2 probe = at+vec2(0.,dy*mid);
+          vec4 test = textureLod(geom,probe,0.);
+          if (probe.y>=1. || test.a>0.5 || z+dz*mid>=unpackDepth(test)) t = mid;
+          else lo = mid;
+        }
+        q.y = at.y+dy*t;
+        if (q.y>=1.) break;
+        g = textureLod(geom,q,0.);
+        if (g.a>0.5) break;
+        float gap = z+dz*t-unpackDepth(g);
+        if (gap>thickness || gap<0.) break;
+        vec2 dist = min(q,1.-q)*vec2(aspect,1.);
+        float edge = fade>0. ? smoothstep(0.,fade,min(dist.x,dist.y)) : 1.;
+        return textureLod(colour,q,0.).rgb*edge*exp(-0.8*t);
+      }
+      return vec3(0.);
+    }
+    void main() {
+      vec2 size = vec2(textureSize(geom,0));
+      vec2 at = (floor(uv*size)+0.5)/size;
+      vec4 g = textureLod(geom,at,0.);
+      float z = unpackDepth(g);
+      float nx = g.b*2.-1.;
+      vec3 n = g.a>0.5 ? vec3(0.,1.,0.) : vec3(nx,0.,-sqrt(max(0.,1.-nx*nx)));
+      bool floorPixel = textureLod(colour,at,0.).a>0.9;
+      float ao = doAO ? ambient(at,z,n) : 0.;
+      float shade = doShadow && floorPixel ? shadow(at,z) : 0.;
+      vec3 copy = doSSR && floorPixel ? trace(at,z) : vec3(0.);
+      fx = vec4(copy,(1.-ao)*(1.-shade));
+    }`;
+
+    const COMPOSE = COMMON + `
+    uniform sampler2D colour, effects;
+    uniform float gain, blur;
+    out vec4 outColour;
+    void main() {
+      vec4 base = texture(colour,uv);
+      vec4 centre = texture(effects,uv);
+      vec2 px = 1./vec2(textureSize(effects,0));
+      float shade = centre.a*4.;
+      for (int i=0;i<4;++i) {
+        vec2 d = vec2(i%2,i/2)*2.-1.;
+        shade += texture(effects,uv+px*d*1.1).a;
+      }
+      vec3 col = base.rgb*mix(1.,shade*0.125,base.a);
+      if (base.a>0.9 && gain>0.) {
+        vec3 light = centre.rgb*4.;
+        vec2 spread = vec2(0.68/aspect,1.6)*(blur/460.);
+        for (int i=0;i<4;++i) {
+          vec2 d = vec2(i%2,i/2)*2.-1.;
+          light += texture(effects,uv+d*spread*0.62).rgb;
+          vec2 axis = i<2 ? vec2(d.x,0.) : vec2(0.,d.x);
+          light += texture(effects,uv+axis*spread).rgb;
+        }
+        col += gain*light/12.;
+      }
+      outColour = vec4(col,1.);
+    }`;
+
+    function shader(type, source) {
+      const sh = gl.createShader(type);
+      gl.shaderSource(sh, source);
+      gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+      return sh;
+    }
+    const vertex = shader(gl.VERTEX_SHADER, VS);
+    function program(source) {
+      const prog = gl.createProgram();
+      gl.attachShader(prog, vertex);
+      gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, source));
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+      const u = {};
+      for (let i = 0; i < gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS); i++) {
+        const name = gl.getActiveUniform(prog, i).name;
+        u[name.replace('[0]', '')] = gl.getUniformLocation(prog, name);
+      }
+      return { prog, u };
+    }
+    const scene = program(SCENE), post = program(EFFECTS), finish = program(COMPOSE);
+
+    // RGBA8 throughout, including on devices without float render targets.
+    function target(filters) {
+      const fb = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      const textures = filters.map((filter, i) => {
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0+i, gl.TEXTURE_2D, tex, 0);
+        return tex;
+      });
+      gl.drawBuffers(textures.map((_, i) => gl.COLOR_ATTACHMENT0+i));
+      return { fb, textures };
+    }
+    const base = target([gl.LINEAR, gl.NEAREST]), lighting = target([gl.LINEAR]);
+    function allocate(buffer, w, h) {
+      buffer.w = w; buffer.h = h;
+      for (const tex of buffer.textures) {
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      }
+    }
+    function bind(unit, tex) {
+      gl.activeTexture(gl.TEXTURE0+unit);
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+    }
+    function begin(pass, target) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.fb : null);
+      gl.viewport(0, 0, target ? target.w : canvas.width, target ? target.h : canvas.height);
+      gl.useProgram(pass.prog);
+      gl.uniform1f(pass.u.aspect, canvas.width/canvas.height);
+      return pass.u;
+    }
+
+    // Each prefix samples a range of elevations and distances, even with few votes.
+    function hemisphere() {
+      const xyz = new Float32Array(32*3);
+      for (let i = 0; i < 32; i++) {
+        const angle = i*2.39996323;
+        const z = 0.08+0.91*((i*0.41421356+0.24)%1);
+        const radius = 0.17+0.83*((i*0.75487767+0.57)%1);
+        const xy = radius*Math.sqrt(1-z*z);
+        xyz.set([xy*Math.cos(angle), xy*Math.sin(angle), radius*z], i*3);
+      }
+      return xyz;
+    }
+    gl.useProgram(post.prog);
+    gl.uniform3fv(post.u.kernel, hemisphere());
+    gl.uniform1i(post.u.colour, 0);
+    gl.uniform1i(post.u.geom, 1);
+    gl.useProgram(finish.prog);
+    gl.uniform1i(finish.u.colour, 0);
+    gl.uniform1i(finish.u.effects, 2);
+    gl.disable(gl.DITHER);
+
+    let W = 0, H = 0, DPR = 1, time = 0, pointer = null, drag = null;
+    const columns = new Float32Array(46);
+    const springs = Array.from({ length: 23 }, () => ({ lift: 0, velocity: 0 }));
+    function pose(dt, snap = false) {
+      for (let i = 0; i < 23; i++) {
+        const x = (i-11)/11;
+        const m = springs[i];
+        const target = pointer === null ? 0 : Math.exp(-(((x-pointer)*4.3)**2));
+        if (snap) {
+          m.lift = target; m.velocity = 0;
+        } else {
+          const count = Math.ceil(dt*120);
+          for (let j = 0; j < count; j++) {
+            const k = target > m.lift ? 550 : 80;
+            const damping = target > m.lift ? 35 : 11;
+            m.velocity += (k*(target-m.lift)-damping*m.velocity)*dt/count;
+            m.lift += m.velocity*dt/count;
+          }
+        }
+        const phase = 5.7*x-1.38*time+0.6*Math.sin(2.4*x+0.86*time);
+        const swell = (0.5+0.5*Math.cos(phase))**1.55;
+        const envelope = 1-0.53*x*x;
+        const height = 0.085+envelope*(0.042+0.24*swell+0.032*Math.sin(3*x+1.1*time));
+        columns[2*i] = height + (0.407-height)*m.lift;
+        columns[2*i+1] = 0.082*Math.sin(3.9*x-0.84*time+0.6)-0.06*m.lift;
+      }
+    }
+    function draw() {
+      if (!W || !H) return;
+      let u = begin(scene, base);
+      gl.uniform1f(u.origin, 0.48+P.pan/100);
+      gl.uniform1f(u.pixel, 0.63/canvas.height);
+      gl.uniform2fv(u.columns, columns);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      u = begin(post, lighting);
+      bind(0, base.textures[0]);
+      bind(1, base.textures[1]);
+      gl.uniform1i(u.doAO, +enabled.ao);
+      gl.uniform1i(u.doSSR, +enabled.ssr);
+      gl.uniform1i(u.doShadow, +enabled.shadows);
+      gl.uniform1f(u.radius, P.radius);
+      gl.uniform1f(u.strength, P.strength);
+      gl.uniform1f(u.bias, P.bias);
+      gl.uniform1i(u.samples, P.samples);
+      gl.uniform1f(u.reach, P.reach);
+      gl.uniform1f(u.thickness, P.thickness);
+      gl.uniform1f(u.fade, P.fade/100);
+      gl.uniform1i(u.steps, P.steps);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      u = begin(finish, null);
+      bind(2, lighting.textures[0]);
+      gl.uniform1f(u.gain, enabled.ssr ? P.gain : 0);
+      gl.uniform1f(u.blur, P.blur);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    const density = () => Math.min(2, window.devicePixelRatio || 1);
+    function resize() {
+      const r = demo.getBoundingClientRect();
+      W = r.width; H = r.height;
+      if (!W || !H) return;
+      DPR = density();
+      canvas.width = Math.max(1, Math.round(W*DPR));
+      canvas.height = Math.max(1, Math.round(H*DPR));
+      allocate(base, canvas.width, canvas.height);
+      // Keep silhouettes at native resolution. Cap the depth searches near one per CSS pixel.
+      const ratio = Math.min(1, 480/canvas.height);
+      allocate(lighting, Math.max(1, Math.round(canvas.width*ratio)), Math.round(canvas.height*ratio));
+      draw();
+    }
+
+    canvas.style.cursor = 'grab';
+    function point(e) {
+      if (!e.isPrimary || !W) return;
+      if (drag && e.pointerId === drag.id) {
+        const next = drag.pan+100*(drag.y-e.clientY)/H;
+        setKnob('pan', Math.round(next*2)/2);
+        if (preset && P.pan !== drag.pan) clearPreset();
+        if (!playing) draw();
+      }
+      if (playing) pointer = (e.clientX-demo.getBoundingClientRect().left-W/2)/(H*0.5665);
+    }
+    demo.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0) return;
+      demo.setPointerCapture(e.pointerId);
+      drag = { id: e.pointerId, y: e.clientY, pan: P.pan };
+      canvas.style.cursor = 'grabbing';
+      point(e);
+    });
+    demo.addEventListener('pointermove', point);
+    function release(e) {
+      if (!e.isPrimary) return;
+      drag = null;
+      canvas.style.cursor = 'grab';
+      pointer = null;
+    }
+    demo.addEventListener('lostpointercapture', release);
+    demo.addEventListener('pointercancel', release);
+    demo.addEventListener('pointerleave', () => { if (!drag) pointer = null; });
+
+    let raf = 0, last = 0;
+    function frame(now) {
+      const dt = Math.max(0, Math.min(0.05, (now-last)/1000));
+      last = now;
+      time += dt;
+      pose(dt);
+      if (DPR !== density()) resize();
+      else draw();
+      raf = requestAnimationFrame(frame);
+    }
+    function sync() {
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed', String(playing));
+      cancelAnimationFrame(raf);
+      if (playing && !document.hidden) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    }
+    playBtn.onclick = () => { playing = !playing; sync(); };
+    document.addEventListener('visibilitychange', sync);
+    reduced.addEventListener('change', () => {
+      if (reduced.matches) { playing = false; sync(); }
+    });
+    if (embed) window.addEventListener('message', e => {
+      if (e.source !== parent) return;
+      if (e.data?.fx === 'pause') playing = false;
+      else if (e.data?.fx === 'play') playing = true;
+      else return;
+      sync();
+    });
+    pose(0, true);
+    new ResizeObserver(resize).observe(demo);
+    resize();
+    sync();
+  })();
+  </script>
+</body>
+
+</html>

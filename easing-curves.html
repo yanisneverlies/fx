@@ -1,0 +1,772 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Easing curves – fx – Yanis</title>
+  <meta name="description" content="Edit an easing curve and watch the same timing move a dot, a card and a camera." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
+  <style>
+    #cssValue {
+      flex: 1; min-width: 0; padding: 0.4rem 0.65rem;
+      color: var(--soft); background: var(--code-bg); border: 1px solid var(--line);
+      border-radius: 7px; font: 0.8rem/1.6 ui-monospace, monospace;
+    }
+    #cv:focus-visible { outline-offset: -4px; }
+  </style>
+</head>
+
+<body>
+  <main class="fx-shell fx-page">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 20 · Game feel</p>
+    <h1 class="fx-title">Easing curves</h1>
+    <p class="fx-def">An easing curve tells you how far something has moved at each moment. Change the curve and the same trip can feel like a&nbsp;glide, a&nbsp;snap or a&nbsp;bounce.</p>
+
+    <div class="fx-demo" id="demo">
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <canvas id="cv" tabindex="0" role="slider" aria-label="Time through the move" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-describedby="hint"></canvas>
+      <p class="fx-demo-note" id="hint">Drag handles to bend. Drag elsewhere to&nbsp;scrub.</p>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="effect" aria-pressed="true">Effect on</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+    <div class="fx-buttons" id="curves" role="group" aria-label="Easing curve">
+      <button class="fx-button" type="button" data-curve="linear">Linear</button>
+      <button class="fx-button" type="button" data-curve="in">Ease-in</button>
+      <button class="fx-button" type="button" data-curve="out">Ease-out</button>
+      <button class="fx-button" type="button" data-curve="both">Ease-in-out</button>
+      <button class="fx-button" type="button" data-curve="back">Back</button>
+      <button class="fx-button" type="button" data-curve="elastic">Elastic</button>
+      <button class="fx-button" type="button" data-curve="custom">Custom</button>
+    </div>
+    <div class="fx-buttons">
+      <input id="cssValue" readonly aria-label="CSS easing function" />
+      <button class="fx-button" type="button" id="copy" aria-live="polite">Copy CSS</button>
+    </div>
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section" id="cooking">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">4</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Brake where you’ll stop.</strong> The card comes in from the right. Ease-out lets it cross the edge at speed, then slows it down where you’ll read&nbsp;it.</p><button class="fx-try" type="button" data-preset="enter">Show me</button></li>
+            <li><p><strong class="lead">Accelerate out of sight.</strong> Dismiss the card with ease-in. You see it pull away from rest. By the time it would need to brake, it’s already gone.</p><button class="fx-try" type="button" data-preset="leave">Show me</button></li>
+            <li><p><strong class="lead">Keep both ends quiet.</strong> For a&nbsp;camera move between two fixed views, flatten both ends. Put the peak of the blue curve early to leave more time for the glide&nbsp;in.</p><button class="fx-try" type="button" data-preset="glide">Show me</button></li>
+            <li><p><strong class="lead">Give a&nbsp;small mark one overshoot.</strong> Watch the dot just past the end of the rail. Back makes one correction. You can spot it where the blue line dips below zero.</p><button class="fx-try" type="button" data-preset="tick">Show me</button></li>
+          </ol>
+        </div>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Hit the brakes in one frame.</strong> Linear works for a&nbsp;clock hand sweeping round a&nbsp;dial. Give the card that same steady speed and it hits an&nbsp;invisible wall at each end.</p><button class="fx-try" type="button" data-preset="wall">Show me</button></li>
+            <li><p><strong class="lead">Make the whole view bounce.</strong> Switch your attention from the dot to the tunnel. With Elastic, every little correction of the dot sends the camera back through the same rings.</p><button class="fx-try" type="button" data-preset="wobble">Show me</button></li>
+            <li><p><strong class="lead">Squeeze the move into one instant.</strong> Pull the bottom handle far right and the top one far left. The card barely gets going, then crosses the middle so fast you lose track of&nbsp;it.</p><button class="fx-try" type="button" data-preset="rush">Show me</button></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section" id="how">
+      <h2 class="fx-h">What’s going on</h2>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+          <p>One clock moves the dot, slides the card and flies the camera through rings of&nbsp;light. Pick <strong>Linear</strong>, pause and drag to 50%. The dot has covered half the rail. Switch to <strong>Ease-out</strong> at the same instant. It’s already about two thirds of the way there.</p>
+          <p>Read time from left to right. The dotted diagonal is a&nbsp;steady pace. The height of the mint line tells you how far you’ve gone. Its slope gives the velocity, drawn in blue below. A&nbsp;flat stretch on the mint line means stillness. A&nbsp;downhill stretch means you’re going backwards.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">One clock, three distances</h3>
+          <p>Divide the time so far by the duration. Put that fraction through a&nbsp;function, then use the answer to travel from the start to the finish.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">t=\frac{\tau}{\knob{duration}{D}},\qquad p=E(t)</div><p>During a&nbsp;move, time runs from 0 to 1. Progress can go past either end.</p></div>
+            <div class="fx-eq"><div class="tex-d">s=a+(b-a)\,p</div><p>Use pixels for the dot and card, depth for the camera. All three reach their targets together.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">\frac{ds}{d\tau}=\frac{b-a}{\knob{duration}{D}}\,E'(t)</div><p>The blue plot shows <strong>velocity relative to a&nbsp;linear move</strong>. At 2× you cover twice as much ground per second. Double the duration and both speeds halve.</p></div>
+          </div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Four numbers in CSS</h3>
+          <p>In <code>cubic-bezier(x1, y1, x2, y2)</code> the first pair places the handle attached to the start, the second pair the one attached to the finish. The ends stay at <span class="tex">(0,0)</span> and <span class="tex">(1,1)</span>. Both x values must be between 0 and 1, inclusive, so time never runs backwards. The y values are free.</p>
+          <p>To draw the curve, sweep a&nbsp;number <span class="tex">u</span> from 0 to 1. Use the same cubic polynomial for each axis.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq is-long"><div class="tex-d">B(u,a,b)=3(1-u)^2ua+3(1-u)u^2b+u^3</div><p>The first two terms pull towards the handles. The last pulls towards the finish.</p></div>
+            <div class="fx-eq"><div class="tex-d">B(u,\knob{x1}{x_1},\knob{x2}{x_2})=t</div><p>Find the point above the current time. The demo halves the search interval 28 times.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">E(t)=B(u,\knob{y1}{y_1},\knob{y2}{y_2})</div><p>Read its height. Plugging time straight into this second formula would ignore both horizontal handles.</p></div>
+          </div>
+          <p>CSS <code>ease-in-out</code> uses <span class="tex">(0.42,0)</span> and <span class="tex">(0.58,1)</span>. Drag the second ring left. The curve reaches its steepest point earlier, even though the trip still takes the same time.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Beyond a single bend</h3>
+          <p>Robert Penner’s easing equations date back to 2001. They give you families of shapes you can calculate directly. His quadratic ease-in is <span class="tex">t^2</span>. Turn it round for ease-out, <span class="tex">1-(1-t)^2</span>. At half time you’ve covered three quarters. The CSS keyword uses a&nbsp;different curve.</p>
+          <p>Penner’s <strong>Back</strong> goes past the target once. <strong>Elastic</strong> crosses it repeatedly. A&nbsp;single cubic can’t make all those turns. CSS <code>linear()</code> lets you list points and connects them with straight lines.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq is-code"><pre>linear(0, 1.1 60%, 0.98 82%, 1)</pre><p>Go 10% too far by 60% of the time, come back a&nbsp;little short, then land. The keyword <code>linear</code> alone means <code>linear(0, 1)</code>.</p></div>
+          </div>
+          <p>Paste the value from <strong>Copy CSS</strong> into <code>transition-timing-function</code> and set the duration separately. These curves prescribe the whole trip in advance. For a&nbsp;target that moves under your finger, see <a href="spring-vs-ease.html">fx 04 · Spring vs ease</a>.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p>The three Ease buttons use the CSS control points. Back uses an&nbsp;editable cubic with a&nbsp;high second handle. Elastic uses this version of Penner’s ease-out with a&nbsp;cosine that shrinks over time. It’s a&nbsp;timing rule, with no forces to simulate.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">E(t)=1-2^{-\knob{decay}{d}t}\cos\!\left(\frac{2\pi t}{\knob{period}{P}}\right)</div><p>Pin the ends to 0 and 1. Copy CSS samples Elastic at 101 equally spaced times and rounds each height to four decimal places for <code>linear()</code>.</p></div>
+            <div class="fx-eq"><div class="tex-d">E'(t)\approx\frac{E(r)-E(l)}{r-l}</div><p>Measure the slope over a&nbsp;short interval. The blue plot scales to fit the peaks. Its horizontal rule marks zero.</p></div>
+          </div>
+          <p>The plots cover one trip. They hold the last reading during the pause. For the return, swap the endpoints and read the curve forwards again. The dot lights the rail behind it. The card turns as it slides. The camera moves in depth, so nearby rings grow faster than distant ones.</p>
+          <p>For large overshoots the demo shortens the rail and the card’s trip to keep both in view. The entrance and exit examples replay the card at the right edge. <strong>Effect off</strong> keeps the duration and sets progress equal to&nbsp;time.</p>
+          <dl class="fx-where">
+            <div><dt class="tex">\tau,\,D</dt><dd>Elapsed time and <button class="fx-var" type="button" data-knob="duration">duration</button>, both in milliseconds.</dd></div>
+            <div><dt class="tex">l,\,r</dt><dd>Time minus and plus 0.002, clipped to the interval from 0 to 1.</dd></div>
+            <div><dt>Handles</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="x1">x₁ start time</button><button class="fx-var" type="button" data-knob="y1">y₁ start pull</button><button class="fx-var" type="button" data-knob="x2">x₂ end time</button><button class="fx-var" type="button" data-knob="y2">y₂ end pull</button></dd></div>
+            <div><dt>Elastic</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="period">P period</button><button class="fx-var" type="button" data-knob="decay">d decay</button></dd></div>
+          </dl>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fx-section" id="sources">
+      <h2 class="fx-h">Sources</h2>
+      <ol class="fx-refs">
+        <li><a href="https://www.w3.org/TR/css-easing-2/" target="_blank" rel="noopener">CSS Easing Functions Level 2</a><span class="fx-src-host">W3C working draft</span><p>Control points for the CSS keywords, valid x values and how <code>linear()</code> joins stops.</p></li>
+        <li><a href="https://github.com/robertpenner/classic-easing" target="_blank" rel="noopener">Robert Penner, Classic easing</a><span class="fx-src-host">github.com</span><p>Penner’s 2001 families, their normalised inputs and the defaults for Back and Elastic.</p></li>
+        <li><a href="https://m1.material.io/motion/movement.html" target="_blank" rel="noopener">Movement in and out of screen bounds</a><span class="fx-src-host">Material Design</span><p>Why an&nbsp;independent element slows down on entry and speeds up on a&nbsp;permanent exit.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    Anticipation: present on demand, drag the first handle below zero for a windup.
+    Attack and recovery: present, the default peaks early and brakes over a longer stretch.
+    Z axis: present, a moving camera projects hoops at different depths.
+    Material change: present, the dot lights the rail and the card catches a moving reflection.
+    Secondary motion: present, short-lived points of light drift off the dot.
+    Falloff: present, distant hoops move less and fade into haze.
+    Size: absent on purpose, all three subjects must follow exactly the same timing.
+    Alive: present, the light trail evolves independently of the repeatable timing curve.
+    Impact: n/a, no collisions to shake the frame.
+  --> */
+  (() => {
+    // Canvas 2D draws both plots and the projected rings with paths and gradients alone.
+    const $ = id => document.getElementById(id);
+    const demo = $('demo'), canvas = $('cv'), ctx = canvas.getContext('2d', { alpha: false });
+    const embed = document.documentElement.classList.contains('fx-embed');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const playBtn = $('play'), effectBtn = $('effect'), showing = $('showing');
+    const curveButtons = document.querySelectorAll('[data-curve]');
+    const tips = document.querySelectorAll('.fx-try');
+    const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
+    const TAU = 2 * Math.PI;
+    const KNOBS = [
+      { id: 'x1', sym: 'x₁', label: 'Start time', min: 0, max: 1, step: 0.01, value: 0.36, unit: '',
+        does: 'Pull the first handle right to delay the climb.', cause: 'For a&nbsp;fixed positive height, a&nbsp;longer run gives a&nbsp;shallower starting slope.' },
+      { id: 'y1', sym: 'y₁', label: 'Start pull', min: -0.6, max: 1.6, step: 0.01, value: 0, unit: '',
+        does: 'Lift to launch faster. Drop below zero to wind up.', cause: 'A&nbsp;negative first slope sends the dot the wrong way before it sets off.' },
+      { id: 'x2', sym: 'x₂', label: 'End time', min: 0, max: 1, step: 0.01, value: 0.2, unit: '',
+        does: 'Pull the second handle left to start braking earlier.', cause: 'With its height at 1, this stretches the flat approach to the finish.' },
+      { id: 'y2', sym: 'y₂', label: 'End pull', min: -0.6, max: 1.6, step: 0.01, value: 1, unit: '',
+        does: 'Lift above 1 to go past the target.', cause: 'The curve has to come back down to finish at&nbsp;1.' },
+      { id: 'period', sym: 'P', label: 'Elastic period', min: 0.18, max: 0.8, step: 0.01, value: 0.3, unit: '',
+        does: 'Turn down for more bounces.', cause: 'Moving either Elastic slider selects Elastic. At 0.3, one cycle takes 30% of the move.' },
+      { id: 'decay', sym: 'd', label: 'Elastic decay', min: 7, max: 16, step: 0.5, value: 10, unit: '',
+        does: 'Turn up to settle sooner.', cause: 'How many times the bounce envelope halves over the whole move.' },
+      { id: 'duration', sym: 'D', label: 'Duration', min: 150, max: 3000, step: 10, value: 1280, unit: ' ms',
+        does: 'Time for one trip, excluding the hold at the end.', cause: 'Give the camera time to travel. Try a&nbsp;shorter trip for a&nbsp;button.' }
+    ];
+    const P = {}, K = Object.fromEntries(KNOBS.map(k => [k.id, k]));
+    const handles = ['x1', 'y1', 'x2', 'y2'];
+    const curves = {
+      linear: [0.33, 0.33, 0.67, 0.67],
+      in: [0.42, 0, 1, 1],
+      out: [0, 0, 0.58, 1],
+      both: [0.42, 0, 0.58, 1],
+      back: [0.32, 0.91, 0.48, 1.36],
+      custom: handles.map(id => K[id].value)
+    };
+    const PRESETS = {
+      enter:  { good: true, label: 'Brake on entry', curve: 'out', knobs: { duration: 580 } },
+      leave:  { good: true, label: 'Accelerate out', curve: 'in', knobs: { duration: 460 } },
+      glide:  { good: true, label: 'Camera glide', curve: 'custom', knobs: { duration: 1740 } },
+      tick:   { good: true, label: 'One overshoot', curve: 'back', knobs: { duration: 820 } },
+      wall:   { good: false, label: 'Hard stop', curve: 'linear', knobs: { duration: 560 } },
+      wobble: { good: false, label: 'Camera bounce', curve: 'elastic', knobs: { period: 0.26, decay: 7, duration: 1850 } },
+      rush:   { good: false, label: 'Sudden jump', curve: 'custom', knobs: { x1: 0.96, x2: 0.04, duration: 1340 } }
+    };
+    let curve = 'custom', preset = null, enabled = true, playing = !reduced.matches;
+    let phase = 0.32, reverse = false, drag = null;
+    for (const k of KNOBS) {
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.dataset.knob = k.id;
+      row.innerHTML = '<span>' + k.label + ' <i class="fx-sym">' + k.sym + '</i></span><output></output>' +
+        '<input type="range" min="' + k.min + '" max="' + k.max + '" step="' + k.step + '" value="' + k.value + '">' +
+        '<small class="fx-knob-why"><b>' + k.does + '</b> ' + k.cause + '</small>';
+      k.input = row.querySelector('input');
+      const out = row.querySelector('output');
+      k.show = () => { P[k.id] = +k.input.value; out.textContent = P[k.id] + k.unit; };
+      k.input.addEventListener('input', () => {
+        k.show();
+        if (handles.includes(k.id)) editHandles();
+        else if (k.id !== 'duration') curve = 'elastic';
+        change();
+      });
+      k.show();
+      $('knobs').append(row);
+    }
+    function setKnob(id, v) {
+      K[id].input.value = v;
+      K[id].show();
+    }
+    function editHandles() {
+      curve = 'custom';
+      curves.custom = handles.map(id => P[id]);
+    }
+    function select(name) {
+      curve = name;
+      if (name !== 'elastic') handles.forEach((id, i) => setKnob(id, curves[name][i]));
+    }
+
+    // ------------------------------------------------------------- timing
+    function cubic(u, a, b) {
+      const w = 1 - u;
+      return 3 * w * u * (w * a + u * b) + u * u * u;
+    }
+    function ease(t) {
+      if (!enabled || curve === 'linear' || t === 0 || t === 1) return t;
+      if (curve === 'elastic') return 1 - 2 ** (-P.decay * t) * Math.cos(TAU * t / P.period);
+      let lo = 0, hi = 1;
+      // Bisection also works for a vertical tangent where Newton's method can stall.
+      for (let i = 0; i < 28; i++) {
+        const u = (lo + hi) / 2;
+        if (cubic(u, P.x1, P.x2) < t) lo = u;
+        else hi = u;
+      }
+      return cubic((lo + hi) / 2, P.y1, P.y2);
+    }
+    function velocity(t) {
+      const l = Math.max(0, t - 0.002), r = Math.min(1, t + 0.002);
+      return (ease(r) - ease(l)) / (r - l);
+    }
+    function cssValue() {
+      if (!enabled || curve === 'linear') return 'linear';
+      if (curve === 'elastic') {
+        const stops = Array.from({ length: 101 }, (_, i) => +ease(i / 100).toFixed(4));
+        return 'linear(' + stops.join(', ') + ')';
+      }
+      return 'cubic-bezier(' + handles.map(id => P[id]).join(', ') + ')';
+    }
+    const hold = () => preset === 'enter' || preset === 'leave' ? 600 : 210;
+    let W = 0, H = 0, DPR = 1;
+    let plot, reach = 1, copyTimer;
+    const dots = [];
+    function update() {
+      dots.length = 0;
+      effectBtn.setAttribute('aria-pressed', String(enabled));
+      effectBtn.textContent = enabled ? 'Effect on' : 'Effect off · linear';
+      for (const btn of curveButtons) btn.setAttribute('aria-pressed', String(enabled && btn.dataset.curve === curve));
+      for (const btn of tips) btn.setAttribute('aria-pressed', String(btn.dataset.preset === preset));
+      const pr = PRESETS[preset];
+      showing.textContent = pr && enabled ? pr.label : '';
+      showing.className = 'fx-showing' + (pr && enabled ? ' is-on ' + (pr.good ? 'is-good' : 'is-bad') : '');
+      $('hint').innerHTML = !enabled ? 'Linear timing. Drag to&nbsp;scrub.' : curve === 'elastic'
+        ? 'Drag to scrub. Try the Elastic sliders below.'
+        : 'Drag handles to bend. Drag elsewhere to&nbsp;scrub.';
+      $('cssValue').value = cssValue();
+      clearTimeout(copyTimer);
+      $('copy').textContent = 'Copy CSS';
+      buildPlot();
+      draw();
+    }
+    function change() {
+      preset = null;
+      enabled = true;
+      phase = clamp(phase);
+      update();
+    }
+    function reset(id = null) {
+      for (const k of KNOBS) setKnob(k.id, k.value);
+      curves.custom = handles.map(key => P[key]);
+      enabled = true;
+      preset = id;
+      const pr = PRESETS[id];
+      select(pr ? pr.curve : 'custom');
+      if (pr) {
+        for (const [key, v] of Object.entries(pr.knobs)) setKnob(key, v);
+        if (curve === 'custom') editHandles();
+      }
+      reverse = false;
+      phase = playing && pr ? 0 : ({ tick: 0.68, wobble: 0.12, rush: 0.5, enter: 0.6, leave: 0.6 }[id] ?? 0.32);
+      update();
+    }
+    for (const btn of tips) btn.addEventListener('click', () => {
+      reset(preset === btn.dataset.preset ? null : btn.dataset.preset);
+      window.fxReveal?.(demo);
+    });
+    for (const btn of curveButtons) btn.onclick = () => {
+      select(btn.dataset.curve);
+      if (playing) phase = 0;
+      change();
+    };
+    $('reset').onclick = () => reset();
+    effectBtn.onclick = () => { enabled = !enabled; update(); };
+    $('copy').onclick = async () => {
+      const input = $('cssValue'), value = input.value;
+      try {
+        await navigator.clipboard.writeText(value);
+        if (value !== input.value) return;
+        $('copy').textContent = 'Copied';
+      } catch {
+        input.focus();
+        input.select();
+        $('copy').textContent = 'Copy selection';
+      }
+      clearTimeout(copyTimer);
+      copyTimer = setTimeout(() => { $('copy').textContent = 'Copy CSS'; }, 1800);
+    };
+
+    // ------------------------------------------------------------- drawing
+    const mint = '83,255,206', blue = '93,160,255';
+    const tint = (rgb, a) => 'rgba(' + rgb + ',' + a + ')';
+    const px = v => Math.max(0.8, W * v / 736);
+    function gradient(x, y, X, Y, stops) {
+      const g = ctx.createLinearGradient(x, y, X, Y);
+      for (const [pos, colour] of stops) g.addColorStop(pos, colour);
+      return g;
+    }
+    function glow(x, y, w, h, rgb, alpha) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(w, h);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      g.addColorStop(0, tint(rgb, alpha));
+      g.addColorStop(0.38, tint(rgb, alpha * 0.33));
+      g.addColorStop(1, tint(rgb, 0));
+      ctx.fillStyle = g;
+      ctx.fillRect(-1, -1, 2, 2);
+      ctx.restore();
+    }
+    function disc(x, y, radius, fill, stroke, width) {
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, TAU);
+      ctx.fillStyle = fill;
+      ctx.fill();
+      if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = width;
+        ctx.stroke();
+      }
+    }
+    function stroke(path, colour, width) {
+      ctx.strokeStyle = colour;
+      ctx.lineWidth = width;
+      ctx.stroke(path);
+    }
+    function line(x, y, X, Y, colour, width = px(1)) {
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(X, Y);
+      ctx.strokeStyle = colour;
+      ctx.lineWidth = width;
+      ctx.stroke();
+    }
+    function lamp(x, y, radius, rgb) {
+      glow(x, y, radius * 8, radius * 8, rgb, 0.32);
+      glow(x, y, radius * 3, radius * 3, rgb, 0.95);
+      disc(x, y, radius, '#f5fffd', tint(rgb, 0.95), px(1.6));
+    }
+
+    // Resample only on edits and resize. Both traces use the same time axis.
+    function buildPlot() {
+      if (!W || !H) return;
+      const x = W * 0.06, w = W * 0.4;
+      const editable = enabled && curve !== 'elastic';
+      const n = 500;
+      const positions = [], speeds = [];
+      for (let i = 0; i <= n; i++) {
+        positions.push(ease(i / n));
+        speeds.push(velocity(i / n));
+      }
+      const low = Math.min(...positions), high = Math.max(...positions);
+      // Keep the same journey when comparing an overshooting curve with linear.
+      if (enabled) reach = Math.max(1, 2 * high - 1, 1 - 2 * low);
+      const top = Math.max(high, editable ? P.y1 : 1, editable ? P.y2 : 1);
+      const bottom = Math.min(low, editable ? P.y1 : 0, editable ? P.y2 : 0);
+      const ceiling = Math.max(1.5, ...speeds), floor = Math.min(0, ...speeds);
+      // Keep the handles clear of the preset badge and the note on small screens.
+      const yTop = preset && enabled ? Math.max(52, H * 0.17) : H * 0.17;
+      const yEnd = embed ? H * 0.83 : Math.min(H * 0.83, H - 34);
+      const unit = (H * 0.53 - yTop) / (top - bottom);
+      const Y = p => H * 0.53 - unit * (p - bottom);
+      const V = v => yEnd - (yEnd - H * 0.68) * (v - floor) / (ceiling - floor);
+      function trace(values, project) {
+        const path = new Path2D();
+        path.moveTo(x, project(values[0]));
+        for (let i = 1; i <= n; i++) path.lineTo(x + w * i / n, project(values[i]));
+        return path;
+      }
+      const control = editable ? [1, 2].map(i => ({
+        i, x: x + w * P['x' + i], y: Y(P['y' + i])
+      })) : [];
+      plot = { x, w, unit, Y, V, yTop, yEnd, control, position: trace(positions, Y), speed: trace(speeds, V) };
+    }
+    function chart(t, p, v) {
+      const { x, w, Y, V, yTop, yEnd, control, position, speed } = plot;
+      const X = x + t * w, end = x + w;
+      const font = clamp(W * 0.016, 9, 14);
+      ctx.font = '500 ' + font + 'px Inter, system-ui, sans-serif';
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+      if (!preset || !enabled) {
+        const i = drag?.i;
+        ctx.fillStyle = '#acbabb';
+        ctx.fillText(i ? K['x' + i].sym + '  ' + P['x' + i].toFixed(2) : 'Time ' + Math.round(t * 100) + '%', x, H * 0.08, w * 0.43);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#91ffdc';
+        ctx.fillText(i ? K['y' + i].sym + '  ' + P['y' + i].toFixed(2) : 'Progress ' + Math.round(p * 100) + '%', end, H * 0.08, w * 0.56);
+      }
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#92beff';
+      ctx.fillText('Velocity', x, H * 0.61);
+      ctx.textAlign = 'right';
+      ctx.fillText((Math.abs(v) < 0.005 ? 0 : v).toFixed(2) + '×', end, H * 0.61);
+
+      for (let i = 0; i <= 4; i++) {
+        const a = i / 4, b = x + w * a;
+        const rule = i % 4 ? '#e1f5ff0f' : '#e1f5ff21';
+        line(b, Y(1), b, Y(0), rule);
+        line(x, Y(a), end, Y(a), rule);
+        line(b, H * 0.68, b, yEnd, rule);
+      }
+      line(x, V(0), end, V(0), '#c1dbff54');
+      ctx.setLineDash([px(3), px(5)]);
+      line(x, Y(0), end, Y(1), '#b4d2ea47');
+      ctx.setLineDash([]);
+      line(X, yTop - H * 0.02, X, H * 0.55, '#eaffff4d');
+      line(X, H * 0.66, X, yEnd + H * 0.02, '#eaffff4d');
+
+      const area = new Path2D(speed);
+      area.lineTo(end, V(0));
+      area.lineTo(x, V(0));
+      area.closePath();
+      ctx.fillStyle = gradient(x, H * 0.68, x, yEnd, [[0, '#377fff5c'], [1, '#377fff0e']]);
+      ctx.fill(area);
+      stroke(speed, '#428bff26', px(6));
+      stroke(speed, '#73acff', Math.max(1.35, px(2)));
+      lamp(X, V(v), Math.max(2.4, px(3.7)), blue);
+
+      for (const point of control) {
+        const a = point.i - 1;
+        line(x + a * w, Y(a), point.x, point.y, '#d8eeffa6', px(1.45));
+      }
+      stroke(position, '#1fffb509', px(26));
+      stroke(position, '#1fffb518', px(9));
+      stroke(position, '#64f4c8', Math.max(2, px(3.2)));
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, X, H);
+      ctx.clip();
+      stroke(position, '#bcffec', Math.max(1, px(1.9)));
+      ctx.restore();
+      for (const a of [0, 1]) disc(x + a * w, Y(a), px(3.8), '#cafff1');
+      lamp(X, Y(p), Math.max(4, px(6.5)), mint);
+      for (const point of control) {
+        const hot = point.i === (drag?.i ?? hover);
+        const radius = Math.max(5, px(7.5)) * (hot ? 1.24 : 1);
+        if (hot) glow(point.x, point.y, radius * 3, radius * 3, mint, 0.48);
+        disc(point.x, point.y, radius, hot ? '#246453' : '#122526', '#defff6', Math.max(1.4, px(2)));
+      }
+    }
+
+    // A luminous bead. Sample its recent path so even a paused scrub has the right tail.
+    function offset(progress) {
+      return (reverse ? 0.5 - progress : progress - 0.5);
+    }
+    function beadX(progress) {
+      return W * (0.752 + offset(progress) * Math.min(0.325, 0.394 / reach));
+    }
+    function rail(p, motion) {
+      const y = H * 0.18, x = beadX(p), r = Math.max(5, H * 0.022);
+      const a = beadX(0), b = beadX(1);
+      line(a, y, b, y, '#a7f9e337', px(2.2));
+      for (let i = 0; i <= 20; i++) {
+        const X = a + (b - a) * i / 20;
+        const light = Math.exp(-(((X - x) / (0.06 * W)) ** 2));
+        const h = H * (i % 5 ? 0.005 : 0.012);
+        line(X, y - h, X, y + h, tint('191,255,237', 0.24 + light * 0.7));
+      }
+      for (const X of [a, b]) disc(X, y, r * 0.51, '#0e2925', '#99e9cf', px(1.2));
+      const tail = beadX(ease(clamp(phase - 115 / P.duration)));
+      if (Math.abs(x - tail) > 1) {
+        const beam = gradient(tail, y, x, y, [[0, '#33eebb00'], [1, '#84ffdb']]);
+        line(tail, y, x, y, beam, r * 0.48);
+        glow((tail + x) / 2, y, Math.abs(x - tail) * 0.77, r * 2, mint, 0.27);
+      }
+      for (const d of dots) disc(d.x * W, d.y * H, d.r * r, tint(mint, 0.82 * (1 - d.age / d.life)));
+      glow(x, y, W * 0.14, H * 0.107, mint, 0.12 + 0.17 * Math.abs(motion));
+      lamp(x, y, r, mint);
+    }
+    function wake(dt, p, motion) {
+      for (let i = dots.length - 1; i >= 0; i--) {
+        const d = dots[i];
+        d.age += dt;
+        d.y += d.vy * dt;
+        d.x += d.vx * dt;
+        if (d.age >= d.life) dots.splice(i, 1);
+      }
+      if (W && Math.random() < dt * 52 * Math.abs(motion)) {
+        dots.push({ x: beadX(p) / W, y: 0.18, age: 0, life: 0.14 + 0.15 * Math.random(),
+          vx: motion * 0.045, vy: (Math.random() - 0.5) * 0.28, r: 0.08 + Math.random() * 0.086 });
+      }
+    }
+
+    // A thin glass plate. The reflected band crosses its face as it turns.
+    function card(p, motion) {
+      let q = 0.5 + offset(p);
+      const w = W * 0.145, h = w * 0.65;
+      const edge = preset === 'enter' || preset === 'leave';
+      let x = W * (0.752 + offset(p) * Math.min(0.215, 0.275 / reach));
+      const y = H * 0.408;
+      ctx.save();
+      if (edge) {
+        const exit = preset === 'leave';
+        const wait = Math.max(0, (phase - 1) * P.duration);
+        q = wait ? 0 : (exit ? p : 1 - p);
+        motion *= (exit ? 1 : -1) * (reverse ? -1 : 1);
+        x = W * (0.751 + 0.34 * q);
+        // Fade the stationary card during the hold so only one crossing is seen.
+        if (wait) ctx.globalAlpha = exit ? clamp((wait - 230) / 200) : clamp((490 - wait) / 200);
+      }
+      glow(x, y + h * 0.52, w * 0.76, h * 0.23, blue, 0.22);
+      glow(x, y, w, h * 0.93, mint, 0.13);
+      ctx.translate(x, y);
+      ctx.rotate((q - 0.5) * 0.15 + motion * 0.09);
+      ctx.transform(1 - 0.1 * Math.abs(motion), 0, -motion * 0.09, 1, 0, 0);
+      const plate = new Path2D();
+      plate.roundRect(-w / 2, -h / 2, w, h, h * 0.145);
+      ctx.translate(0, px(2.5));
+      stroke(plate, '#335066', px(2.5));
+      ctx.translate(0, -px(2.5));
+      ctx.fillStyle = gradient(-w / 2, -h / 2, w * 0.43, h / 2, [
+        [0, '#8fe9dd'], [0.18, '#27766f'], [0.48, '#113e4a'], [0.76, '#12263c'], [1, '#355a80']
+      ]);
+      ctx.fill(plate);
+      ctx.save();
+      ctx.clip(plate);
+      const shine = (q - 0.5) * w * 0.94;
+      glow(shine, -0.48 * h, w * 0.68, h * 1.3, mint, 0.66);
+      // Closely spaced specular lines describe a single fold in the glass.
+      for (let i = 0; i < 23; i++) {
+        const u = i / 22;
+        const fold = new Path2D();
+        fold.moveTo(-w * 0.55, h * (0.12 + 0.53 * u));
+        fold.bezierCurveTo(-0.05 * w, h * (0.14 - u * 0.54), shine * 0.6, h * (0.85 * u - 0.4),
+          w * 0.55, h * (0.48 - 0.86 * u));
+        stroke(fold, tint(u < 0.5 ? '166,255,231' : '128,197,255', 0.16 + 0.52 * u), px(0.82));
+      }
+      glow(shine, -h * 0.45, w * 0.35, h * 1.12, '222,255,250', 0.28);
+      ctx.restore();
+      stroke(plate, gradient(-w * 0.45, -h / 2, w * 0.45, h / 2, [
+        [0, '#f1fffd'], [0.39, '#84f3d2'], [0.55, '#5988a0'], [1, '#a9dcff']
+      ]), px(1.45));
+      ctx.restore();
+    }
+
+    // Static hoops recede along a winding axis. Project their centres and radii by 1/z.
+    function tunnel(p) {
+      const camera = (0.5 + offset(p)) * 3.8;
+      const x = W * 0.75, y = H * 0.74;
+      glow(x, y, W * 0.25, H * 0.25, blue, 0.16);
+      glow(x, y, W * 0.134, H * 0.123, mint, 0.17);
+      for (let i = 41; i >= -5; i--) {
+        const z = i * 0.47;
+        const depth = z - camera;
+        if (depth < 1 || depth > 12) continue;
+        const a = clamp((depth - 1) / 0.53) * clamp((12 - depth) / 4);
+        const light = a * Math.min(1, 1.8 / depth);
+        const rx = W * 0.194 / depth, ry = H * 0.18 / depth;
+        const X = x + rx * 0.22 * Math.cos(z * 1.04);
+        const Y = y + ry * 0.3 * Math.sin(z * 1.04);
+        const angle = 0.19 * Math.sin(z * 0.74);
+        const hoop = new Path2D();
+        hoop.ellipse(X, Y, rx, ry, angle, 0, TAU);
+        const dx = rx * Math.cos(z * 0.83), dy = ry * Math.sin(z * 0.83);
+        const rim = gradient(X - dx, Y - dy, X + dx, Y + dy, [
+          [0, '#386aff'], [0.27, '#458afa6b'], [0.63, '#58ffda80'], [0.9, '#79ffdb'], [1, '#edffff']
+        ]);
+        ctx.globalAlpha = light * 0.12;
+        stroke(hoop, rim, px(8));
+        ctx.globalAlpha = light;
+        stroke(hoop, rim, Math.max(0.8, px(2.7) / Math.sqrt(depth)));
+      }
+      ctx.globalAlpha = 1;
+    }
+    function draw(dt = 0) {
+      if (!plot || !W || !H) return;
+      const t = clamp(phase), p = ease(t), v = velocity(t);
+      const dir = reverse ? -1 : 1;
+      const motion = phase >= 1 ? 0 : dir * Math.tanh(v * 740 / P.duration);
+      ctx.fillStyle = '#070a10';
+      ctx.fillRect(0, 0, W, H);
+      ctx.lineCap = ctx.lineJoin = 'round';
+      glow(W * 0.3, H * 0.4, W * 0.47, H * 0.68, '28,107,108', 0.12);
+      if (dt) wake(dt, p, motion);
+      chart(t, p, v);
+      rail(p, motion);
+      card(p, motion);
+      tunnel(p);
+      canvas.setAttribute('aria-valuenow', Math.round(t * 100));
+    }
+    function resize() {
+      const rect = demo.getBoundingClientRect();
+      W = rect.width; H = rect.height;
+      if (!W || !H) return;
+      DPR = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.round(W * DPR);
+      canvas.height = Math.round(H * DPR);
+      ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+      buildPlot();
+      draw();
+    }
+
+    // --------------------------------------------------------- interaction
+    let hover = null;
+    function local(e) {
+      const rect = canvas.getBoundingClientRect();
+      return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    }
+    function nearest({ x, y }) {
+      let radius = Math.max(17, px(22)), hit = null;
+      for (const point of plot.control) {
+        const d = Math.hypot(x - point.x, y - point.y);
+        if (d <= radius) { radius = d; hit = point.i; }
+      }
+      return hit;
+    }
+    function scrub(value) {
+      phase = clamp(value);
+      dots.length = 0;
+      draw();
+    }
+    function move({ x, y }) {
+      const { i, start, width, unit, a, b } = drag;
+      if (i) {
+        const X = clamp(a + (x - start.x) / width);
+        const Y = clamp(b - (y - start.y) / unit, K.y1.min, K.y1.max);
+        setKnob('x' + i, Math.round(X * 100) / 100);
+        setKnob('y' + i, Math.round(Y * 100) / 100);
+        editHandles();
+        change();
+      } else {
+        // The plots give absolute time. On the right, drag from the current instant.
+        scrub(a + (x - start.x) / width);
+      }
+    }
+    canvas.style.cursor = 'ew-resize';
+    canvas.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0 || !plot) return;
+      const start = local(e), i = nearest(start);
+      canvas.setPointerCapture(e.pointerId);
+      drag = { id: e.pointerId, i, start, width: plot.w, unit: plot.unit,
+        a: i ? P['x' + i] : start.x <= 0.5 * W ? (start.x - plot.x) / plot.w : clamp(phase),
+        b: i ? P['y' + i] : 0 };
+      canvas.style.cursor = i ? 'grabbing' : 'ew-resize';
+      if (!i) { sync(); move(start); }
+      else draw();
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (!e.isPrimary || !plot) return;
+      if (drag) {
+        if (drag.id === e.pointerId) move(local(e));
+        return;
+      }
+      const hit = nearest(local(e));
+      if (hover !== hit) {
+        hover = hit;
+        canvas.style.cursor = hover ? 'grab' : 'ew-resize';
+        draw();
+      }
+    });
+    function release(e) {
+      if (drag?.id !== e.pointerId) return;
+      drag = null;
+      hover = null;
+      canvas.style.cursor = 'ew-resize';
+      sync();
+      draw();
+    }
+    canvas.addEventListener('lostpointercapture', release);
+    canvas.addEventListener('pointercancel', release);
+    canvas.addEventListener('pointerleave', () => {
+      hover = null;
+      if (!drag) { canvas.style.cursor = 'ew-resize'; draw(); }
+    });
+    canvas.addEventListener('keydown', e => {
+      const t = clamp(phase), step = e.shiftKey ? 0.1 : 0.01;
+      const next = { Home: 0, End: 1, ArrowRight: t + step, ArrowUp: t + step, ArrowLeft: t - step, ArrowDown: t - step }[e.key];
+      if (next === undefined) return;
+      e.preventDefault();
+      playing = false;
+      sync();
+      scrub(next);
+    });
+
+    // Each leg reads the same function forwards. Only the endpoints swap.
+    let raf = 0, last = 0;
+    function frame(now) {
+      const dt = clamp(now - last, 0, 50);
+      last = now;
+      phase += dt / P.duration;
+      const cycle = 1 + hold() / P.duration;
+      if (phase >= cycle) {
+        phase -= cycle;
+        reverse = !reverse;
+      }
+      if (DPR !== Math.min(2, window.devicePixelRatio || 1)) resize();
+      else draw(dt / 1000);
+      raf = requestAnimationFrame(frame);
+    }
+    function sync() {
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed', String(playing));
+      cancelAnimationFrame(raf);
+      if (playing && !document.hidden && (!drag || drag.i)) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    }
+    playBtn.onclick = () => { playing = !playing; sync(); };
+    document.addEventListener('visibilitychange', sync);
+    reduced.addEventListener('change', () => {
+      if (reduced.matches) { playing = false; sync(); }
+    });
+    if (embed) window.addEventListener('message', e => {
+      if (e.source !== parent) return;
+      if (e.data?.fx === 'pause') playing = false;
+      else if (e.data?.fx === 'play') playing = true;
+      else return;
+      sync();
+    });
+    new ResizeObserver(resize).observe(demo);
+    resize();
+    update();
+    sync();
+  })();
+  </script>
+</body>
+
+</html>

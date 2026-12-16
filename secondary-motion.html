@@ -1,0 +1,563 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Secondary motion – fx – Yanis</title>
+  <meta name="description" content="The little movements a bigger one sets off. Drag a glass sphere and watch the liquid catch up." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
+</head>
+
+<body>
+  <main class="fx-shell fx-page">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 19 · Game feel</p>
+    <h1 class="fx-title">Secondary motion</h1>
+    <p class="fx-def">Secondary motion is the extra movement a&nbsp;main action sets off, like a&nbsp;lantern swinging as a&nbsp;cart pulls away. The swing helps you feel the pull without losing sight of&nbsp;the cart.</p>
+
+    <div class="fx-demo" id="demo">
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <canvas id="cv" aria-label="A floating glass sphere glides from side to side. The liquid inside tilts, ripples and releases bubbles as the glass slows down."></canvas>
+      <p class="fx-demo-note">Drag sideways, then hold&nbsp;still.</p>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="effect" aria-pressed="true">Effect on</button>
+      <button class="fx-button" type="button" id="tilt" aria-pressed="true">Tilt</button>
+      <button class="fx-button" type="button" id="ripples" aria-pressed="true">Ripples</button>
+      <button class="fx-button" type="button" id="bubbles" aria-pressed="true">Bubbles</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section" id="cooking">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Start with the stop.</strong> Try the tilt on its own. As the glass brakes on the right, the water climbs the right wall. You can still feel the pull after the glass has come to&nbsp;rest.</p><button class="fx-try" type="button" data-preset="lean">Show me</button></li>
+            <li><p><strong class="lead">Give small parts a&nbsp;quicker beat.</strong> Watch the bend in the waterline. The crest changes sides while the whole surface is still leaning the same&nbsp;way.</p><button class="fx-try" type="button" data-preset="crest">Show me</button></li>
+            <li><p><strong class="lead">Leave room for the next move.</strong> Let a&nbsp;few bubbles rise as the glass slows. Give the water time to go quiet so you can pick out the next&nbsp;tug.</p><button class="fx-try" type="button" data-preset="quiet">Show me</button></li>
+          </ol>
+        </div>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">The water takes over.</strong> Near the end of the glide the waterline swings almost upright. It looks as if someone spun the glass. Lower the tilt limit until you see the glide&nbsp;again.</p><button class="fx-try" type="button" data-preset="roll">Show me</button></li>
+            <li><p><strong class="lead">One swing runs into the next.</strong> With almost no damping, the water is still rocking hard when the glass sets off again. Raise the damping or space the pulls further&nbsp;apart.</p><button class="fx-try" type="button" data-preset="ringing">Show me</button></li>
+            <li><p><strong class="lead">Every bubble catches the eye.</strong> Try following the rim through a&nbsp;turn. If you keep looking at the fizz, cut the bubble rate first.</p><button class="fx-try" type="button" data-preset="foam">Show me</button></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section" id="how">
+      <h2 class="fx-h">What’s going on</h2>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+          <p>Switch the effect off. The glass makes exactly the same trip, but the water looks painted on. Switch it back on and you can feel the water’s weight each time the glass&nbsp;stops.</p>
+          <p>Use this when two things travel together but one is free to move a&nbsp;little. A&nbsp;bag bumps against a&nbsp;runner’s hip. A&nbsp;loose key swings as a&nbsp;door opens. Take the extra movement away and you should still be able to tell what&nbsp;happened.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What sets it off</h3>
+          <p>Pull the glass to the right and the water lags behind. Brake and the water carries on to the right. Both happen while the glass is moving the same way. Speed alone can’t tell you which wall the water should climb.</p>
+          <p>What matters is how quickly the velocity changes. That’s <strong>acceleration</strong>. At a&nbsp;steady velocity there’s no new push. Any swing already in progress can die&nbsp;away.</p>
+          <p>Try turning down <button class="fx-var" type="button" data-knob="pull">Pull speed</button>. The glass has just as far to go. The gentler start and stop give you less slosh without touching a&nbsp;single water&nbsp;setting.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Give the water a&nbsp;spring</h3>
+          <p>Imagine a&nbsp;spring pulling the waterline back to level. Move the spring’s resting point when the glass accelerates. The water takes time to catch up, can swing past that point and loses a&nbsp;little energy on each pass.</p>
+          <p>You can use the same trick on a&nbsp;runner’s bag. Subtract the runner’s previous velocity from the current one and divide by the time between samples. Feed that change per second to the spring. Use its output to swing the bag back when the runner speeds up and forwards when they&nbsp;brake.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">\omega=2\pi\knob{freq}{f}</div><p>Start with cycles per second and convert to radians per second. This is the spring’s natural frequency before damping.</p></div>
+            <div class="fx-eq"><div class="tex-d">\ddot q=\omega^2(d-q)-2\knob{damping}{\zeta}\omega\dot q</div><p>The first term pulls the spring value <span class="tex">q</span> towards the push <span class="tex">d</span>. The second fights its velocity. The stronger that brake, the less it rocks.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">\omega_R=\knob{ratio}{r}\,\omega,\quad \zeta_R=0.6\,\knob{damping}{\zeta}</div><p>Run the same equation a&nbsp;second time for the ripple. Give it the <strong>same push</strong>, a&nbsp;higher frequency by default and a&nbsp;smaller damping ratio.</p></div>
+          </div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p>This is an&nbsp;art model. Two springs stand in for the liquid. The glass drives both, and neither can push the glass back. That keeps the glass on the same path when you switch layers on and&nbsp;off.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">g=\pm 0.34,\quad \Delta t=\knob{interval}{I}</div><p>Switch the target from one side to the other every <span class="tex">\knob{interval}{I}</span> seconds. Drag to set it yourself. Let go and the next automatic pull comes 1.6&nbsp;seconds later.</p></div>
+            <div class="fx-eq"><div class="tex-d">k=8\knob{pull}{p},\quad a=k^2(g-x)-2kv</div><p>The glass follows the target on a&nbsp;spring of its own. Dragging sets <span class="tex">k=20</span> for a&nbsp;quicker response until the next automatic pull.</p></div>
+            <div class="fx-eq"><div class="tex-d">d=\tanh(a/5.5)</div><p>Keep the push between −1 and 1. A&nbsp;sharp flick can’t send the waterline spinning.</p></div>
+            <div class="fx-eq"><div class="tex-d">\begin{aligned}v'&amp;=v+h\,a\\x'&amp;=x+h\,v'\end{aligned}</div><p>Every <span class="tex">h=1/240</span> of a&nbsp;second, update velocity first, then move with the new velocity. Do the same for both water springs using their own accelerations. This is semi-implicit Euler.</p></div>
+            <div class="fx-eq"><div class="tex-d">\theta=\knob{angle}{T}\tanh(q)</div><p>Turn the first spring’s value into a&nbsp;tilt in degrees. A&nbsp;positive tilt raises the left edge.</p></div>
+            <div class="fx-eq"><div class="tex-d">b(u)=\frac{\knob{height}{A}}{100}\tanh(q_R)\sin(\pi u)</div><p>The second spring bends one half of the surface up and the other down. The bend vanishes where the water meets the wall.</p></div>
+            <div class="fx-eq"><div class="tex-d">y_\pm=b(u)\pm0.116\sqrt{1-u^2}</div><p>Draw a&nbsp;near edge and a&nbsp;far edge to give the surface depth. Rotate both by <span class="tex">\theta</span> about the centre of the glass.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">\Delta B=h\,\knob{rate}{N}|d|</div><p>Add this to a&nbsp;running count. Each whole unit releases one bubble on the side the water is pushed towards. Keep the fraction for the next step. <strong>No push, no new bubbles.</strong></p></div>
+          </div>
+          <p>The bubbles rise at slightly different speeds. They drift sideways with the push and shrink at the near edge of the water. The glass grows and lifts with speed. The pool of light underneath spreads as the glass lifts and shifts with the&nbsp;tilt.</p>
+          <dl class="fx-where">
+            <div><dt class="tex">x,v,a</dt><dd>Position, velocity and acceleration of the glass. Right is positive. One unit of distance is the height of the 16:10 demo.</dd></div>
+            <div><dt class="tex">g,k</dt><dd>The target position and the glass spring’s natural frequency in radians per second.</dd></div>
+            <div><dt class="tex">q,q_R</dt><dd>The tilt and ripple springs. One dot means velocity, two dots mean acceleration.</dd></div>
+            <div><dt class="tex">u,y</dt><dd>Coordinates before the tilt, in units of the liquid radius. Left is −1, right is 1 and down is positive.</dd></div>
+            <div><dt>Knobs</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="pull">p pull speed</button><button class="fx-var" type="button" data-knob="interval">I time between pulls</button><button class="fx-var" type="button" data-knob="angle">T tilt limit</button><button class="fx-var" type="button" data-knob="freq">f rocking frequency</button><button class="fx-var" type="button" data-knob="damping">ζ damping</button><button class="fx-var" type="button" data-knob="ratio">r ripple frequency</button><button class="fx-var" type="button" data-knob="height">A ripple height</button><button class="fx-var" type="button" data-knob="rate">N bubble rate</button></dd></div>
+          </dl>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fx-section" id="sources">
+      <h2 class="fx-h">Sources</h2>
+      <ol class="fx-refs">
+        <li><a href="https://graphics.berkeley.edu/papers/Obrien-CAP-2000-08/Obrien-CAP-2000-08.pdf#page=1" target="_blank" rel="noopener">O’Brien, Zordan and Hodgins, Combining Active and Passive Simulations for Secondary Motion</a><span class="fx-src-host">IEEE Computer Graphics and Applications, 2000</span><p>How a&nbsp;primary movement can drive a&nbsp;passive one, and what you lose by ignoring the push back.</p></li>
+        <li><a href="https://www.adobe.com/creativecloud/animation/discover/principles-of-animation.html" target="_blank" rel="noopener">The 12 principles of animation</a><span class="fx-src-host">adobe.com</span><p>Principle eight covers the broader idea of a&nbsp;secondary action and keeping attention on the main one.</p></li>
+        <li><a href="https://www.ryanjuckett.com/damped-springs/" target="_blank" rel="noopener">Ryan Juckett, Damped Springs</a><span class="fx-src-host">ryanjuckett.com, 2012</span><p>How natural frequency and damping ratio shape the return to rest.</p></li>
+        <li><a href="https://gafferongames.com/post/integration_basics/" target="_blank" rel="noopener">Glenn Fiedler, Integration Basics</a><span class="fx-src-host">gafferongames.com, 2004</span><p>Why updating velocity first makes a&nbsp;difference when stepping a&nbsp;spring.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    Anticipation: absent on purpose, the glass responds directly to a pull.
+    Attack and recovery: present, the glass brakes quickly and the water rocks past level before settling.
+    Z axis: present, the sphere lifts and grows at speed, spreading the light beneath it.
+    Material change: present, the surface reshapes the light inside the glass and shifts the pool below.
+    Secondary motion: present, the tilt, shorter ripples and brief flights of bubbles share one driver.
+    Falloff: present, light diffuses across the floor and each spring loses energy between pulls.
+    Size: present, the broad tilt responds more slowly than the little waves at the default settings.
+    Alive: present, springs keep their velocity and each pull seeds fresh bubbles.
+    Impact: n/a, the glass changes direction in free space.
+  --> */
+  (() => {
+    const KNOBS = [
+      { id: 'pull', sym: 'p', label: 'Pull speed', min: 0.4, max: 1.8, step: 0.05, value: 1, unit: '×',
+        does: 'How quickly the glass crosses on its own. Try a slow pull, then a sharp one.', cause: 'A sudden start throws water up the side of a glass.' },
+      { id: 'interval', sym: 'I', label: 'Time between pulls', min: 0.6, max: 3.6, step: 0.05, value: 1.9, unit: ' s',
+        does: 'Time from the start of one automatic pull to the next.', cause: 'A second tug can catch the water mid-swing and add to the first.' },
+      { id: 'angle', sym: 'T', label: 'Tilt limit', min: 0, max: 85, step: 1, value: 34, unit: '°',
+        does: 'How far the water can lean to either side.', cause: 'When you pull a glass to the right, the water lags and climbs the left wall.' },
+      { id: 'freq', sym: 'f', label: 'Rocking frequency', min: 0.4, max: 2.5, step: 0.05, value: 1.05, unit: ' Hz',
+        does: 'How fast the water rocks. The ripples follow this tempo.', cause: 'Water sloshes more slowly across a wide bowl than across a narrow glass.' },
+      { id: 'damping', sym: 'ζ', label: 'Damping ratio', min: 0.02, max: 1.2, step: 0.01, value: 0.31, unit: '',
+        does: 'How quickly each swing loses height.', cause: 'A thick liquid like syrup resists motion more than water does.' },
+      { id: 'ratio', sym: 'r', label: 'Ripple frequency', min: 1, max: 5, step: 0.1, value: 2.6, unit: '×',
+        does: 'Ripple cycles per cycle of the broad tilt, before damping.', cause: 'Short waves can bob up and down several times during one long swell.' },
+      { id: 'height', sym: 'A', label: 'Ripple height', min: 0, max: 45, step: 1, value: 10, unit: ' %',
+        does: 'Maximum bend as a percentage of the liquid radius.', cause: 'A sharp tug sends a crest across the surface.' },
+      { id: 'rate', sym: 'N', label: 'Bubble rate', min: 0, max: 400, step: 1, value: 32, unit: ' /s',
+        does: 'How many bubbles break free per second at full push.', cause: 'Agitation can dislodge gas bubbles clinging to the glass.' },
+    ];
+    const P = {};
+    const demo = document.getElementById('demo');
+    const embed = document.documentElement.classList.contains('fx-embed');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const playBtn = document.getElementById('play');
+    const effectBtn = document.getElementById('effect');
+    let playing = !reduced.matches, enabled = true;
+    const knobsEl = document.getElementById('knobs');
+    const showing = document.getElementById('showing');
+    let preset = null;
+    for (const k of KNOBS) {
+      P[k.id] = k.value;
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.dataset.knob = k.id;
+      row.innerHTML = `<span>${k.label}${k.sym ? ` <i class="fx-sym">${k.sym}</i>` : ''}</span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}"><small class="fx-knob-why"><b>${k.does}</b> Real world: ${k.cause}</small>`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      const show = () => { P[k.id] = +input.value; out.textContent = (+input.value).toString() + k.unit; };
+      input.addEventListener('input', () => { show(); adjust(k.id); }); show();
+      k.input = input; k.show = show;
+      knobsEl.append(row);
+    }
+    const K = Object.fromEntries(KNOBS.map((k) => [k.id, k]));
+    const setKnob = (id, v) => { K[id].input.value = v; K[id].show(); };
+    // "Show me" always starts from the same controls, even after a comparison.
+    const PRESETS = {
+      lean:    { good: true, label: 'Tilt alone', still: 0.6, knobs: {}, layers: { ripples: false, bubbles: false } },
+      crest:   { good: true, label: 'Two speeds', still: 0.3, knobs: { height: 14, ratio: 3 }, layers: { bubbles: false } },
+      quiet:   { good: true, label: 'Room to settle', still: 0.7, knobs: { damping: 0.46, rate: 18, interval: 2.2 } },
+      roll:    { good: false, label: 'Too much tilt', still: 0.49, knobs: { angle: 85, freq: 1.5, damping: 0.14 }, layers: { ripples: false, bubbles: false } },
+      ringing: { good: false, label: 'Still rocking', still: 1.85, knobs: { damping: 0.03, freq: 0.8 }, layers: { bubbles: false } },
+      foam:    { good: false, label: 'Too many bubbles', still: 0.68, knobs: { rate: 400 } },
+    };
+    const layers = { tilt: true, ripples: true, bubbles: true };
+    const layerIds = Object.keys(layers);
+    function compare(on) {
+      enabled = on;
+      effectBtn.setAttribute('aria-pressed', String(on));
+      effectBtn.textContent = on ? 'Effect on' : 'Effect off';
+      for (const id of layerIds) document.getElementById(id).setAttribute('aria-pressed', String(on && layers[id]));
+    }
+    function clearPreset() {
+      preset = null;
+      showing.textContent = '';
+      showing.className = 'fx-showing';
+      document.querySelectorAll('.fx-try[aria-pressed="true"]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    }
+    function adjust(id) {
+      clearPreset();
+      if (id === 'height' || id === 'ratio') layers.ripples = true;
+      else if (id === 'rate') layers.bubbles = true;
+      else if (id === 'angle' || (!layers.tilt && !layers.ripples && (id === 'freq' || id === 'damping'))) layers.tilt = true;
+      const primary = id === 'pull' || id === 'interval';
+      if (!primary) compare(true);
+      if (!playing) {
+        if (primary) startPass(0.175 + P.interval);
+        else if (id !== 'angle' && id !== 'height') replay(id);
+      }
+      draw();
+    }
+    function reset(pr) {
+      clearPreset();
+      for (const k of KNOBS) setKnob(k.id, pr?.knobs[k.id] ?? k.value);
+      for (const id of layerIds) layers[id] = pr?.layers?.[id] ?? true;
+      compare(true);
+      startPass(playing ? 0 : pr?.still);
+    }
+    document.querySelectorAll('.fx-try').forEach(btn => btn.addEventListener('click', () => {
+      const id = btn.dataset.preset, pr = PRESETS[id];
+      const active = preset === id;
+      reset(active ? null : pr);
+      if (!active) {
+        preset = id;
+        btn.setAttribute('aria-pressed', 'true');
+        showing.textContent = pr.label;
+        showing.className = 'fx-showing is-on ' + (pr.good ? 'is-good' : 'is-bad');
+      }
+      draw();
+      window.fxReveal && window.fxReveal(demo);
+    }));
+    document.getElementById('reset').onclick = () => { reset(); draw(); };
+    effectBtn.onclick = () => { compare(!enabled); draw(); };
+    for (const id of layerIds) document.getElementById(id).onclick = () => {
+      clearPreset();
+      if (!enabled) for (const key of layerIds) layers[key] = false;
+      layers[id] = !layers[id];
+      const any = layerIds.some(key => layers[key]);
+      if (!any) for (const key of layerIds) layers[key] = true;
+      compare(any);
+      draw();
+    };
+
+    // All horizontal motion is in frame heights. The liquid never feeds back into the glass.
+    const pi = Math.PI, tau = 2 * pi, dt = 1 / 240;
+    const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+    const spring = () => ({ q: 0, v: 0 });
+    function advance(s, drive, w, z) {
+      s.v += dt * (w * w * (drive - s.q) - 2 * z * w * s.v);
+      s.q += dt * s.v;
+    }
+    let rock, wave, air, credit, seed;
+    function clearAir() {
+      air = []; credit = 0; seed = 3781;
+    }
+    function random() {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    }
+    function bubbles(drive) {
+      credit += dt * P.rate * Math.abs(drive);
+      while (credit >= 1) {
+        credit--;
+        const u = -Math.sign(drive) * (0.22 + 0.60 * random());
+        const size = 0.009 + 0.036 * random() ** 2;
+        air.push({ u, y: Math.sqrt(1 - u * u) - 0.07, size, age: 0,
+          speed: 0.64 + 9 * size + 0.28 * random(), drift: 0.4 * random() - 0.2 });
+      }
+      for (let i = air.length - 1; i >= 0; i--) {
+        const b = air[i];
+        b.age += dt;
+        b.u += dt * (b.drift - 0.5 * b.u - 0.32 * drive);
+        b.y -= dt * b.speed;
+        if (b.y < -1) air.splice(i, 1);
+      }
+    }
+    function water(drive, tilt = true, ripples = true, emit = true) {
+      const w = tau * P.freq;
+      if (tilt) advance(rock, drive, w, P.damping);
+      if (ripples) advance(wave, drive, w * P.ratio, 0.6 * P.damping);
+      if (emit) bubbles(drive);
+    }
+    // Replay only the layer being edited so a frozen comparison keeps the same bubbles.
+    const pushes = new Float64Array(240 * 12);
+    let count, x, vx, target, elapsed, carry, manual, drag = null;
+    function replay(id) {
+      const resetAir = id === 'rate';
+      const resetRock = !resetAir && id !== 'ratio';
+      if (resetAir) clearAir();
+      else wave = spring();
+      if (resetRock) rock = spring();
+      for (let i = Math.max(0, count - pushes.length); i < count; i++) {
+        water(pushes[i % pushes.length], resetRock, !resetAir, resetAir);
+      }
+    }
+    function step() {
+      if (drag === null && elapsed >= Math.round((manual ? 1.6 : P.interval) / dt)) {
+        target = target > 0 ? -0.34 : 0.34;
+        elapsed = 0;
+        manual = false;
+      }
+      elapsed++;
+      const k = manual ? 20 : 8 * P.pull;
+      const a = k * k * (target - x) - 2 * k * vx;
+      vx += dt * a;
+      x += dt * vx;
+      const drive = Math.tanh(a / 5.5);
+      pushes[count++ % pushes.length] = drive;
+      water(drive);
+    }
+    function startPass(seconds = 0.175) {
+      drag = null; manual = false;
+      x = -0.34; vx = 0; target = 0.34;
+      count = 0; elapsed = 0; carry = 0;
+      rock = spring(); wave = spring(); clearAir();
+      for (let i = 0; i < Math.round(seconds / dt); i++) step();
+    }
+
+    // Canvas 2D can shade a single curved surface with paths and gradients, without a per-pixel pass.
+    const canvas = document.getElementById('cv');
+    const ctx = canvas.getContext('2d', { alpha: false });
+    let W = 0, H = 0, DPR = 1;
+    // Keep 2x on cards and phones. Limit the area shaded each frame on larger screens.
+    const pixelRatio = () => Math.min(2, window.devicePixelRatio || 1, Math.sqrt(800000 / (W * H)));
+    function stops(g, colours) {
+      for (let i = 0; i < colours.length; i += 2) g.addColorStop(colours[i], colours[i + 1]);
+      return g;
+    }
+    const linear = (x1, y1, x2, y2, ...c) => stops(ctx.createLinearGradient(x1, y1, x2, y2), c);
+    const radial = (u, y, r, ...c) => stops(ctx.createRadialGradient(u, y, 0, u, y, r), c);
+    function disc(u, y, r, colour) {
+      ctx.fillStyle = colour;
+      ctx.beginPath(); ctx.arc(u, y, r, 0, tau); ctx.fill();
+    }
+    function glow(u, y, rx, ry, colour, opacity, angle = 0) {
+      ctx.save();
+      ctx.translate(u, y); ctx.rotate(angle); ctx.scale(rx, ry);
+      ctx.globalAlpha *= opacity;
+      ctx.fillStyle = radial(0, 0, 1, 0, colour, 0.32, colour + '88', 0.67, colour + '20', 1, colour + '00');
+      ctx.fillRect(-1, -1, 2, 2);
+      ctx.restore();
+    }
+    function arc(r, centre, span, width, colour) {
+      const c = Math.cos(centre) * r, s = Math.sin(centre) * r;
+      const k = Math.sin(span);
+      ctx.strokeStyle = linear(c + s*k, s - c*k, c - s*k, s + c*k,
+        0, colour + '00', 0.5, colour, 1, colour + '00');
+      ctx.lineWidth = width;
+      ctx.beginPath(); ctx.arc(0, 0, r, centre - span, centre + span); ctx.stroke();
+    }
+    function floor(lift, lean, amp) {
+      ctx.save();
+      ctx.translate(-0.34 * lean, 0.855);
+      ctx.scale(1 + 0.32 * lift, 1);
+      ctx.globalAlpha = 1 - 0.52 * lift;
+      glow(0, 0, 0.52, 0.084, '#1266af', 0.44);
+      glow(0, 0, 0.32, 0.024, '#22cde9', 0.48);
+      glow(0.46 * amp, 0, 0.16, 0.008, '#a5fff7', 0.76);
+      ctx.restore();
+    }
+    // A thick, dark lip between the lit outer edge and the liquid.
+    function glass() {
+      disc(0, 0, 1, radial(0, 0, 1, 0, '#060e1c', 0.78, '#101e33', 0.91, '#203950',
+        0.938, '#426278', 0.952, '#0e1d30', 0.973, '#101926', 0.995, '#546c7d', 1, '#9cbfd6'));
+      arc(0.994, -2.02, 1.07, 0.012, '#dffaff');
+      arc(0.998, -0.25, 0.52, 0.008, '#c1eaff');
+      arc(0.965, -2.5, 0.6, 0.02, '#678397');
+      glow(-0.31, -0.014, 0.77, 0.65, '#2175a7', 0.34);
+    }
+    function reflection(shift) {
+      ctx.save();
+      ctx.rotate(shift);
+      ctx.globalCompositeOperation = 'lighter';
+      glow(-0.52, -0.66, 0.43, 0.13, '#afdaff', 0.22, -0.67);
+      glow(-0.49, -0.67, 0.23, 0.05, '#ceeaff', 0.64, -0.65);
+      arc(0.829, -2.2, 0.22, 0.022, '#fffefe');
+      arc(0.908, -2.02, 0.49, 0.007, '#9abdde');
+      arc(0.899, -0.58, 0.37, 0.034, '#3f5b71');
+      arc(0.916, -0.62, 0.32, 0.009, '#97afbd');
+      arc(0.968, 1.14, 0.58, 0.014, '#4388ba');
+      arc(0.992, 1.81, 0.78, 0.013, '#8af1ff');
+      ctx.restore();
+    }
+    const samples = Array.from({ length: 129 }, (_, i) => {
+      const t = pi * (i / 128 - 0.5), u = Math.sin(t);
+      return { u, depth: Math.cos(t), bend: Math.sin(pi * u) };
+    });
+    function surface(amp, side) {
+      const path = new Path2D();
+      for (const {u, depth, bend} of samples) path.lineTo(u, amp * bend + side * depth);
+      return path;
+    }
+    function below(line) {
+      const path = new Path2D(line);
+      path.lineTo(1, 1); path.lineTo(-1, 1); path.closePath();
+      return path;
+    }
+    function trace(path, width, ink) {
+      ctx.lineWidth = width; ctx.strokeStyle = ink; ctx.stroke(path);
+    }
+    function liquid(tilt, amp) {
+      ctx.save();
+      ctx.rotate(tilt);
+      ctx.scale(0.941, 0.941);
+      ctx.beginPath(); ctx.arc(0, 0, 1, 0, tau); ctx.clip();
+      const back = surface(amp, -0.116), front = surface(amp, 0.116);
+      // The two edges enclose a thin lens of sky reflected in the surface.
+      const glint = 0.31 + 0.11 * Math.sin(tilt) - 0.26 * amp;
+      ctx.fillStyle = linear(-0.91, 0, 0.95, 0, 0, '#1377a9', glint, '#bafffc', 0.62, '#34c4e6', 1, '#0d5282');
+      ctx.fill(below(back));
+      trace(back, 0.014, '#bcffff');
+      ctx.save();
+      ctx.clip(below(front));
+      ctx.fillStyle = linear(-0.14, -0.08, 0.23, 1, 0, '#11cadd', 0.18, '#008bc2', 0.46, '#004784', 0.77, '#031334', 1, '#037ba8');
+      ctx.fillRect(-1, -1, 2, 2);
+      glow(-0.55, 0.08, 0.62, 0.72, '#30ffea', 0.79);
+      glow(0.54, 0.35, 0.75, 0.69, '#011032', 0.9);
+      // The beam through the belly of the glass turns less than the waterline.
+      ctx.save();
+      ctx.rotate(-0.54 * tilt + 0.76 * amp);
+      glow(0.34, 0.89, 0.69, 0.27, '#18ffff', 0.93, -0.38);
+      glow(0.48, 0.74, 0.35, 0.09, '#cfffff', 0.85, -0.54);
+      glow(0.41, 0.77, 0.31, 0.025, '#b9ffff', 0.63, -0.48 + 0.6 * amp);
+      ctx.restore();
+      disc(0, 0, 1, radial(0, 0, 1, 0, '#00193200', 0.72, '#00193200', 0.87, '#05162f48',
+        0.92, '#26dbff30', 0.95, '#48eaff9c', 0.975, '#075b82e0', 1, '#061d34'));
+      arc(0.955, 1.12, 0.61, 0.021, '#bdffff');
+      arc(0.894, 1.01, 0.44, 0.012, '#69faff');
+      arc(0.956, 2.71, 0.54, 0.026, '#97faff');
+      if (enabled && layers.bubbles) {
+        // Bubbles rise in the glass frame. Only the depth test uses the tilted frame.
+        ctx.rotate(-tilt);
+        const c = Math.cos(tilt), s = Math.sin(tilt);
+        for (const b of air) {
+          const u = c * b.u + s * b.y;
+          const y = c * b.y - s * b.u;
+          const gap = y - amp * Math.sin(pi * u) - 0.116 * Math.sqrt(Math.max(0, 1 - u * u));
+          if (gap <= 0) continue;
+          const radius = b.size * Math.min(1, 12 * b.age, gap * 14);
+          ctx.globalAlpha = Math.min(1, 0.38 + b.size * 16);
+          disc(b.u, b.y, radius, '#95faff');
+          disc(b.u, b.y, 0.78 * radius, '#025481');
+          disc(b.u - radius * 0.32, b.y - radius * 0.38, radius * 0.35, '#ffffff');
+        }
+      }
+      ctx.restore();
+      const sheen = linear(-1, 0, 1, 0, 0, '#9cffff', 0.28, '#ffffff', 0.65, '#63e6ff', 1, '#a5ffff');
+      trace(surface(amp, 0.082), 0.01, '#ffffff78');
+      trace(front, 0.082, '#4fffee28');
+      trace(front, 0.033, '#90fffe6a');
+      trace(front, 0.014, sheen);
+      ctx.globalCompositeOperation = 'lighter';
+      glow(-0.52, 0.099 - amp, 0.43, 0.09, '#72fffd', 0.72);
+      glow(0.54, 0.098 + amp, 0.34, 0.084, '#32b6ff', 0.33);
+      ctx.restore();
+    }
+    function draw() {
+      if (!W || !H) return;
+      const tilt = enabled && layers.tilt ? P.angle * pi / 180 * Math.tanh(rock.q) : 0;
+      const amp = enabled && layers.ripples ? P.height / 100 * Math.tanh(wave.q) : 0;
+      const lift = Math.min(1, Math.abs(vx) / 2);
+      const radius = 0.302 + 0.021 * lift;
+      const lean = radius * Math.sin(tilt);
+      const scale = Math.min(H, W / 1.55);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = '#05070c'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.setTransform(scale * DPR, 0, 0, scale * DPR, canvas.width / 2, (canvas.height - scale * DPR) / 2);
+      ctx.translate(x, 0);
+      const y = 0.466 - 0.043 * lift;
+      glow(-lean, y + 0.09, 0.65, 0.53, '#10386b', 0.72);
+      glow(-lean, y + 0.14, 0.46, 0.39, '#009bbe', 0.53);
+      floor(lift, lean, amp);
+      ctx.translate(0, y); ctx.scale(radius, radius);
+      glass();
+      liquid(tilt, amp);
+      reflection(-0.24 * x);
+    }
+    function resize() {
+      const r = demo.getBoundingClientRect();
+      W = r.width; H = r.height;
+      if (!W || !H) return;
+      DPR = pixelRatio();
+      canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+      draw();
+    }
+
+    let grabOffset = 0;
+    function pointerX(e) {
+      const r = demo.getBoundingClientRect();
+      return (e.clientX - r.left - W / 2) / Math.min(H, W / 1.55);
+    }
+    function aim(e) {
+      target = clamp(pointerX(e) - grabOffset, -0.42, 0.42);
+    }
+    demo.addEventListener('pointerdown', e => {
+      if (!playing || !e.isPrimary || e.button !== 0) return;
+      demo.setPointerCapture(e.pointerId);
+      drag = e.pointerId;
+      manual = true;
+      const dx = pointerX(e) - x;
+      grabOffset = Math.abs(dx) < 0.302 ? dx : 0;
+      canvas.style.cursor = 'grabbing';
+      aim(e);
+    });
+    demo.addEventListener('pointermove', e => {
+      if (drag === e.pointerId) aim(e);
+    });
+    function release(e) {
+      if (drag !== e.pointerId) return;
+      drag = null;
+      elapsed = 0;
+      canvas.style.cursor = playing ? 'grab' : 'default';
+    }
+    for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) demo.addEventListener(event, release);
+
+    let raf = 0, last = 0;
+    function frame(now) {
+      carry += Math.max(0, Math.min(0.05, (now - last) / 1000));
+      last = now;
+      while (carry >= dt) { step(); carry -= dt; }
+      if (DPR !== pixelRatio()) resize();
+      else draw();
+      raf = requestAnimationFrame(frame);
+    }
+    function sync() {
+      if (drag !== null && (!playing || document.hidden)) release({ pointerId: drag });
+      canvas.style.cursor = !playing ? 'default' : drag === null ? 'grab' : 'grabbing';
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed', String(playing));
+      cancelAnimationFrame(raf);
+      if (playing && !document.hidden) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    }
+    playBtn.onclick = () => { playing = !playing; sync(); };
+    document.addEventListener('visibilitychange', sync);
+    reduced.addEventListener('change', () => {
+      if (reduced.matches) { playing = false; sync(); }
+    });
+    if (embed) window.addEventListener('message', e => {
+      if (e.source !== parent) return;
+      if (e.data?.fx === 'pause') playing = false;
+      else if (e.data?.fx === 'play') playing = true;
+      else return;
+      sync();
+    });
+    startPass();
+    new ResizeObserver(resize).observe(demo);
+    resize();
+    sync();
+  })();
+  </script>
+</body>
+
+</html>
