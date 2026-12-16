@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pointer-reactive motion – fx – Labs – Yanis</title>
+  <meta name="description" content="Buttons that lean towards your pointer and a soft light that picks out the edges of nearby cards. Try the pull, the spring and the light separately." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="fx.css" />
+  <style>
+    html.embed, .embed body { height: 100%; overflow: hidden; background: #0d0d0d; }
+    .embed .fx-shell { width: 100%; height: 100%; padding: 0; }
+    .embed .fx-shell > :not(#demo), .embed .fx-demo-note { display: none; }
+    .embed #demo { width: 100%; height: 100%; margin: 0; border-radius: 0; box-shadow: none; }
+
+    #demo { touch-action: none; background: radial-gradient(ellipse at 50% 40%, #191a20, #0d0d0d 78%); }
+    .stage { position: absolute; inset: 0; container-type: size; }
+    .prints {
+      position: absolute;
+      left: 50%; top: 48%;
+      transform: translate(-50%, -50%);
+      display: flex;
+      width: max-content;
+      gap: 2em;
+      font-size: min(1cqw, 1.68cqh);
+    }
+    .embed .prints { top: 50%; }
+    .print {
+      position: relative;
+      appearance: none;
+      flex: none;
+      width: 28em; height: 36em;
+      padding: 0; border: 0; border-radius: 2.5em;
+      background: none; color: #fafafa;
+      font: inherit;
+      line-height: 1;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .print:focus-visible { outline: 2px solid white; outline-offset: 4px; }
+    .plate, .face {
+      position: absolute; inset: 0;
+      border-radius: inherit;
+      overflow: hidden;
+      pointer-events: none;
+    }
+    .plate {
+      background: linear-gradient(150deg, #424349, #28292f 70%);
+      box-shadow: 0 1.6em 3em -1em #0008, 0 0.3em 0.6em #0003;
+    }
+    .face {
+      inset: 1px;
+      border-radius: calc(2.5em - 1px);
+      background: radial-gradient(ellipse at 50% 36%, var(--ink), transparent 69%),
+                  linear-gradient(155deg, #212228, #15161a);
+    }
+    .spot {
+      position: absolute; left: 0; top: 0;
+      width: var(--diameter); height: var(--diameter);
+      background: radial-gradient(circle closest-side, #f7fcff, #afd3ffc2 29%, #92baff42 67%, #92baff00);
+      transform: translate3d(var(--x), var(--y), 0) translate(-50%, -50%);
+      opacity: 0;
+    }
+    .art { position: absolute; width: 26em; height: 26em; left: 1em; top: 0.8em; }
+    .caption {
+      position: absolute; inset: auto 2.2em 2.1em 2.6em;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .print-name { font-size: 2.4em; font-weight: 500; letter-spacing: -0.03em; }
+    .dial {
+      display: grid; place-items: center;
+      width: 6em; height: 6em;
+      border-radius: 50%;
+      background: linear-gradient(160deg, #ffffff26, #ffffff0a), #24252c;
+      box-shadow: inset 0 0 0 1px #ffffff20, inset 0 1px #ffffff20, 0 0.5em 1em #0004;
+    }
+    .dial svg { width: 2.8em; height: 2.8em; }
+    .print:active .dial { background: #484951; }
+    #cursor {
+      position: absolute; left: 0; top: 0;
+      width: clamp(14px, min(3.6cqw, 6cqh), 36px);
+      pointer-events: none;
+      filter: drop-shadow(0 2px 3px #0009);
+    }
+    @container (max-width: 480px) {
+      .prints { font-size: min(1.05cqw, 1.72cqh); top: 46%; }
+      .print-name { font-size: 3em; }
+      .dial { width: 7em; height: 7em; }
+      .dial svg { width: 3.6em; height: 3.6em; }
+    }
+    @media (max-width: 30rem) {
+      .fx-table td:first-child { white-space: normal; }
+      .fx-table { font-size: 0.8125rem; }
+      .fx-table :is(td, th) { padding-right: 0.45rem; }
+      .fx-demo-note { bottom: 0.4rem; font-size: 0.625rem; }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="fx-shell">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 10 · Web motion</p>
+    <h1 class="fx-title">Pointer-reactive motion</h1>
+    <p class="fx-def">Magnetism makes a&nbsp;button lean towards your pointer before you reach it. A&nbsp;soft light follows the cursor, catching the edges of&nbsp;nearby cards as&nbsp;you pass.</p>
+
+    <div class="fx-demo" id="demo">
+      <div class="stage">
+        <div class="prints" role="group" aria-label="Shuffle a print" id="prints"></div>
+        <svg id="cursor" viewBox="0 0 26 31" aria-hidden="true">
+          <path d="M2 2L23 16Q24 17 22 17.5L15 18.5L19 26Q19.5 27 18.5 27.5L15 29Q14 29.5 13.5 28.5L10 21L4.5 26Q3 27 3 25Z" fill="white" stroke="#131419" stroke-width="1.5" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <p class="fx-demo-note">Hover or drag. Tap a&nbsp;card to shuffle the print.</p>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+      <button class="fx-button" type="button" id="effect" aria-pressed="true">Effect on</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div>
+          <p class="fx-cook-label">Looks good</p>
+          <ul>
+            <li>On&nbsp;a&nbsp;big target with a&nbsp;small handle. Let the handle travel 4–8&nbsp;px and the card barely move. Keep the part you can click still.</li>
+            <li>In&nbsp;the gap between two dark cards. Catch <strong>both edges</strong> with the same light and the gap starts to&nbsp;look deep.</li>
+            <li>Try <strong>Strength at&nbsp;0</strong> first. Get the light right, then add just enough pull to&nbsp;feel the button give.</li>
+          </ul>
+        </div>
+        <div>
+          <p class="fx-cook-label">Looks bad</p>
+          <ul>
+            <li>On&nbsp;every link in&nbsp;a&nbsp;menu. You aim for one word and the whole column starts to&nbsp;wriggle.</li>
+            <li>Try <strong>Strength at&nbsp;24</strong> and <strong>Damping at&nbsp;6</strong>. Flick across the arrows. By&nbsp;the time you want to&nbsp;click, the arrow’s still catching up.</li>
+            <li>A&nbsp;white spot right under a&nbsp;white label. If&nbsp;the words fade as&nbsp;you get closer, put more of&nbsp;the light on&nbsp;the border.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section">
+      <h2 class="fx-h">What’s going on</h2>
+      <p><strong>Simplest version.</strong> Point just to&nbsp;the right of&nbsp;a&nbsp;button and it&nbsp;moves a&nbsp;few pixels right. Aim dead centre and it&nbsp;has nowhere to&nbsp;go. Move far enough away and it&nbsp;lets go.</p>
+      <p><strong>Where the pull peaks.</strong> Measure from the button’s resting centre. That gives you an&nbsp;arrow pointing at&nbsp;the cursor. Take a&nbsp;fraction of&nbsp;that arrow, then shrink the fraction to&nbsp;zero at&nbsp;the edge of&nbsp;the magnet. That last part is&nbsp;called falloff.</p>
+      <div class="fx-math">offset = pointer − resting centre
+d      = length(offset)
+weight = max(0, 1 − d / R)
+target = 4 · S · weight · offset / R</div>
+      <p>Halfway out, the arrow is&nbsp;half a&nbsp;radius long and the weight is&nbsp;½. Multiply by&nbsp;4 and you get exactly the strength <code>S</code>. That’s the biggest target shift. A&nbsp;spring can carry you a&nbsp;little past&nbsp;it.</p>
+      <p><strong>Why it&nbsp;doesn’t snap.</strong> Think of&nbsp;a&nbsp;spring between the button and that moving target. Stiffness <code>k</code> pulls it&nbsp;across the gap. Damping <code>c</code> brakes it&nbsp;in&nbsp;proportion to&nbsp;its speed. Change direction and the button keeps the speed it&nbsp;had. The spring has to&nbsp;stop it&nbsp;before it&nbsp;can turn around.</p>
+      <div class="fx-math">For each axis, with mass 1 and time step h in seconds
+
+a = k · (target − x) − c · v
+v ← v + a · h
+x ← x + v · h</div>
+      <p><strong>One light, two edges.</strong> Subtract each card’s current top left corner from the pointer. Put those local coordinates in&nbsp;two CSS custom properties, <code>--x</code> and <code>--y</code>. They move a&nbsp;square filled with a&nbsp;<code>radial-gradient()</code>, bright in&nbsp;the middle and clear at&nbsp;the edges. Its centre can sit <em>outside</em> the card. That’s how the next edge lights up&nbsp;before you get there.</p>
+      <p><strong>What the demo actually computes.</strong> The magnet and light are visual tricks. The springs are simulated. Each card gets a&nbsp;quarter of&nbsp;the strength. Each round shuffle button gets the full amount. Both measure from their own resting centres. The code takes steps of&nbsp;at most 1/240&nbsp;s, up&nbsp;to 50&nbsp;ms per frame, updating speed first. Outside the radius it&nbsp;halves the stiffness and uses 60% of&nbsp;the damping for a&nbsp;softer return. A&nbsp;third spring makes the button grow as&nbsp;you approach, by&nbsp;up to&nbsp;12% at&nbsp;the centre.</p>
+      <p>One copy of&nbsp;the light sits behind the card face, so&nbsp;only a&nbsp;1&nbsp;px rim shows. A&nbsp;second copy sits under the drawing. Border share splits the intensity between them. The light follows the pointer straight away and fades when you leave.</p>
+      <p><strong>What to&nbsp;animate.</strong> Move the gradient with <code>transform</code> and fade it&nbsp;with <code>opacity</code>. The browser can often reuse the painted layers and just put them together again. That’s compositing. Changing the gradient stops can mean repainting it&nbsp;every frame. Moving the button’s drawing inside a&nbsp;fixed target also keeps the click from slipping out from under you.</p>
+      <p><strong>Without hover.</strong> On&nbsp;a&nbsp;touchscreen, drag to&nbsp;try the pull and lift to&nbsp;let go. A&nbsp;plain tap still shuffles the print. With reduced motion the demo starts on&nbsp;a&nbsp;still frame. You can use the cards as&nbsp;they are or&nbsp;press Play.</p>
+    </section>
+
+    <section class="fx-section">
+      <h2 class="fx-h">Knobs</h2>
+      <table class="fx-table">
+        <thead><tr><th>Knob</th><th>What changes on screen</th><th>Real-world cause</th></tr></thead>
+        <tbody>
+          <tr id="radius"><td>Magnet radius <code>R</code></td><td>How close you have to&nbsp;get. Double it&nbsp;and the strongest pull moves twice as&nbsp;far out.</td><td>A&nbsp;chosen reach. Real magnets have no&nbsp;sharp cut-off.</td></tr>
+          <tr id="strength"><td>Strength <code>S</code></td><td>How far the round button aims to&nbsp;move at&nbsp;half the radius.</td><td>How much give there is&nbsp;in the mounting.</td></tr>
+          <tr id="stiffness"><td>Stiffness <code>k</code></td><td>Turn it&nbsp;up for a&nbsp;quicker catch and more bounce at&nbsp;the same damping.</td><td>Force per unit of&nbsp;spring stretch.</td></tr>
+          <tr id="damping"><td>Damping <code>c</code></td><td>Too little and the button wobbles. Too much and it&nbsp;feels sticky.</td><td>Drag that pushes against motion, like oil in&nbsp;a&nbsp;door closer.</td></tr>
+          <tr id="light"><td>Light radius</td><td>How far the light spills onto the next card.</td><td>The width of&nbsp;a&nbsp;torch beam where it&nbsp;hits the surface.</td></tr>
+          <tr id="intensity"><td>Light intensity</td><td>Turns up&nbsp;both the rim and the wash of&nbsp;colour.</td><td>The brightness of&nbsp;the lamp.</td></tr>
+          <tr id="border"><td>Border share</td><td>0% lights just the face. 100% leaves a&nbsp;thin line around the edge.</td><td>A&nbsp;polished bevel catches more light than a&nbsp;matt face.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="fx-section">
+      <h2 class="fx-h">Sources</h2>
+      <ul class="fx-sources">
+        <li><a href="https://developer.apple.com/videos/play/wwdc2023/10158/" target="_blank" rel="noopener">Animate with springs</a>, Apple WWDC23. Why a&nbsp;spring keeps its velocity when the target moves.</li>
+        <li><a href="https://gafferongames.com/post/integration_basics/" target="_blank" rel="noopener">Integration Basics</a>, Glenn Fiedler, 2004. A&nbsp;damped spring and the speed-first update (semi-implicit Euler).</li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/gradient/radial-gradient" target="_blank" rel="noopener">radial-gradient()</a>, MDN. How the circle’s radius sets the distance to&nbsp;the last colour stop.</li>
+        <li><a href="https://web.dev/articles/animations-overview" target="_blank" rel="noopener">Why are some animations slow?</a>, Rachel Andrew, web.dev. Layout, paint and the cost of&nbsp;compositing.</li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events" target="_blank" rel="noopener">Pointer events</a>, MDN. Touch, mouse and keeping hold of&nbsp;a&nbsp;drag with pointer capture.</li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/prefers-reduced-motion" target="_blank" rel="noopener">prefers-reduced-motion</a>, MDN. How the page picks up&nbsp;your motion preference.</li>
+      </ul>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    1. Anticipation: absent on purpose. A windup would move the target away from the hand.
+    2. Attack and recovery: present. Quick catch, softer release with a little overshoot and a fading light.
+    3. Z axis: present. Each round control lifts towards you with a spring in scale.
+    4. Surface change: present. One light picks out the faces and rims on both sides of a gap.
+    5. Secondary motion: present. The little shuffle controls move independently of the heavier cards.
+    6. Falloff: present. Linear weight for the magnet, soft radial stops for the light.
+    7. Size: present. The big cards get one quarter of the travel.
+    8. Alive: present. Live springs follow the hand or a wandering, slightly different path each pass.
+    9. Impact: n/a. Nothing collides or warrants a flash.
+  --> */
+  // DOM and CSS keep native button targets, crisp SVG prints and moving gradient layers without a canvas.
+  (() => {
+    const embed = new URLSearchParams(location.search).has('embed');
+    document.documentElement.classList.toggle('embed', embed);
+    const demo = document.getElementById('demo');
+    const cursor = document.getElementById('cursor');
+    const prints = document.getElementById('prints');
+
+    // ---------------------------------------------------------------- knobs
+    const KNOBS = [
+      { id: 'radius',    label: 'Magnet radius',   min: 40, max: 320, step: 1,   value: 132, unit: ' px' },
+      { id: 'strength',  label: 'Strength',        min: 0,  max: 32,  step: 0.5, value: 7,   unit: ' px' },
+      { id: 'stiffness', label: 'Stiffness',       min: 40, max: 900, step: 5,   value: 480, unit: '' },
+      { id: 'damping',   label: 'Damping',         min: 4,  max: 70,  step: 1,   value: 30,  unit: '' },
+      { id: 'light',     label: 'Light radius',    min: 32, max: 380, step: 1,   value: 184, unit: ' px' },
+      { id: 'intensity', label: 'Light intensity', min: 0,  max: 100, step: 1,   value: 88,  unit: '%' },
+      { id: 'border',    label: 'Border share',    min: 0,  max: 100, step: 1,   value: 76,  unit: '%' },
+    ];
+    const P = {};
+    const knobsEl = document.getElementById('knobs');
+    const compact = !embed && demo.clientWidth < 480;
+    for (const k of KNOBS) {
+      if (compact && k.unit === ' px') k.value = Math.round(k.value * 0.6);
+      P[k.id] = k.value;
+      if (embed) continue;
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.innerHTML = `<span>${k.label}</span><output></output><input aria-label="${k.label}" type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}">`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      const show = () => {
+        P[k.id] = +input.value;
+        out.textContent = P[k.id] + k.unit;
+        input.setAttribute('aria-valuetext', out.textContent);
+      };
+      input.addEventListener('input', () => { show(); preview(); });
+      show();
+      k.input = input; k.show = show;
+      knobsEl.append(row);
+    }
+    if (!embed) document.getElementById('reset').onclick = () => {
+      for (const k of KNOBS) { k.input.value = k.value; k.show(); }
+      preview();
+    };
+
+    // ---------------------------------------------------------------- scene
+    // Three families of curves. Build the SVG only on load and when someone shuffles a print.
+    const TAU = Math.PI * 2;
+    function drawPrint(svg, index, shuffle) {
+      const a = shuffle ? Math.random() : 0.5;
+      const b = shuffle ? Math.random() : 0.5;
+      const colours = [[222, 267], [12, 42], [153, 191]][index];
+      const lines = [];
+      for (let i = 0; i < 36; i++) {
+        const t = i / 35;
+        const angle = TAU * t;
+        const hue = colours[0] + t * (colours[1] - colours[0]);
+        const colour = `hsl(${hue} 100% ${63 + 20 * t}%)`;
+        const stroke = `stroke="${colour}" stroke-opacity="${0.52 + 0.38 * t}"`;
+        if (index === 0) {
+          // A torus made of tilted hoops.
+          const x = 39 * Math.cos(angle), y = 32 * Math.sin(angle);
+          lines.push(`<ellipse cx="${x}" cy="${y}" rx="31" ry="${9 + a * 15}" transform="rotate(${360 * t + 80 * b} ${x} ${y})" ${stroke}/>`);
+        } else if (index === 1) {
+          // A twisting stack of rounded squares.
+          const s = 40 + 7 * Math.sin(t * Math.PI);
+          const y = (t - 0.5) * 51;
+          lines.push(`<rect x="${-s}" y="${-s}" width="${2*s}" height="${2*s}" rx="${6 + 24*b}" transform="translate(0 ${y}) scale(1 .82) rotate(${(t - 0.5) * (62 + 118*a)})" ${stroke}/>`);
+        } else {
+          // Layer lobed curves with a small phase shift between petals.
+          const lobes = 4 + Math.floor(a * 5);
+          const points = [];
+          for (let j = 0; j < 180; j++) {
+            const u = TAU * j / 180;
+            const r = (27 + 31 * t) * (1 + 0.25 * Math.sin(lobes * u + angle * (0.5 + b)));
+            points.push(`${(r * Math.cos(u)).toFixed(2)},${(r * Math.sin(u)).toFixed(2)}`);
+          }
+          lines.push(`<path d="M${points.join(' ')}Z" ${stroke}/>`);
+        }
+      }
+      svg.innerHTML = `<g transform="rotate(${[-28, 28, -8][index] + (a - .5) * 80})" fill="none" stroke-width="1.05">${lines.join('')}</g>`;
+    }
+
+    const spring = () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 });
+    const cards = ['Orbit', 'Fold', 'Flora'].map((name, i) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'print';
+      button.setAttribute('aria-label', `Shuffle ${name}`);
+      button.style.setProperty('--ink', ['#7766ff21', '#ff7f3821', '#38eabd1a'][i]);
+      button.innerHTML = `<span class="plate" aria-hidden="true">
+        <span class="spot"></span>
+        <span class="face"><span class="spot"></span></span>
+        <svg class="art" viewBox="-90 -90 180 180"></svg>
+        <span class="caption">
+          <span class="print-name">${name}</span>
+          <span class="dial">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+              <path d="M3 6h2.5c5 0 7.5 12 12.5 12h3m-3-3 3 3-3 3M3 18h2.5c2 0 3.4-1.8 4.6-3.5m3.8-5C15 7.8 16.4 6 18 6h3m-3-3 3 3-3 3"/>
+            </svg>
+          </span>
+        </span>
+      </span>`;
+      const art = button.querySelector('.art');
+      drawPrint(art, i, false);
+      button.addEventListener('click', e => {
+        if (!e.detail || !dragged) drawPrint(art, i, true);
+      });
+      prints.append(button);
+      return {
+        button, plate: button.querySelector('.plate'), dial: button.querySelector('.dial'),
+        spots: button.querySelectorAll('.spot'), card: spring(), handle: spring()
+      };
+    });
+
+    // ---------------------------------------------------------------- layout
+    let W = 0, H = 0, DPR = 1, scale = 1;
+    function resize() {
+      const r = demo.getBoundingClientRect();
+      W = r.width; H = r.height;
+      DPR = Math.min(2, window.devicePixelRatio || 1);
+      if (!W || !H) return;
+      // Scale the preview as a whole. On the page the knobs always read in CSS pixels.
+      scale = embed ? Math.min(W / 736, H / 460) : 1;
+      for (const item of cards) {
+        const box = item.button.getBoundingClientRect();
+        const dial = item.dial.getBoundingClientRect();
+        item.left = box.left - r.left;
+        item.top = box.top - r.top;
+        item.card.cx = item.left + box.width / 2;
+        item.card.cy = item.top + box.height / 2;
+        // The outer button never moves. Remove the handle's last translation when remeasuring.
+        item.handle.cx = dial.left + dial.width / 2 - r.left - item.handle.x;
+        item.handle.cy = dial.top + dial.height / 2 - r.top - item.handle.y;
+      }
+      refresh();
+    }
+
+    // ---------------------------------------------------------------- motion
+    function move(s, active, amount, dt, snap) {
+      const R = P.radius * scale;
+      const dx = px - s.cx, dy = py - s.cy;
+      const w = active ? Math.max(0, 1 - Math.hypot(dx, dy) / R) : 0;
+      const gain = 4 * P.strength * scale * amount * w / R;
+      const x = gain * dx, y = gain * dy;
+      const z = amount === 1 ? Math.min(0.12, P.strength * 0.012) * w : 0;
+      if (snap) {
+        s.x = x; s.y = y; s.z = z;
+        s.vx = s.vy = s.vz = 0;
+        return;
+      }
+      const k = w ? P.stiffness : P.stiffness * 0.5;
+      const c = w ? P.damping : P.damping * 0.6;
+      const steps = Math.ceil(dt * 240);
+      const h = dt / Math.max(1, steps);
+      for (let n = 0; n < steps; n++) {
+        s.vx += (k * (x - s.x) - c * s.vx) * h;
+        s.vy += (k * (y - s.y) - c * s.vy) * h;
+        s.vz += (k * (z - s.z) - c * s.vz) * h;
+        s.x += s.vx * h; s.y += s.vy * h; s.z += s.vz * h;
+      }
+    }
+
+    let time = 0, idle = Infinity, px = 0, py = 0, alpha = 0;
+    let inside = false, enabled = true;
+    // Cross the seams and skim the shuffle buttons. Slow phase drift varies the return trip.
+    function tour() {
+      const t = time * 0.79 + 0.34;
+      const { card, handle } = cards[1];
+      const pitch = cards[2].card.cx - card.cx;
+      px = card.cx + pitch * (1.26 * Math.sin(t) + 0.06 * Math.sin(2.31 * t));
+      py = card.cy + (handle.cy - card.cy) * (0.22 + 0.87 * Math.cos(3 * t - 0.5 + 0.55 * Math.sin(0.63 * t)));
+    }
+    const translate = (x, y) => `translate3d(${x}px, ${y}px, 0)`;
+    function draw(dt, snap = false) {
+      if (!W || !H) return;
+      const auto = !inside && idle > 1.4;
+      if (auto) tour();
+      cursor.style.opacity = auto ? 1 : 0;
+      if (auto) cursor.style.transform = translate(px, py) + ' translate(-7.69%, -6.45%)';
+
+      const active = enabled && (auto || inside);
+      if (active) alpha = 1;
+      else alpha = snap || !enabled ? 0 : alpha * Math.exp(-10 * dt);
+      const light = alpha * P.intensity / 100;
+      const rim = P.border / 100;
+      for (const { card, handle, plate, dial, left, top, spots } of cards) {
+        // Outside the demo, set both weights to zero and let velocity carry over.
+        move(card, active, 0.25, dt, snap || !enabled);
+        move(handle, active, 1, dt, snap || !enabled);
+        plate.style.transform = translate(card.x, card.y);
+        dial.style.transform = translate(handle.x - card.x, handle.y - card.y) + ` scale(${1 + handle.z})`;
+        // Only the two gradient leaves get changing custom properties. The face is inset by 1px.
+        for (let i = 0; i < 2; i++) {
+          const style = spots[i].style;
+          style.setProperty('--x', (px - left - card.x - i) + 'px');
+          style.setProperty('--y', (py - top - card.y - i) + 'px');
+          style.opacity = light * (i ? 1 - rim : rim);
+        }
+      }
+    }
+    function refresh() {
+      // SVG and CSS need no backing store. Round the light's diameter to a device pixel.
+      const diameter = Math.round(2 * P.light * scale * DPR) / DPR;
+      prints.style.setProperty('--diameter', diameter + 'px');
+      draw(0, !playing || !started);
+    }
+    function preview() {
+      // Skip the idle wait when adjusting a knob or comparing the same frozen pose.
+      if (!inside) idle = Infinity;
+      refresh();
+    }
+
+    // ---------------------------------------------------------------- input
+    let down = null, dragged = false;
+    function point(e) {
+      if (!e.isPrimary) return;
+      if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) dragged = true;
+      if (!playing) return;
+      const r = demo.getBoundingClientRect();
+      inside = true;
+      px = e.clientX - r.left;
+      py = e.clientY - r.top;
+    }
+    function leave() {
+      down = null;
+      if (!inside) return;
+      inside = false;
+      idle = 0;
+    }
+    demo.addEventListener('pointermove', point);
+    demo.addEventListener('pointerdown', e => {
+      if (!e.isPrimary) return;
+      point(e);
+      down = { x: e.clientX, y: e.clientY };
+      dragged = false;
+      if (e.pointerType === 'touch') e.target.setPointerCapture(e.pointerId);
+    });
+    demo.addEventListener('pointerup', e => {
+      if (!e.isPrimary) return;
+      down = null;
+      if (e.pointerType === 'touch') leave();
+    });
+    demo.addEventListener('pointerleave', e => { if (e.isPrimary) leave(); });
+    demo.addEventListener('pointercancel', e => { if (e.isPrimary) leave(); });
+
+    // ---------------------------------------------------------------- playback
+    const playBtn = document.getElementById('play');
+    const effectBtn = document.getElementById('effect');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    let playing = !reduced.matches, started = false, raf = 0, last = 0;
+    function frame(now) {
+      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
+      last = now;
+      started = true;
+      if (!inside) {
+        idle += dt;
+        if (idle > 1.4) time += dt;
+      }
+      draw(dt);
+      raf = requestAnimationFrame(frame);
+    }
+    function sync() {
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed', String(playing));
+      cancelAnimationFrame(raf);
+      if (playing && !document.hidden) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    }
+    playBtn.onclick = () => { playing = !playing; sync(); };
+    effectBtn.onclick = () => {
+      enabled = !enabled;
+      effectBtn.setAttribute('aria-pressed', String(enabled));
+      effectBtn.textContent = enabled ? 'Effect on' : 'Effect off';
+      preview();
+    };
+    document.addEventListener('visibilitychange', sync);
+    reduced.addEventListener('change', () => {
+      if (reduced.matches) { playing = false; sync(); }
+    });
+    if (embed) window.addEventListener('message', e => {
+      if (e.source !== parent) return;
+      if (e.data?.fx === 'pause') playing = false;
+      else if (e.data?.fx === 'play') playing = true;
+      else return;
+      sync();
+    });
+
+    new ResizeObserver(resize).observe(demo);
+    document.fonts.ready.then(resize);
+    resize();
+    sync();
+  })();
+  </script>
+</body>
+
+</html>
