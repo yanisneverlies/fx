@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Follow-through and overlapping action – fx – Yanis</title>
+  <meta name="description" content="A bead stops, its ribbon sweeps past it and the tip settles last. Drag the bead and tune the springs along the ribbon." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
+</head>
+
+<body>
+  <main class="fx-shell fx-page">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 18 · Game feel</p>
+    <h1 class="fx-title">Follow-through and overlapping action</h1>
+    <p class="fx-def">Follow-through is the swing of a&nbsp;ponytail after the runner stops. Overlapping action is when the hair near the tie swings back while the ends are still moving forwards.</p>
+
+    <div class="fx-demo" id="demo">
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <canvas id="cv" aria-label="A glass bead pulls a ribbon of blue light up and down. When the bead stops, a bend travels along the ribbon and the tip swings past its resting place."></canvas>
+      <p class="fx-demo-note">Drag up or down, then stop. Watch the tip.</p>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="effect" aria-pressed="true">Effect on</button>
+      <button class="fx-button" type="button" id="markers" aria-pressed="false">Show links</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section" id="cooking">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Give the eye a&nbsp;stop.</strong> Plant the feet, then let the coat catch up. Here the bead holds still long enough for the tip to swing past, double back and settle.</p><button class="fx-try" type="button" data-preset="hold">Show me</button></li>
+            <li><p><strong class="lead">Pass the bend along.</strong> On a&nbsp;long tail, let the middle keep moving while the root starts to swing back. Follow the dots from right to&nbsp;left.</p><button class="fx-try" type="button" data-preset="wave">Show me</button></li>
+            <li><p><strong class="lead">Let a&nbsp;fine tip catch up.</strong> Try a&nbsp;taper for a&nbsp;lock of hair. Leave the first link alone and make each one after it 18% lighter. The bend runs through the last few links quickly.</p><button class="fx-try" type="button" data-preset="taper">Show me</button></li>
+          </ol>
+        </div>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Everything stops on the same frame.</strong> Switch the springs off and the bead might as well be holding a&nbsp;piece of bent wire. Even the far end stops dead.</p><button class="fx-try" type="button" data-preset="rigid">Show me</button></li>
+            <li><p><strong class="lead">The tail steals the stop.</strong> Too little damping and each link can amplify the last one’s bounce. Watch how far the tip swings on a&nbsp;small tug.</p><button class="fx-try" type="button" data-preset="ring">Show me</button></li>
+            <li><p><strong class="lead">A&nbsp;move behind.</strong> Stack enough soft, heavily damped links and the bead sets off again before the tip has caught up. You lose the connection between the two.</p><button class="fx-try" type="button" data-preset="late">Show me</button></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section" id="how">
+      <h2 class="fx-h">What’s going on</h2>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+          <p>Drag the bead down and freeze your hand. The bit of ribbon next to the bead slows first. The rest still has speed, so it keeps going. Pause halfway through and switch the effect off to see where each part will come to&nbsp;rest.</p>
+          <p>Switch it back on and try the sliders while paused. The demo replays the last four seconds of the bead’s movement with the new settings and shows you the same instant.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Two things to look for</h3>
+          <p>Frank Thomas and Ollie Johnston grouped these ideas together in <em>Disney Animation: The Illusion of Life</em> (1981). Follow-through tells you what keeps moving after the main action ends. Overlap also happens during the move. Think of a&nbsp;dog turning to run back to you. Its head can be facing you while its tail is still going the other way.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">One spring</h3>
+          <p>Turn on “Show links” and pick a&nbsp;dot. The further it falls behind its neighbour, the harder the spring pulls. As the dot speeds up, drag pushes harder against its motion. When it reaches its target, the pull is zero but its speed can still carry it past.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">m_i\ddot x_i = \knob{stiffness}{k}(x_{i-1}-x_i)-c_i\dot x_i</div><p>Measure the shift <span class="tex">x_i</span> from the dot’s own rest position. Its target is the previous dot’s shift. One dot above <span class="tex">x</span> means velocity, two mean acceleration. That second derivative makes this a&nbsp;<strong>second-order system</strong>.</p></div>
+            <div class="fx-eq"><div class="tex-d">c_i=2\knob{damping}{\zeta}\sqrt{\knob{stiffness}{k}\,m_i}</div><p>Set the damping as a&nbsp;share of the amount that just prevents overshoot for a&nbsp;single link starting from rest with a&nbsp;fixed target. That share is the damping ratio. Below 1 the link can bounce, above 1 it creeps in.</p></div>
+          </div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">A&nbsp;chain of springs</h3>
+          <p>The first link follows the bead. The second follows the first, so it inherits the first link’s delay and adds its own. If every link followed the bead directly with identical settings, they’d all turn together.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">m_i=m_1\left(1-\frac{\knob{falloff}{f}}{100}\right)^{i-1},\quad 1\le i\le\knob{links}{N}</div><p>Start with one unit of mass. With 10% falloff, the first three masses are 1, 0.9 and 0.81.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">\omega_i=\sqrt{\frac{\knob{stiffness}{k}}{m_i}}</div><p>This is the link’s natural angular frequency. At the same damping ratio, <strong>halve the response time</strong> by quadrupling the stiffness or cutting the mass to a&nbsp;quarter.</p></div>
+          </div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p>It’s an&nbsp;animation model. Each link pulls the next one along, but the tip can’t pull the bead back. The ribbon can stretch. Drag acts against each link’s own velocity.</p>
+          <p>Every <span class="tex">h=1/360</span> of a&nbsp;second, take the shifts along each axis and work from tip to root. That way each link reads its neighbour’s position from the start of the step.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">a_i=\frac{\knob{stiffness}{k}(x_{i-1}-x_i)-c_i v_i}{m_i}</div><p>Divide the total force by the link’s mass. Do this separately for horizontal and vertical motion.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">\begin{aligned} v_i' &amp;=v_i+h\,a_i \\ x_i' &amp;=x_i+h\,v_i' \end{aligned}</div><p>Update velocity first, then move with the <strong>new velocity</strong>. That order is called semi-implicit Euler.</p></div>
+          </div>
+          <dl class="fx-where">
+            <div><dt class="tex">x_0</dt><dd>The bead’s shift. With the effect off, every link copies it immediately.</dd></div>
+            <div><dt class="tex">x_i</dt><dd>Each dot’s shift bends a&nbsp;strip of fine lines. The drawing softens extreme shifts near the edges of the frame. The springs keep their full travel.</dd></div>
+            <div><dt class="tex">v_i</dt><dd>The link’s vertical velocity also twists the strip. Where it turns edge on, the lines bunch up and their light adds together.</dd></div>
+            <div><dt>Knobs</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="stiffness">k stiffness</button><button class="fx-var" type="button" data-knob="damping">ζ damping ratio</button><button class="fx-var" type="button" data-knob="links">N links</button><button class="fx-var" type="button" data-knob="falloff">f mass falloff</button></dd></div>
+          </dl>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fx-section" id="sources">
+      <h2 class="fx-h">Sources</h2>
+      <ol class="fx-refs">
+        <li><a href="https://en.wikipedia.org/wiki/Follow_through_and_overlapping_action" target="_blank" rel="noopener">Follow through and overlapping action</a><span class="fx-src-host">Wikipedia</span><p>Summarises Thomas and Johnston’s examples on pages 59–60 of <em>The Illusion of Life</em> (1981).</p></li>
+        <li><a href="https://users.cs.northwestern.edu/~animation/Lasseter_1987.pdf" target="_blank" rel="noopener">John Lasseter, Principles of Traditional Animation Applied to 3D Computer Animation</a><span class="fx-src-host">SIGGRAPH 1987</span><p>Figure 1 shows a&nbsp;lamp landing and the wave that runs along its cord.</p></li>
+        <li><a href="https://faculty.washington.edu/chx/teaching/fbintro/lec06-first-and-second-order-systems/" target="_blank" rel="noopener">Xu Chen, First- and Second-Order Systems</a><span class="fx-src-host">University of Washington</span><p>How mass, stiffness and damping set the natural frequency and damping ratio.</p></li>
+        <li><a href="https://gafferongames.com/post/spring_physics/" target="_blank" rel="noopener">Glenn Fiedler, Spring Physics</a><span class="fx-src-host">Gaffer On Games · 2004</span><p>Spring force, velocity drag and the difference between pulling one body and pulling both.</p></li>
+        <li><a href="https://gafferongames.com/post/integration_basics/" target="_blank" rel="noopener">Glenn Fiedler, Integration Basics</a><span class="fx-src-host">Gaffer On Games · 2004</span><p>Why the order of the two updates matters for a&nbsp;spring.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    Anticipation: present, the bead draws back a little before each automatic sweep.
+    Attack and recovery: present, a sharp stop sends a longer, damped wave to the tip.
+    Z axis: present, the bead lifts towards you in flight and the ribbon turns edge on.
+    Material change: present, the bend twists the fibres and concentrates their light.
+    Secondary motion: present, small glints travel with the bend and fade as it slows.
+    Falloff: present, the root reacts first and the tip catches up through successive links.
+    Size: present, tapering mass makes the fine end respond faster to the same pull.
+    Alive: present, live springs take fresh input from the hand or a varying automatic sweep.
+    Impact: n/a, the bead brakes in free space without hitting anything.
+  --> */
+  (() => {
+    // ---------------------------------------------------------------- knobs
+    const KNOBS = [
+      { id: 'stiffness', sym: 'k', label: 'Stiffness per link', min: 100, max: 1200, step: 10, value: 460, unit: '',
+        does: 'Turn it up to pull each link into place sooner.', cause: 'A stiff bristle bends less than a soft one under the same load.' },
+      { id: 'damping', sym: 'ζ', label: 'Damping ratio per link', min: 0.4, max: 1.4, step: 0.01, value: 0.6, unit: '',
+        does: 'Turn it down for more swing past the stop.', cause: 'Drag takes energy out of each swing.' },
+      { id: 'links', sym: 'N', label: 'Links', min: 1, max: 12, step: 1, value: 9, unit: '',
+        does: 'More links add more delay over the same length.', cause: 'A chain can bend at every joint.' },
+      { id: 'falloff', sym: 'f', label: 'Mass falloff', min: 0, max: 18, step: 1, value: 8, unit: ' %',
+        does: 'How much lighter each link is than the one before it.', cause: 'The tip of a tapered whip has less mass to move.' },
+    ];
+    const P = {};
+    const demo = document.getElementById('demo');
+    const embed = document.documentElement.classList.contains('fx-embed');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const playBtn = document.getElementById('play');
+    const effectBtn = document.getElementById('effect');
+    let playing = !reduced.matches, enabled = true, marked = false;
+    const knobsEl = document.getElementById('knobs');
+    const showing = document.getElementById('showing');
+    let preset = null;
+    for (const k of KNOBS) {
+      P[k.id] = k.value;
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.dataset.knob = k.id;
+      row.innerHTML = `<span>${k.label}${k.sym ? ` <i class="fx-sym">${k.sym}</i>` : ''}</span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}"><small class="fx-knob-why"><b>${k.does}</b> Real world: ${k.cause}</small>`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      const show = () => { P[k.id] = +input.value; out.textContent = P[k.id] + k.unit; input.setAttribute('aria-valuetext', out.textContent); };
+      input.addEventListener('input', () => { show(); clearPreset(); compare(true); rebuild(); draw(); }); show();
+      k.input = input; k.show = show;
+      knobsEl.append(row);
+    }
+    const K = Object.fromEntries(KNOBS.map((k) => [k.id, k]));
+    const setKnob = (id, v) => { K[id].input.value = v; K[id].show(); };
+    // "Show me" always starts from the same controls, even after a comparison.
+    const PRESETS = {
+      hold:  { good: true, label: 'Give the eye a stop', knobs: {} },
+      wave:  { good: true, label: 'Pass the bend along', markers: true, knobs: { links: 11, stiffness: 550, falloff: 4 } },
+      taper: { good: true, label: 'A light tip', markers: true, knobs: { falloff: 18 } },
+      rigid: { good: false, label: 'Same frame', effect: false, knobs: {} },
+      ring:  { good: false, label: 'Too little damping', knobs: { damping: 0.44, falloff: 2 } },
+      late:  { good: false, label: 'A move behind', markers: true, knobs: { stiffness: 220, damping: 1.1, links: 12, falloff: 0 } },
+    };
+    const markerBtn = document.getElementById('markers');
+    function compare(on) {
+      enabled = on;
+      effectBtn.setAttribute('aria-pressed', String(on));
+      effectBtn.textContent = on ? 'Effect on' : 'Effect off';
+    }
+    function markers(on) {
+      marked = on;
+      markerBtn.setAttribute('aria-pressed', String(on));
+      markerBtn.textContent = on ? 'Hide links' : 'Show links';
+    }
+    function clearPreset() {
+      preset = null;
+      showing.textContent = '';
+      showing.className = 'fx-showing';
+      document.querySelectorAll('.fx-try[aria-pressed="true"]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    }
+    function reset() {
+      clearPreset();
+      compare(true);
+      markers(false);
+      for (const k of KNOBS) setKnob(k.id, k.value);
+    }
+    document.querySelectorAll('.fx-try').forEach(btn => btn.addEventListener('click', () => {
+      const id = btn.dataset.preset, pr = PRESETS[id];
+      const active = preset === id;
+      reset();
+      if (!active) {
+        for (const [kid, v] of Object.entries(pr.knobs)) setKnob(kid, v);
+        preset = id;
+        compare(pr.effect !== false);
+        markers(!!pr.markers);
+        btn.setAttribute('aria-pressed', 'true');
+        showing.textContent = pr.label;
+        showing.className = 'fx-showing is-on ' + (pr.good ? 'is-good' : 'is-bad');
+      }
+      restart();
+      window.fxReveal && window.fxReveal(demo);
+    }));
+    document.getElementById('reset').onclick = () => { reset(); restart(); };
+    effectBtn.onclick = () => { clearPreset(); compare(!enabled); draw(); };
+    markerBtn.onclick = () => { markers(!marked); draw(); };
+
+    // --------------------------------------------------------- spring chain
+    const H_STEP = 1 / 360;
+    const bead = { x: 0, y: 0 };
+    const zero = () => ({ x: 0, y: 0, vx: 0, vy: 0 });
+    const chain = Array.from({ length: K.links.max + 1 }, zero);
+    const root = chain[0];
+    function step(x, y) {
+      root.x = x;
+      root.y = y;
+      // Read all targets at the same instant by stepping backwards along the chain.
+      for (let i = P.links; i > 0; --i) {
+        const a = chain[i - 1], b = chain[i];
+        b.vx += (b.pull * (a.x - b.x) - b.drag * b.vx) * H_STEP;
+        b.vy += (b.pull * (a.y - b.y) - b.drag * b.vy) * H_STEP;
+        b.x += b.vx * H_STEP;
+        b.y += b.vy * H_STEP;
+      }
+    }
+
+    // Keep the last four seconds of input so sliders work even on a frozen gesture.
+    const history = Array.from({ length: 4 / H_STEP }, () => ({ x: 0, y: 0 }));
+    let next = 0;
+    function rebuild() {
+      for (let i = 1; i <= P.links; i++) {
+        const mass = (1 - P.falloff / 100) ** (i - 1);
+        const pull = P.stiffness / mass;
+        Object.assign(chain[i], history[next], { vx: 0, vy: 0, pull, drag: 2 * P.damping * Math.sqrt(pull) });
+      }
+      for (let i = 0; i < history.length; i++) {
+        const p = history[(next + i) % history.length];
+        step(p.x, p.y);
+      }
+    }
+
+    // --------------------------------------------------------------- motion
+    const clamp = (x, a, b) => Math.max(a, Math.min(x, b));
+    const mix = (a, b, t) => a + (b - a) * t;
+    const smooth = t => t * t * (3 - 2 * t);
+    const hand = { x: 0, y: 0 };
+    let held = null, linger = 0, lift = 0, acc = 0;
+    let startX, startY, endX, endY, age, duration, hold, arc;
+    function sweep(first) {
+      startX = bead.x;
+      startY = bead.y;
+      const side = startY >= 0 ? -1 : 1;
+      endX = first ? 21 : 74 * (Math.random() - 0.5);
+      endY = side * (first ? 87 : 60 + Math.random() * 32);
+      duration = first ? 0.32 : 0.27 + Math.random() * 0.12;
+      arc = first ? -42 : (Math.random() < 0.5 ? 1 : -1) * (28 + Math.random() * 24);
+      hold = 1.01 + Math.random() * 0.18;
+      age = 0;
+    }
+    function advance() {
+      const oldX = bead.x, oldY = bead.y;
+      if (held !== null || linger > 0) {
+        const follow = 1 - Math.exp(-38 * H_STEP);
+        bead.x = mix(bead.x, hand.x, follow);
+        bead.y = mix(bead.y, hand.y, follow);
+        if (held === null && (linger -= H_STEP) <= 0) sweep(false);
+      } else {
+        age += H_STEP;
+        // Pull back, then accelerate into the stop with nonzero incoming speed.
+        const u = clamp((age - 0.13) / duration, 0, 1);
+        const travel = age < 0.13 ? -0.065 * smooth(age / 0.13) : 1.065 * u * u * (2 - u) - 0.065;
+        bead.x = mix(startX, endX, travel) + arc * Math.sin(Math.PI * u) ** 2;
+        bead.y = mix(startY, endY, travel);
+        if (age >= 0.13 + duration + hold) sweep(false);
+      }
+      const speed = Math.hypot(bead.x - oldX, bead.y - oldY) / H_STEP;
+      lift = mix(lift, 1 - Math.exp(-speed / 470), 1 - Math.exp(-H_STEP * (speed > 100 ? 31 : 12)));
+      history[next].x = bead.x;
+      history[next].y = bead.y;
+      next = (next + 1) % history.length;
+      step(bead.x, bead.y);
+    }
+    function restart() {
+      held = null;
+      linger = lift = acc = next = 0;
+      bead.x = -18;
+      bead.y = 78;
+      for (const p of history) Object.assign(p, bead);
+      rebuild();
+      sweep(true);
+      // Open 100 ms before braking. For the still, show the bend just after the stop.
+      const previewSteps = playing ? 126 : 171;
+      for (let i = 0; i < previewSteps; ++i) advance();
+      draw();
+    }
+
+    // --------------------------------------------------------------- canvas
+    // Canvas 2D can add the light from a few dozen curved fibres with a single cached glow texture.
+    const canvas = document.getElementById('cv');
+    const ctx = canvas.getContext('2d', { alpha: false });
+    let W = 0, H = 0, DPR = 1;
+    const halo = document.createElement('canvas');
+    halo.width = halo.height = 192;
+    const light = halo.getContext('2d');
+    const bloom = light.createRadialGradient(96, 96, 0, 96, 96, 96);
+    bloom.addColorStop(0, '#368dff');
+    bloom.addColorStop(0.23, '#226aff98');
+    bloom.addColorStop(0.56, '#194bff33');
+    bloom.addColorStop(1, '#1029ff00');
+    light.fillStyle = bloom;
+    light.fillRect(0, 0, 192, 192);
+    function glow(x, y, r, strength) {
+      ctx.globalAlpha = strength;
+      ctx.drawImage(halo, x - r, y - r, 2 * r, 2 * r);
+      ctx.globalAlpha = 1;
+    }
+    function disc(x, y, r, fill) {
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    function glass(x, y) {
+      const r = 36 + lift * 8;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.globalCompositeOperation = 'lighter';
+      glow(0, 0, 210, 0.38 + lift * 0.2);
+      glow(0, 0, 86, 0.68);
+      ctx.globalCompositeOperation = 'source-over';
+      const body = ctx.createRadialGradient(r * 0.14, -r * 0.22, 0, 0, 0, r);
+      body.addColorStop(0, '#0c174f');
+      body.addColorStop(0.45, '#0c40a7');
+      body.addColorStop(0.76, '#32a5ff');
+      body.addColorStop(0.9, '#96eaff');
+      body.addColorStop(0.98, '#f0ffff');
+      body.addColorStop(1, '#56afff');
+      disc(0, 0, r, body);
+      ctx.clip();
+      ctx.globalCompositeOperation = 'lighter';
+      const shine = ctx.createRadialGradient(-r * 0.39, -r * 0.56, 0, -r * 0.36, -r * 0.58, r * 1.06);
+      shine.addColorStop(0, '#dbeaff');
+      shine.addColorStop(0.25, '#d0f8ffda');
+      shine.addColorStop(0.55, '#709eff60');
+      shine.addColorStop(1, '#3d5bff00');
+      disc(0, 0, r, shine);
+      ctx.rotate(-0.42 + 0.25 * lift);
+      ctx.scale(1, 0.38);
+      glow(0, r * 1.86, r * 1.3, 0.94);
+      const focus = ctx.createRadialGradient(0, r * 1.83, 0, 0, r * 1.83, r * 0.88);
+      focus.addColorStop(0, '#f6ffff');
+      focus.addColorStop(1, '#58baff00');
+      disc(0, r * 1.83, r, focus);
+      ctx.restore();
+    }
+
+    // Interpolate between simulated points. Saturate only the projection of large excursions.
+    function soft(x, edge, room) {
+      if (Math.abs(x) <= edge) return x;
+      return Math.sign(x) * (edge + room * Math.tanh((Math.abs(x) - edge) / room));
+    }
+    function spline(a, b, c, d, u) {
+      return b + 0.5 * u * ((c - a) + u * ((2*a - 5*b + 4*c - d) + u * (3*(b - c) + d - a)));
+    }
+    function sample(t) {
+      const s = t * P.links, i = Math.min(Math.floor(s), P.links - 1);
+      const a = chain[Math.max(i - 1, 0)], b = chain[i], c = chain[i + 1], d = chain[Math.min(i + 2, P.links)];
+      const x = enabled ? spline(a.x, b.x, c.x, d.x, s - i) : root.x;
+      const y = enabled ? spline(a.y, b.y, c.y, d.y, s - i) : root.y;
+      const speed = enabled ? spline(a.vy, b.vy, c.vy, d.vy, s - i) : 0;
+      const bend = Math.tanh(speed / 560);
+      const arc = Math.sin(Math.PI * t);
+      const angle = 7.25 * t - 0.50 + bend * 0.94;
+      const width = 69 * arc ** 0.7;
+      return {
+        x: 660 - 558 * t + soft(x, 66, 19),
+        y: 240 + soft(y, 107, 39) + 34 * Math.sin(t * 6.85 - 0.4) * arc,
+        dx: width * 0.20 * Math.sin(angle),
+        dy: width * Math.cos(angle),
+        bow: width * 0.22 * Math.sin(angle),
+        energy: Math.abs(bend)
+      };
+    }
+
+    function ribbon() {
+      const count = 96, points = [];
+      for (let j = 0; j <= count; ++j) points.push(sample(j / count));
+      ctx.globalCompositeOperation = 'lighter';
+      for (let j = 0; j <= count; j += 3) {
+        const p = points[j];
+        glow(p.x, p.y, 117, (0.084 + 0.074 * p.energy) * (1 - 0.5 * j / count));
+      }
+      // A shallow curve across the width keeps the fibres from crossing at one pixel.
+      const start = points[0], end = points[count];
+      const ink = ctx.createLinearGradient(start.x, 0, end.x, 0);
+      ink.addColorStop(0, '#78fcff');
+      ink.addColorStop(0.24, '#289fff');
+      ink.addColorStop(0.49, '#655aff');
+      ink.addColorStop(0.72, '#777dff');
+      ink.addColorStop(1, '#86ebff');
+      ctx.lineJoin = ctx.lineCap = 'round';
+      ctx.strokeStyle = ink;
+      for (let j = -18; j <= 18; j++) {
+        const f = j / 18, edge = Math.abs(f);
+        ctx.beginPath();
+        for (const p of points) {
+          ctx.lineTo(p.x + f * p.dx, p.y + f * (p.dy + f * p.bow));
+        }
+        ctx.lineWidth = edge === 1 ? 1.55 : 0.94;
+        ctx.globalAlpha = edge === 1 ? 0.96 : 0.32 + 0.45 * edge ** 3 + 0.15 * Math.cos(j * 0.91);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      for (let j = 8; j < count; j += 5) {
+        const p = points[j];
+        if (p.energy < 0.08) continue;
+        const f = Math.sin(j * j * 0.13);
+        const x = p.x + f * p.dx, y = p.y + f * (p.dy + f * p.bow);
+        glow(x, y, 12, 0.5 * p.energy);
+        disc(x, y, 1.4 * p.energy, '#a5edff');
+      }
+      glow(end.x, end.y, 32, 0.9);
+      glow(end.x, end.y, 65, 0.3);
+      disc(end.x, end.y, 4.2, '#eaffff');
+      ctx.globalCompositeOperation = 'source-over';
+      if (marked) {
+        for (let i = 1; i <= P.links; i++) {
+          const p = sample(i / P.links);
+          disc(p.x, p.y, 7.5, '#061231');
+          disc(p.x, p.y, 4.5, '#ffffff');
+        }
+      }
+      glass(start.x, start.y);
+    }
+    function draw() {
+      if (!W || !H) return;
+      ctx.setTransform(canvas.width / 800, 0, 0, canvas.height / 500, 0, 0);
+      ctx.fillStyle = '#05070f';
+      ctx.fillRect(0, 0, 800, 500);
+      ribbon();
+    }
+    function resize() {
+      const r = demo.getBoundingClientRect();
+      W = r.width; H = r.height;
+      if (!W || !H) return;
+      DPR = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+      draw();
+    }
+
+    // Drag anywhere on the surface. Hold the release pose long enough to see it settle.
+    canvas.style.cursor = 'grab';
+    let grabX;
+    function point(e) {
+      const r = demo.getBoundingClientRect();
+      hand.x = clamp((e.clientX - grabX) / W * 800, -68, 68);
+      hand.y = clamp((e.clientY - r.top) / H * 500 - 240, -139, 139);
+    }
+    demo.addEventListener('pointerdown', e => {
+      if (!playing || !e.isPrimary || e.button !== 0) return;
+      held = e.pointerId;
+      grabX = e.clientX - bead.x * W / 800;
+      demo.setPointerCapture(held);
+      canvas.style.cursor = 'grabbing';
+      point(e);
+    });
+    demo.addEventListener('pointermove', e => { if (held === e.pointerId) point(e); });
+    function release(e) {
+      if (e.pointerId !== held) return;
+      held = null;
+      linger = 1.25;
+      canvas.style.cursor = 'grab';
+    }
+    demo.addEventListener('pointerup', release);
+    demo.addEventListener('pointercancel', release);
+    demo.addEventListener('lostpointercapture', release);
+
+    let raf = 0, last = 0;
+    function frame(now) {
+      acc += Math.max(0, Math.min(0.05, (now - last) / 1000));
+      last = now;
+      while (acc >= H_STEP) {
+        advance();
+        acc -= H_STEP;
+      }
+      if (DPR !== Math.min(2, window.devicePixelRatio || 1)) resize();
+      else draw();
+      raf = requestAnimationFrame(frame);
+    }
+    function sync() {
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed', String(playing));
+      cancelAnimationFrame(raf);
+      if (playing && !document.hidden) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    }
+    playBtn.onclick = () => { playing = !playing; sync(); };
+    document.addEventListener('visibilitychange', sync);
+    reduced.addEventListener('change', () => {
+      if (reduced.matches) { playing = false; sync(); }
+    });
+    if (embed) window.addEventListener('message', e => {
+      if (e.source !== parent) return;
+      if (e.data?.fx === 'pause') playing = false;
+      else if (e.data?.fx === 'play') playing = true;
+      else return;
+      sync();
+    });
+    restart();
+    new ResizeObserver(resize).observe(demo);
+    resize();
+    sync();
+  })();
+  </script>
+</body>
+
+</html>

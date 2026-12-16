@@ -1,0 +1,641 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hit stop – fx – Yanis</title>
+  <meta name="description" content="Freeze a hammer on contact. Compare the same blow with 0, 3, 6 and 12 frames of hit stop." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
+</head>
+
+<body>
+  <main class="fx-shell fx-page">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 16 · Game feel</p>
+    <h1 class="fx-title">Hit stop</h1>
+    <p class="fx-def">Freeze the action for a&nbsp;few frames at the instant of&nbsp;contact. The same blow feels heavier because you see what stopped&nbsp;it.</p>
+
+    <div class="fx-demo" id="demo">
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <canvas id="cv" aria-label="A drop hammer strikes a metal disc. Both hold still at contact before the hammer springs back."></canvas>
+      <p class="fx-demo-note">Tap to strike. Drag sideways to aim.</p>
+    </div>
+
+    <div class="fx-buttons" role="group" aria-label="Compare hold times at 60 frames per second">
+      <button class="fx-button" type="button" data-frames="0" aria-pressed="false">0 frames</button>
+      <button class="fx-button" type="button" data-frames="3" aria-pressed="false">3 frames</button>
+      <button class="fx-button" type="button" data-frames="6" aria-pressed="true">6 frames</button>
+      <button class="fx-button" type="button" data-frames="12" aria-pressed="false">12 frames</button>
+      <button class="fx-button" type="button" id="strike">Strike</button>
+    </div>
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="step">Step 1 frame</button>
+      <button class="fx-button" type="button" id="effect" aria-pressed="true">Hit stop on</button>
+      <button class="fx-button" type="button" id="world" aria-pressed="true">Freeze world</button>
+      <button class="fx-button" type="button" id="shake" aria-pressed="true">Shake</button>
+      <button class="fx-button" type="button" id="flash" aria-pressed="true">Flash</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section" id="cooking">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">4</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Start with three frames.</strong> Try a&nbsp;light tap with the flash and shake off. Watch the gap under the hammer close, stay shut for 50&nbsp;ms, then open again.</p><button class="fx-try" type="button" data-preset="tap">Show me</button></li>
+            <li><p><strong class="lead">Give the heavy hit six.</strong> Keep the drop just as&nbsp;fast. An&nbsp;extra 50&nbsp;ms of contact buys you a&nbsp;heavier blow without slowing the swing.</p><button class="fx-try" type="button" data-preset="heavy">Show me</button></li>
+            <li><p><strong class="lead">Let the sparks go.</strong> Turn off Freeze world. The two pieces of&nbsp;metal stay locked while the sparks fly past. In&nbsp;a&nbsp;crowd, the other players can keep moving too.</p><button class="fx-try" type="button" data-preset="local">Show me</button></li>
+            <li><p><strong class="lead">Mark the first frame.</strong> Pause, press Strike, then step forward. The flash disappears in&nbsp;one frame. The shake dies away while the two faces are still touching.</p><button class="fx-try" type="button" data-preset="accent">Show me</button></li>
+          </ol>
+        </div>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">4</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Blink and it’s gone.</strong> With zero hold, the hammer is&nbsp;already coming back up by&nbsp;the time you spot the sparks. Compare it&nbsp;with the three-frame tap.</p><button class="fx-try" type="button" data-preset="skip">Show me</button></li>
+            <li><p><strong class="lead">The whole game stalls.</strong> Freeze everything for 12&nbsp;frames on&nbsp;every tap and you spend a&nbsp;fifth of&nbsp;a&nbsp;second waiting for each rebound. Save that much time for a&nbsp;finisher.</p><button class="fx-try" type="button" data-preset="stall">Show me</button></li>
+            <li><p><strong class="lead">Creep into contact.</strong> Stretch the drop to&nbsp;half a&nbsp;second. Even with six frames of&nbsp;hold, it&nbsp;looks like the hammer is&nbsp;being lowered into place.</p><button class="fx-try" type="button" data-preset="slow">Show me</button></li>
+            <li><p><strong class="lead">Lose the point of&nbsp;contact.</strong> A&nbsp;big camera kick makes you chase the very spot you paused to&nbsp;show.</p><button class="fx-try" type="button" data-preset="kick">Show me</button></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section" id="how">
+      <h2 class="fx-h">What’s going on</h2>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+          <p>Drop the hammer at&nbsp;full speed. When it&nbsp;touches the disc, keep drawing that pose for a&nbsp;few extra frames. Then let it&nbsp;bounce.</p>
+          <p>Try switching between 0 and 6. At&nbsp;zero, the hammer seems to&nbsp;change direction in&nbsp;mid-air. At&nbsp;six, you have time to&nbsp;see the disc stop the hammer. That moment of&nbsp;resistance gives the blow its weight.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">From fighting games</h3>
+          <p>Watch a&nbsp;hit land in&nbsp;<em>Street Fighter II</em>. Both fighters stop together before the defender reels back. That shared pause is&nbsp;<strong>hit stop</strong>. The time the defender then spends unable to&nbsp;act is&nbsp;<strong>hit stun</strong>.</p>
+          <p>In&nbsp;his talks on&nbsp;hit stop, Masahiro Sakurai uses <em>Super Smash Bros. Ultimate</em> to&nbsp;show how to&nbsp;tune the pause. One useful distinction from his <em>Famitsu</em> column is&nbsp;between a&nbsp;character’s picture and the space they occupy. You can shake the picture without moving the spot where the next hit would land.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">How long is a frame?</h3>
+          <p>This demo counts frames at&nbsp;60&nbsp;fps. On&nbsp;a&nbsp;120&nbsp;Hz screen, each of&nbsp;those frames lasts two refreshes.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">D = \frac{\knob{frames}{N}}{60}\ \mathrm{s}</div><p>Each extra frame adds about 16.7&nbsp;ms.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">\begin{array}{r|rrrr}\text{frames}&amp;0&amp;3&amp;6&amp;12\\\text{ms}&amp;0&amp;50&amp;100&amp;200\end{array}</div><p>These are the four holds to&nbsp;try above. <strong>Six frames take a&nbsp;tenth of&nbsp;a&nbsp;second.</strong></p></div>
+          </div>
+          <p>There’s no&nbsp;universal cut-off for lag. If&nbsp;you’re ready for your next move and nothing on&nbsp;screen responds, the pause feels like a&nbsp;missed input. Four hits at&nbsp;12 frames each add up to&nbsp;800&nbsp;ms. Keep reading inputs during the hold and save the longest pause for the last hit.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p>This is&nbsp;an&nbsp;art model. The hammer lifts a&nbsp;little, accelerates down a&nbsp;fixed distance and lands exactly on&nbsp;the disc. There’s no&nbsp;calculation of&nbsp;mass or&nbsp;force.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">u=\min(1,\,s/\knob{drop}{T}),\quad h=H(1-u^2)</div><p>During the drop, divide elapsed milliseconds by&nbsp;the drop time. The gap closes fastest just before contact.</p></div>
+            <div class="fx-eq"><div class="tex-d">a=\max(0,\,t-D)</div><p>Start a&nbsp;clock at&nbsp;contact. With a&nbsp;fixed hold, the hammer and disc get zero time until the hold runs out. Then their clock advances normally.</p></div>
+            <div class="fx-eq"><div class="tex-d">w=\begin{cases}a &amp; \text{freeze world}\\t &amp; \text{otherwise}\end{cases}</div><p>The sparks start just clear of&nbsp;the rim. Their flight and the light spreading across the disc use the world clock.</p></div>
+            <div class="fx-eq"><div class="tex-d">y=\knob{kick}{A}\,e^{-28t}\cos(120t)</div><p>Move the camera vertically by&nbsp;this many CSS pixels. A&nbsp;smaller sideways wobble uses the same decay. Both run through the freeze.</p></div>
+            <div class="fx-eq"><div class="tex-d">L=\knob{flashLevel}{F}/100</div><p>Scale a&nbsp;local burst of&nbsp;light by&nbsp;this amount on&nbsp;the first rendered frame of&nbsp;contact. It’s gone on&nbsp;the next.</p></div>
+          </div>
+          <dl class="fx-where">
+            <div><dt class="tex">s, H</dt><dd>Time since the drop began and the gap at&nbsp;the top of&nbsp;the windup.</dd></div>
+            <div><dt class="tex">t, a, w</dt><dd>Seconds since impact on&nbsp;the camera, the two objects and the world respectively. Pausing stops all three.</dd></div>
+            <div><dt class="tex">D</dt><dd>Switch hit stop off to&nbsp;set the hold to&nbsp;zero. Shake and flash have their own switches so&nbsp;you can compare one change at&nbsp;a&nbsp;time.</dd></div>
+            <div><dt>Knobs</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="frames">N hold</button><button class="fx-var" type="button" data-knob="drop">T drop time</button><button class="fx-var" type="button" data-knob="kick">A shake</button><button class="fx-var" type="button" data-knob="flashLevel">F flash</button></dd></div>
+          </dl>
+          <p>When the hold ends, the hammer springs past its resting height and settles. The disc sinks a&nbsp;little and springs back. Tap during the hold and the demo saves one strike for the recovery.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fx-section" id="sources">
+      <h2 class="fx-h">Sources</h2>
+      <ol class="fx-refs">
+        <li><a href="https://media.gdcvault.com/gdcchina14/presentations/833784_MarielCartwright_PowerfulAndEffective_EN.pdf#page=30" target="_blank" rel="noopener">Mariel Cartwright, Powerful and Effective Animation for 2D/3D Games</a><span class="fx-src-host">GDC China 2014</span><p>The shared freeze in&nbsp;<em>Street Fighter IV</em> and how to&nbsp;time a&nbsp;hit.</p></li>
+        <li><a href="https://sourcegaming.info/2015/11/11/thoughts-on-hitstop-sakurais-famitsu-column-vol-490-1/" target="_blank" rel="noopener">Masahiro Sakurai, Thinking About Hitstop</a><span class="fx-src-host">Source Gaming 2015</span><p>A&nbsp;fan translation of&nbsp;his <em>Famitsu</em> column on&nbsp;<em>Street Fighter II</em>, multiplayer timing and vibration.</p></li>
+        <li><a href="https://www.youtube.com/watch?v=OdVkEOzdCPw" target="_blank" rel="noopener">Masahiro Sakurai, Stop for Big Moments!</a><span class="fx-src-host">YouTube 2022</span><p>How a&nbsp;brief pause can draw attention to&nbsp;events beyond a&nbsp;hit.</p></li>
+        <li><a href="https://www.youtube.com/watch?v=tycbMSjDDLg" target="_blank" rel="noopener">Masahiro Sakurai, Eight Hit Stop Techniques</a><span class="fx-src-host">YouTube 2022</span><p>Variations on&nbsp;hit stop in&nbsp;<em>Super Smash Bros. Ultimate</em>.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    Anticipation: present, the ram draws up before the drop.
+    Attack and recovery: present, accelerating fall, quick rebound, damped overshoot.
+    Z axis: present, projected sparks grow as they fly towards the viewer.
+    Material change: present, impact light travels across the receiving metal.
+    Secondary motion: present, a brief spray of ballistic sparks.
+    Falloff: present, the light front spreads, slows and fades with distance.
+    Size: present, the broad disc yields much less than the small hammer.
+    Alive: present, each impact launches a fresh distribution of spark trajectories.
+    Impact: present, a one-frame local flash and a decaying camera kick.
+  --> */
+  (() => {
+    const KNOBS = [
+      { id: 'frames', sym: 'N', label: 'Hold', min: 0, max: 24, step: 1, value: 6, unit: ' frames',
+        does: 'How long the hammer stays in contact.', cause: 'A longer pause gives you more time to see the hit.' },
+      { id: 'drop', sym: 'T', label: 'Drop time', min: 80, max: 500, step: 10, value: 150, unit: ' ms',
+        does: 'How long the downstroke takes.', cause: 'Covering the same gap in less time gives a faster hit.' },
+      { id: 'kick', sym: 'A', label: 'Shake distance', min: 0.5, max: 18, step: 0.5, value: 3, unit: ' px',
+        does: 'How far the view jumps at contact.', cause: 'A short jolt passes some of the shock to the viewer.' },
+      { id: 'flashLevel', sym: 'F', label: 'Flash strength', min: 5, max: 100, step: 5, value: 45, unit: ' %',
+        does: 'Brightness of the first frame at the seam.', cause: 'A brief change in contrast picks out the instant of contact.' },
+    ];
+    const PRESETS = {
+      tap:    { good: true, label: 'Light tap', knobs: { frames: 3 }, toggles: { shake: false, flash: false } },
+      heavy:  { good: true, label: 'Heavy hit', knobs: { frames: 6 }, toggles: { shake: false, flash: false } },
+      local:  { good: true, label: 'Only the two objects', knobs: { frames: 9 }, toggles: { world: false, shake: false } },
+      accent: { good: true, label: 'One bright frame', knobs: { frames: 6, kick: 3, flashLevel: 60 } },
+      skip:   { good: false, label: 'No hold', knobs: { frames: 0 }, toggles: { shake: false, flash: false } },
+      stall:  { good: false, label: 'The whole game stalls', knobs: { frames: 12 }, toggles: { shake: false, flash: false } },
+      slow:   { good: false, label: 'Slow drop', knobs: { frames: 6, drop: 500 }, toggles: { shake: false, flash: false } },
+      kick:   { good: false, label: 'Too much shake', knobs: { kick: 18 } },
+    };
+    const byId = id => document.getElementById(id);
+    const demo = byId('demo'), canvas = byId('cv'), playBtn = byId('play');
+    const showing = byId('showing'), note = demo.querySelector('.fx-demo-note');
+    const embed = document.documentElement.classList.contains('fx-embed');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const options = { effect: true, world: true, shake: true, flash: true };
+    const counts = document.querySelectorAll('[data-frames]');
+    const P = {};
+    let playing = !reduced.matches, preset = null, lastHold = 6;
+    for (const k of KNOBS) {
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.dataset.knob = k.id;
+      row.innerHTML = '<span>' + k.label + ' <i class="fx-sym">' + k.sym + '</i></span><output></output>' +
+        '<input type="range" min="' + k.min + '" max="' + k.max + '" step="' + k.step + '" value="' + k.value + '">' +
+        '<small class="fx-knob-why"><b>' + k.does + '</b>' + k.cause + '</small>';
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      k.input = input;
+      k.show = () => {
+        const n = P[k.id] = +input.value;
+        if (k.id === 'frames') {
+          options.effect = n > 0;
+          if (n) lastHold = n;
+        }
+        out.textContent = k.id === 'frames' ? n + (n === 1 ? ' frame' : k.unit) + ' · ' + Math.round(n * 1000 / 60) + ' ms' : n + k.unit;
+        input.setAttribute('aria-valuetext', out.textContent);
+      };
+      input.addEventListener('input', () => {
+        k.show();
+        clearPreset();
+        if (k.id === 'kick') options.shake = true;
+        if (k.id === 'flashLevel') options.flash = true;
+        controls();
+        draw();
+      });
+      k.show();
+      byId('knobs').append(row);
+    }
+    const K = Object.fromEntries(KNOBS.map(k => [k.id, k]));
+    function setKnob(id, value) {
+      K[id].input.value = value;
+      K[id].show();
+    }
+    function controls() {
+      for (const id in options) byId(id).setAttribute('aria-pressed', String(options[id]));
+      byId('effect').textContent = options.effect ? 'Hit stop on' : 'Hit stop off';
+      counts.forEach(btn => btn.setAttribute('aria-pressed', String(+btn.dataset.frames === P.frames)));
+    }
+    function clearPreset() {
+      preset = null;
+      showing.textContent = '';
+      showing.className = 'fx-showing';
+      document.querySelectorAll('.fx-try[aria-pressed="true"]').forEach(btn => btn.setAttribute('aria-pressed', 'false'));
+    }
+    function reset() {
+      clearPreset();
+      for (const k of KNOBS) setKnob(k.id, k.value);
+      for (const id in options) options[id] = true;
+      aim = x = 0;
+      queued = false;
+    }
+    document.querySelectorAll('.fx-try').forEach(btn => btn.addEventListener('click', () => {
+      const id = btn.dataset.preset, pr = PRESETS[id], active = preset === id;
+      reset();
+      if (!active) {
+        for (const [key, value] of Object.entries(pr.knobs)) setKnob(key, value);
+        Object.assign(options, pr.toggles);
+        preset = id;
+        btn.setAttribute('aria-pressed', 'true');
+        showing.textContent = pr.label;
+        showing.className = 'fx-showing is-on ' + (pr.good ? 'is-good' : 'is-bad');
+      }
+      restart();
+      window.fxReveal && window.fxReveal(demo);
+    }));
+    byId('reset').onclick = () => { reset(); restart(); };
+    for (const id in options) byId(id).onclick = () => {
+      clearPreset();
+      if (id === 'effect') setKnob('frames', options.effect ? 0 : lastHold);
+      else options[id] = !options[id];
+      controls();
+      draw();
+    };
+    counts.forEach(btn => btn.onclick = () => {
+      clearPreset();
+      setKnob('frames', +btn.dataset.frames);
+      controls();
+      strike();
+    });
+
+    // Canvas 2D projects a handful of ellipses and spark paths. No per-pixel pass is needed.
+    const ctx = canvas.getContext('2d', { alpha: false });
+    const PI = Math.PI, TAU = 2 * PI;
+    const clamp = u => Math.max(0, Math.min(1, u));
+    const smooth = u => u * u * (3 - 2 * u);
+    const duration = () => P.frames / 60;
+    let W = 0, H = 0, DPR = 1, scale = 1;
+    let x = 0, aim = 0, origin = 0, queued = false;
+    let age = 2, motion = 2, world = 2, swing = 0, from = 118;
+    let sparks = [];
+    const wind = 0.19, rest = 118, peak = 150;
+
+    function rebound(t) {
+      return rest * (1 - Math.exp(-6.6 * t) * (Math.cos(10 * t) - 0.72 * Math.sin(10 * t)));
+    }
+    function gap() {
+      if (swing < 0) return rebound(motion);
+      if (swing < wind) return from + (peak - from) * smooth(swing / wind);
+      const u = clamp((swing - wind) * 1000 / P.drop);
+      return peak * (1 - u * u);
+    }
+    function begin() {
+      from = gap();
+      swing = 0;
+      queued = false;
+    }
+    function impact() {
+      swing = -1;
+      age = motion = world = 0;
+      origin = x;
+      sparks = Array.from({ length: 42 }, (_, i) => {
+        const rand = Math.random;
+        const side = i % 2 ? 1 : -1;
+        const angle = (rand() - 0.5) * 2.35;
+        const size = 0.65 + rand() * 1.45;
+        const speed = (430 + rand() * 850) / Math.sqrt(size);
+        return {
+          dx: side * Math.cos(angle), dz: Math.sin(angle), size, speed,
+          up: (160 + rand() ** 2 * 660) / Math.sqrt(size),
+          life: 0.32 + rand() * 0.40, lead: 0.026 + rand() * 0.076,
+        };
+      });
+    }
+    function advance(dt) {
+      // Spend only the part of this interval that overlaps the hold. Never refreeze a rebound.
+      const held = motion === 0 ? Math.min(dt, Math.max(0, duration() - age)) : 0;
+      const free = Math.max(0, dt - held);
+      age += dt;
+      if (free > 1e-9) motion += free;
+      world += options.world ? free : dt;
+      if (motion > 0.12) x += (aim - x) * (1 - Math.exp(-17 * dt));
+      if (swing >= 0) {
+        swing += dt;
+        // Anchor contact to a rendered frame, even if a slow refresh skipped over it.
+        if (swing >= wind + P.drop / 1000 - 1e-9) impact();
+      } else if (motion >= (queued ? 0.31 : 1.12)) begin();
+    }
+    function restart() {
+      age = motion = world = 2;
+      swing = 0;
+      from = rest;
+      if (!playing) impact();
+      controls();
+      draw();
+    }
+    function strike() {
+      if (!playing) {
+        x = aim;
+        impact();
+        draw();
+      } else if (swing < 0) {
+        if (motion >= 0.31) begin();
+        else queued = true;
+      }
+    }
+    byId('strike').onclick = strike;
+
+    // Draw in an 800 by 500 field. Horizontal circles project to shallow ellipses.
+    function gradient(x1, y1, x2, y2, stops) {
+      const g = ctx.createLinearGradient(x1, y1, x2, y2);
+      for (const [u, colour] of stops) g.addColorStop(u, colour);
+      return g;
+    }
+    function ellipse(cx, cy, rx, ry, fill, stroke, width = 1) {
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx, ry, 0, 0, TAU);
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke) { ctx.lineWidth = width; ctx.strokeStyle = stroke; ctx.stroke(); }
+    }
+    function glow(cx, cy, rx, ry, colour, alpha) {
+      if (alpha < 0.003) return;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(rx, ry);
+      ctx.globalAlpha *= clamp(alpha);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      g.addColorStop(0, colour);
+      g.addColorStop(0.38, colour + '7a');
+      g.addColorStop(0.72, colour + '1c');
+      g.addColorStop(1, colour + '00');
+      ctx.fillStyle = g;
+      ctx.fillRect(-1, -1, 2, 2);
+      ctx.restore();
+    }
+    function cylinder(r, depth, top, bottom, fill) {
+      ctx.beginPath();
+      ctx.ellipse(0, top, r, depth, 0, PI, TAU);
+      ctx.ellipse(0, bottom, r, depth, 0, 0, PI);
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+    function lip(r, depth, y, colour, width) {
+      ctx.beginPath();
+      ctx.ellipse(0, y, r, depth, 0, 0, PI);
+      ctx.strokeStyle = colour;
+      ctx.lineWidth = width;
+      ctx.stroke();
+    }
+    const steel = [
+      [0, '#39383a'], [0.018, '#898889'], [0.055, '#44464c'], [0.16, '#202128'],
+      [0.28, '#101116'], [0.53, '#06070a'], [0.74, '#14151b'], [0.89, '#35353a'],
+      [0.96, '#111116'], [0.995, '#66646a'], [1, '#292931'],
+    ];
+    const chrome = [
+      [0, '#191b21'], [0.012, '#a7aab0'], [0.047, '#41434a'], [0.11, '#747881'],
+      [0.19, '#e5e6e8'], [0.215, '#f9fafc'], [0.23, '#c1c4cc'], [0.34, '#565a64'],
+      [0.46, '#282a33'], [0.61, '#101116'], [0.69, '#13141a'], [0.82, '#43454c'],
+      [0.9, '#87858a'], [0.95, '#36343a'], [0.985, '#16161c'], [1, '#b2a59d'],
+    ];
+    const rim = [
+      [0, '#777983'], [0.16, '#f5f5f7'], [0.32, '#9a9ba0'], [0.58, '#26272c'],
+      [0.84, '#a5a6ad'], [0.94, '#37363a'], [1, '#d9d8d8'],
+    ];
+
+    function anvil(y, lift, heat) {
+      ctx.save();
+      ctx.translate(0, y);
+      const r = 269, d = 54;
+      const edge = gradient(-r, 0, r, 0, rim);
+      cylinder(r, d, 0, 54, gradient(-r, 0, r, 0, steel));
+      lip(r, d, 53, '#49494f', 1.2);
+      cylinder(r, d, 0, 7, edge);
+      lip(r, d, 8, '#050507', 2);
+      ellipse(0, 0, r, d, gradient(0, -d, 0, d, [
+        [0, '#505059'], [0.075, '#292a30'], [0.38, '#14151a'], [0.7, '#0b0b10'], [1, '#37363a'],
+      ]), edge, 1.5);
+      ctx.clip();
+      // Ground the hot foot in its reflection. The white core tightens as the gap closes.
+      const proximity = Math.exp(-lift / 55);
+      glow(x, 0, 244, 65, '#ff4808', 0.29 + 0.35 * proximity);
+      glow(x, 0, 160, 34, '#ff6115', 0.5 + 0.35 * proximity);
+      glow(x, 0, 125, 15, '#ffc976', 0.53 + 0.4 * proximity);
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 13; i++) {
+        const radius = 155 + i * 8.8;
+        ellipse(0, 0, radius, radius * 0.2, null, '#aaa7af14', 0.8);
+      }
+      glow(origin, 0, 276, 68, '#ff6615', heat * 0.86);
+      for (let i = 0; i < 2; i++) {
+        const a = world - i * 0.095;
+        if (a < 0 || a > 0.7) continue;
+        const radius = 112 + 320 * (1 - Math.exp(-3.9 * a));
+        ctx.globalAlpha = Math.exp(-4.5 * a) / (1 + i);
+        ellipse(origin, 0, radius, radius * 0.2, null, '#ff5b113d', 7 + 22 * a);
+        ellipse(origin, 0, radius, radius * 0.2, null, '#ffae58', 2 + 3 * a);
+      }
+      ctx.restore();
+
+      ctx.save();
+      ctx.translate(0, y);
+      ctx.globalCompositeOperation = 'lighter';
+      glow(x, 44, 205, 50, '#e84a09', 0.12 + heat * 0.26);
+      lip(r, d, 0, gradient(-r, 0, r, 0, [
+        [0, '#ff6a1700'], [0.5 + x / (2 * r), '#ff7f34'], [1, '#ff6a1700'],
+      ]), 1.6);
+      ctx.restore();
+    }
+
+    function hammer(bottom, heat) {
+      ctx.save();
+      ctx.translate(x, bottom);
+      const r = 108, d = 21.6, top = -140;
+      const edge = gradient(-r, 0, r, 0, rim);
+      // A polished cylinder with the underside reflected up its brushed side.
+      cylinder(r, d, top, -7, gradient(-r, 0, r, 0, chrome));
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = gradient(0, top, 0, 17, [
+        [0, '#ffffff20'], [0.5, '#0303062b'], [0.77, '#10090570'], [1, '#240c07ea'],
+      ]);
+      ctx.fillRect(-r, top, 2 * r, 165);
+      ctx.globalCompositeOperation = 'lighter';
+      glow(0, 18, 180, 55 + 55 * heat, '#ff4b07', 0.55 + 0.45 * heat);
+      glow(94, -4, 33, 130, '#ff872a', 0.18 + 0.33 * heat);
+      ctx.restore();
+      ellipse(0, top, r, d, gradient(-80, top - d, 70, top + d, [
+        [0, '#52535a'], [0.28, '#282931'], [0.63, '#131419'], [1, '#44454d'],
+      ]), edge, 1.8);
+      lip(r, d, top + 3, '#ffffff45', 1);
+      ellipse(0, top, 62, 13, '#090a0e', '#73737a', 1.1);
+      cylinder(53, 10.6, -450, top, gradient(-53, 0, 53, 0, steel));
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = gradient(0, -bottom, 0, top + 10, [[0, '#060609ef'], [0.8, '#06060910'], [1, '#00000070']]);
+      ctx.fillRect(-54, -450, 108, 340);
+      ctx.restore();
+      lip(53, 10.6, top, '#55565a', 1);
+
+      // A hot, narrow striking face. Keep the middle white and let the shoulders cool.
+      const fire = gradient(-r, 0, r, 0, [
+        [0, '#e75610'], [0.07, '#ff9236'], [0.3, '#ffe4a8'], [0.53, '#fff9e4'],
+        [0.83, '#ffc170'], [1, '#ff5a10'],
+      ]);
+      lip(r, d, -12, '#1c0e0a', 3);
+      lip(r, d, -10, '#ff8939', 1.5);
+      ctx.beginPath();
+      ctx.ellipse(0, -8, r, d, 0, PI, 0, true);
+      ctx.ellipse(0, 0, r, d, 0, 0, PI);
+      ctx.fillStyle = fire;
+      ctx.fill();
+      lip(r, d, 0, '#fff3cd', 1.6);
+      ctx.globalCompositeOperation = 'lighter';
+      glow(0, 14, 210, 54, '#ff5005', 0.67);
+      glow(0, 21, 115, 13, '#ff9f35', 0.58);
+      glow(0, 14, 235, 100, '#e53503', 0.24 + 0.33 * heat);
+      ctx.restore();
+    }
+
+    function project(p, t) {
+      const r = 104 + p.speed * t / (1 + t);
+      const z = p.dz * r;
+      const zoom = 1 / (1 - (z - p.dz * 104) / 1250);
+      return {
+        x: origin + p.dx * r * zoom,
+        y: 345 + (0.2 * z - p.up * t + 535 * t * t) * zoom,
+        zoom,
+      };
+    }
+    function spray(front) {
+      if (world > 0.72) return;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      for (const p of sparks) {
+        if ((p.dz > 0) !== front) continue;
+        const t = world + p.lead;
+        if (t >= p.life) continue;
+        const head = project(p, t), tail = project(p, t - 0.024);
+        const size = p.size * head.zoom;
+        ctx.globalAlpha = (1 - t / p.life) ** 1.3;
+        ctx.beginPath();
+        ctx.moveTo(tail.x, tail.y);
+        ctx.lineTo(head.x, head.y);
+        ctx.lineWidth = size * 3.5;
+        ctx.strokeStyle = '#fa44082b';
+        ctx.stroke();
+        ctx.lineWidth = size;
+        ctx.strokeStyle = '#ffb447';
+        ctx.stroke();
+        glow(head.x, head.y, 6 * size, 6 * size, '#ff5509', 0.52);
+        ellipse(head.x, head.y, size, size, '#fff2b9');
+      }
+      ctx.restore();
+    }
+    function draw() {
+      if (!W || !H) return;
+      const lift = gap();
+      const heat = Math.exp(-5.8 * world);
+      const kick = options.shake ? P.kick * Math.exp(-28 * age) : 0;
+      const flash = options.flash && age === 0 ? P.flashLevel / 100 : 0;
+      const sink = 23 * Math.sin(29 * motion) * Math.exp(-13 * motion);
+      const y = 345 + sink;
+      const foot = y - lift;
+      ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+      ctx.fillStyle = '#07070a';
+      ctx.fillRect(0, 0, W, H);
+      ctx.save();
+      ctx.translate(W / 2 + 0.4 * kick * Math.sin(161 * age), H / 2 + kick * Math.cos(120 * age));
+      ctx.scale(scale, scale);
+      ctx.translate(0, -250);
+      glow(0, 213, 440, 292, '#363744', 0.37);
+      glow(x, foot, 300, 162, '#e54908', 0.17 + 0.15 * heat);
+      glow(0, 420, 340, 62, '#000000', 0.9);
+      anvil(y, lift, heat);
+      spray(false);
+      hammer(foot, heat);
+      spray(true);
+      if (flash) {
+        ctx.globalCompositeOperation = 'lighter';
+        glow(origin, y + 11, 365, 96, '#ff7d20', flash);
+        glow(origin, y + 16, 310, 15, '#fff4ca', flash);
+      }
+      ctx.restore();
+      if (!playing) {
+        const label = swing >= 0 ? (swing < wind ? 'Windup' : 'Drop') :
+          motion > 0 ? 'Rebound' : age === 0 ? 'Contact' : 'Hold';
+        note.textContent = label + (swing < 0 ? ' · ' + Math.round(age * 1000) + ' ms since contact' : '') + ' · Tap to see contact';
+      }
+    }
+    let limit = 2, samples = 0, late = 0;
+    const pixelRatio = () => Math.min(limit, window.devicePixelRatio || 1);
+    function resize() {
+      const r = demo.getBoundingClientRect();
+      W = r.width; H = r.height;
+      if (!W || !H) return;
+      scale = Math.min(W / 800, H / 500);
+      DPR = pixelRatio();
+      canvas.width = Math.round(W * DPR);
+      canvas.height = Math.round(H * DPR);
+      draw();
+    }
+
+    canvas.style.cursor = 'crosshair';
+    function point(e) {
+      const r = demo.getBoundingClientRect();
+      aim = Math.max(-128, Math.min(128, (e.clientX - r.left - W / 2) / scale));
+      if (!playing) {
+        x = aim;
+        if (motion === 0) origin = x;
+        draw();
+      }
+    }
+    demo.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0) return;
+      demo.setPointerCapture(e.pointerId);
+      point(e);
+      strike();
+    });
+    demo.addEventListener('pointermove', e => {
+      if (e.isPrimary && demo.hasPointerCapture(e.pointerId)) point(e);
+    });
+
+    let raf = 0, last = 0;
+    function frame(now) {
+      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
+      last = now;
+      advance(dt);
+      // On slower displays or software canvas, cut fill cost only after sustained misses.
+      if (dt > 0.021) late++;
+      if (++samples === 30) {
+        if (late >= 12 && DPR > 1.25 && canvas.width * canvas.height > 600000) {
+          limit = Math.max(1.25, DPR - 0.5);
+        }
+        samples = late = 0;
+      }
+      if (DPR !== pixelRatio()) resize();
+      else draw();
+      raf = requestAnimationFrame(frame);
+    }
+    function sync() {
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed', String(playing));
+      cancelAnimationFrame(raf);
+      samples = late = 0;
+      if (playing) note.textContent = 'Tap to strike. Drag sideways to aim.';
+      if (playing && !document.hidden) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      } else draw();
+    }
+    playBtn.onclick = () => { playing = !playing; sync(); };
+    byId('step').onclick = () => {
+      playing = false;
+      advance(1 / 60);
+      sync();
+    };
+    document.addEventListener('visibilitychange', sync);
+    reduced.addEventListener('change', () => {
+      if (reduced.matches) { playing = false; sync(); }
+    });
+    if (embed) window.addEventListener('message', e => {
+      if (e.source !== parent) return;
+      if (e.data?.fx === 'pause') playing = false;
+      else if (e.data?.fx === 'play') playing = true;
+      else return;
+      sync();
+    });
+    if (!playing) impact();
+    new ResizeObserver(resize).observe(demo);
+    resize();
+    sync();
+  })();
+  </script>
+</body>
+
+</html>
