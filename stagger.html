@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Stagger – fx – Labs – Yanis</title>
+  <meta name="description" content="Start each item a little after the one before, so the motion travels across the group like a wave." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="fx.css" />
+  <style>
+    #demo { background: radial-gradient(120% 90% at 50% 40%, #1c1f27 0%, #0d0d0f 70%); cursor: pointer; }
+    .sg-shake, .sg-grid { position: absolute; inset: 0; }
+    .sg-grid {
+      inset: 8% 6.5% 11%;
+      display: grid; grid-template: repeat(6, 1fr) / repeat(10, 1fr); gap: 1.6%;
+      perspective: 900px; transform-style: preserve-3d;
+    }
+    .sg-cell { position: relative; transform-style: preserve-3d; }
+    .sg-sh, .sg-tile { position: absolute; inset: 0; border-radius: 18%; }
+    .sg-sh { background: #000; opacity: 0.5; filter: blur(5px); transform: translateZ(-60px) scale(1.067) translateY(3px); } /* sits below the deepest sink so tiles never pass behind it */
+    .sg-tile {
+      overflow: hidden;
+      background: linear-gradient(160deg, hsl(var(--h) 85% 68%) 0%, hsl(var(--h) 70% 46%) 55%, hsl(var(--h) 75% 30%) 100%);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), inset 0 -2px 3px rgba(0,0,0,0.3);
+      transition: transform 180ms ease-out;
+    }
+    .sg-tile::before { /* the gloss */
+      content: ""; position: absolute; inset: 4% 8% 52%; border-radius: 40% 40% 50% 50% / 60% 60% 40% 40%;
+      background: linear-gradient(rgba(255,255,255,0.55), rgba(255,255,255,0.05));
+    }
+    .sg-glint { position: absolute; inset: 0; background: radial-gradient(circle at 35% 25%, #fff, rgba(255,255,255,0.25) 60%, rgba(255,255,255,0)); opacity: 0; }
+    .sg-cell:hover .sg-tile { transform: translateZ(8px); }
+    .sg-front, .sg-flash { position: absolute; left: 0; top: 0; width: 200px; height: 200px; margin: -100px 0 0 -100px; pointer-events: none; opacity: 0; }
+    .sg-front { border-radius: 50%; background: radial-gradient(closest-side, rgba(120,200,255,0) 82%, rgba(150,215,255,0.55) 94%, rgba(150,215,255,0) 100%); }
+    .sg-front.diamond { border-radius: 0; background: none; box-shadow: inset 0 0 0 2px rgba(150,215,255,0.45), 0 0 14px rgba(150,215,255,0.35); }
+    .sg-flash { border-radius: 50%; background: radial-gradient(closest-side, rgba(255,255,255,0.95), rgba(255,230,190,0.5) 35%, rgba(255,160,80,0) 100%); mix-blend-mode: screen; z-index: 2; }
+    .sg-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+    .sg-row > span { color: var(--muted); font-size: 0.75rem; min-width: 4.5rem; }
+  </style>
+</head>
+
+<body>
+  <main class="fx-shell">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 05 · Motion</p>
+    <h1 class="fx-title">Stagger</h1>
+    <p class="fx-def">Instead of moving a&nbsp;group of things all at once, start each one a&nbsp;little after the one before. The motion then travels across the group like a&nbsp;wave, and your eye follows it.</p>
+
+    <div class="fx-demo" id="demo" role="img" aria-label="A grid of sixty glossy coloured tiles. Clicking a tile sends a ripple out from it: each tile sinks, pops toward you and settles, later and weaker the further it is.">
+      <div class="sg-shake" id="shake">
+        <div class="sg-front" id="front"></div>
+        <div class="sg-grid" id="grid"></div>
+        <div class="sg-flash" id="flash"></div>
+      </div>
+      <p class="fx-demo-note" id="note">Click a tile.</p>
+    </div>
+
+    <div class="fx-buttons" style="flex-direction: column; align-items: flex-start;">
+      <div class="sg-row" id="origins"><span>Origin</span>
+        <button class="fx-button" type="button" data-origin="click" aria-pressed="true">Clicked tile</button>
+        <button class="fx-button" type="button" data-origin="first">First</button>
+        <button class="fx-button" type="button" data-origin="center">Centre</button>
+        <button class="fx-button" type="button" data-origin="last">Last</button>
+        <button class="fx-button" type="button" data-origin="random">Random order</button>
+      </div>
+      <div class="sg-row" id="metrics"><span>Distance</span>
+        <button class="fx-button" type="button" data-metric="euclid" aria-pressed="true">Straight line</button>
+        <button class="fx-button" type="button" data-metric="grid">Grid steps</button>
+        <button class="fx-button" type="button" data-metric="index">List index</button>
+      </div>
+      <div class="sg-row"><span>Compare</span>
+        <button class="fx-button" type="button" id="nostagger">No stagger</button>
+        <button class="fx-button" type="button" id="capbtn" aria-pressed="false">Cap total time</button>
+        <button class="fx-button" type="button" id="reset">Reset knobs</button>
+      </div>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div>
+          <p class="fx-cook-label">Looks good</p>
+          <ul>
+            <li>A&nbsp;<strong>list or grid appearing</strong>: cards fading in one after another, top to bottom, in the order you’d read them.</li>
+            <li>A&nbsp;<strong>ripple from the touch point</strong>: tiles near your finger react first, so the response clearly comes from what you did.</li>
+            <li>A&nbsp;<strong>reveal or onboarding step</strong> where the order is the message: title, then picture, then button.</li>
+            <li>Small per-step delays and a&nbsp;short total, so the group still reads as one gesture, not a&nbsp;queue.</li>
+          </ul>
+        </div>
+        <div>
+          <p class="fx-cook-label">Looks bad</p>
+          <ul>
+            <li>Long lists: with a&nbsp;fixed step, the 40th item waits 40 steps. Cap the total, or stagger only the first few.</li>
+            <li>Things people do all day (opening a&nbsp;menu, switching tabs). The cascade is charming once and slow the hundredth time.</li>
+            <li>When the order means nothing. A&nbsp;random cascade reads as flicker, not as a&nbsp;wave.</li>
+            <li>Big per-step delays. The group falls apart into separate animations and people wait for the last one before they can act.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section">
+      <h2 class="fx-h">What’s going on</h2>
+      <p><strong>Simplest version.</strong> Every item plays the same animation. The only thing that changes is when it starts. Item 0 starts now, item 1 starts a&nbsp;moment later, item 2 a&nbsp;moment after that. That fixed gap is the <strong>step delay</strong>.</p>
+      <p><strong>Why it feels right.</strong> No law of physics makes interfaces do this. Stagger copies two things you see in the real world. First, a&nbsp;push does not reach everything at once: a&nbsp;wave is a&nbsp;disturbance that can only travel at a&nbsp;finite speed, so nearby things respond before distant ones. Second, animators noticed long ago that loosely connected parts of a&nbsp;body don’t start and stop together. Disney’s principles call this <strong>overlapping action</strong> (parts moving at different rates) and <strong>follow through</strong> (parts that keep moving after the main body stops). A group that moves in perfect lockstep looks like one stiff object.</p>
+      <p><strong>It also points.</strong> The order of the cascade tells the eye where to look first: down the list in reading order, or outward from the thing you just touched.</p>
+      <p><strong>Add a&nbsp;distance.</strong> In a&nbsp;list, “a moment later” just means “one more index”. In a&nbsp;grid you pick an&nbsp;origin and give each tile a&nbsp;distance <code>d</code> from it: the straight-line distance (circles spread out), the number of grid steps (diamonds spread out), or the gap in list index (a&nbsp;reading-order sweep). Then multiply by the step delay.</p>
+      <div class="fx-math">delay_i = Δ · d_i                  Δ = step delay, d_i = distance from origin
+total   = max(delay_i) + duration  when the last item finishes</div>
+      <p><strong>The wave speed.</strong> If neighbouring items sit <code>s</code> pixels apart and each step adds <code>Δ</code> milliseconds, the front moves <code>s</code> pixels every <code>Δ</code> ms. A&nbsp;smaller step is a&nbsp;faster wave.</p>
+      <div class="fx-math">front speed = s / Δ                e.g. 64 px apart, Δ = 40 ms → 1.6 px per ms</div>
+      <p><strong>Bend the spacing.</strong> Divide each distance by the largest one so it runs from 0 to 1, then raise it to a&nbsp;power <code>p</code> before scaling back. At <code>p = 1</code> the gaps are even. Below 1, the gaps are wide near the origin and shrink toward the far edge, so the front leaves slowly and speeds up. Above 1, the near items start almost together and the gaps grow, so the front bursts out and then slows down. The total time is the same either way.</p>
+      <div class="fx-math">u_i     = d_i / d_max              0 at the origin, 1 for the farthest item
+delay_i = Δ · d_max · u_i^p</div>
+      <p><strong>Cap the total.</strong> To promise the whole thing ends within <code>C</code> ms, shrink every delay by the same factor so the last item still finishes on time. Order and shape stay the same; only the wave gets faster.</p>
+      <div class="fx-math">k       = min(1, (C − duration) / max(delay_i))
+delay_i ← k · delay_i</div>
+      <p>Libraries wrap this up for you. Motion’s <code>stagger()</code>, for example, takes the step and options for where to start (<code>from: "first" | "center" | "last" | "edges" | "random"</code> or an&nbsp;index), a&nbsp;<code>grid</code> to measure two-dimensional distance, and an&nbsp;<code>ease</code> that redistributes the delays like the curve above. In plain JavaScript, the Web Animations API’s <code>element.animate(keyframes, { duration, delay })</code> is enough: compute <code>delay</code> per element.</p>
+      <p><strong>What the demo actually computes.</strong> Exactly the delays above, then one <code>element.animate()</code> call per tile with that delay. Nothing is simulated; the tile motion is a&nbsp;hand-tuned keyframe shape, an&nbsp;art model. Each tile sinks back a&nbsp;little (anticipation), pops toward you with a&nbsp;tilt led by the edge nearest the origin while its shadow spreads and it brightens, dips past rest and settles. Farther tiles get a&nbsp;smaller kick (<code>lift_i</code> below) and a&nbsp;slightly longer motion (up to 25% longer), so the far edge feels like an&nbsp;echo of the hit. The click also flashes at the origin and gives the stage a&nbsp;short decaying shake. The faint ring behind the tiles is drawn where the front should be at each moment. Animations are additive, so clicking again mid-ripple stacks a&nbsp;second wave on the first.</p>
+      <div class="fx-math">delay_i ← 0               “No stagger”: same tiles, all at once
+dur_i   = D · (1 + 0.25 · u_i)
+lift_i  = A · (1 − F · u_i)</div>
+    </section>
+
+    <section class="fx-section">
+      <h2 class="fx-h">Knobs</h2>
+      <table class="fx-table">
+        <thead><tr><th>Knob</th><th>What changes on screen</th><th>Real-world cause</th></tr></thead>
+        <tbody>
+          <tr><td>Step delay <code>Δ</code></td><td>The gap between neighbours. Small is a&nbsp;fast wave, large is a&nbsp;slow queue. 0 is the same as “No stagger”.</td><td>How fast the push travels through the material: front speed is spacing / <code>Δ</code>.</td></tr>
+          <tr><td>Tile duration <code>D</code></td><td>How long each tile’s own sink-pop-settle takes.</td><td>How stiff and heavy each piece is: light, stiff things snap back quickly.</td></tr>
+          <tr><td>Amplitude <code>A</code></td><td>How far tiles lift toward you at the origin.</td><td>How hard the hit was.</td></tr>
+          <tr><td>Falloff <code>F</code></td><td>How much weaker the far tiles react. 0 is equal everywhere, 1 is nothing at the far edge.</td><td>Energy spreads out and is lost as a&nbsp;wave travels, so distant things move less.</td></tr>
+          <tr><td>Delay curve <code>p</code></td><td>1 is even spacing. Below 1 the front leaves slowly and speeds up; above 1 it bursts out and slows down.</td><td>No direct one. A wave that speeds up or slows down as it spreads; mostly a&nbsp;taste choice.</td></tr>
+          <tr><td>Total time cap <code>C</code></td><td>With “Cap total time” on, all delays shrink so the last tile finishes by <code>C</code> ms.</td><td>None. It’s a&nbsp;design budget: the user shouldn’t wait for the decoration.</td></tr>
+        </tbody>
+      </table>
+      <p style="margin-top: 0.75rem; color: var(--muted); font-size: 0.8125rem;">The defaults are my rule of thumb, not a&nbsp;standard: keep the step small (tens of ms), keep the total short on anything people do often, and in lists stagger only the first handful of items.</p>
+    </section>
+
+    <section class="fx-section">
+      <h2 class="fx-h">Sources</h2>
+      <ul class="fx-sources">
+        <li><a href="https://en.wikipedia.org/wiki/Twelve_basic_principles_of_animation" target="_blank" rel="noopener">Twelve basic principles of animation</a>, Wikipedia: Johnston and Thomas, <em>The Illusion of Life</em> (1981); anticipation, follow through and overlapping action.</li>
+        <li><a href="https://en.wikipedia.org/wiki/Wave" target="_blank" rel="noopener">Wave</a>, Wikipedia: a&nbsp;wave as a&nbsp;response to effects that can only propagate at a&nbsp;finite speed.</li>
+        <li><a href="https://motion.dev/docs/stagger" target="_blank" rel="noopener">Motion, stagger</a>: the usual library options (<code>from</code>, <code>grid</code>, <code>ease</code>, <code>startDelay</code>).</li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Element/animate" target="_blank" rel="noopener">MDN, Element.animate()</a> and <a href="https://developer.mozilla.org/en-US/docs/Web/API/KeyframeEffect/KeyframeEffect" target="_blank" rel="noopener">KeyframeEffect options</a>: <code>delay</code>, <code>duration</code>, <code>easing</code>, <code>composite: "add"</code>.</li>
+      </ul>
+    </section>
+  </main>
+
+  <script>
+  (() => {
+    // ---------------------------------------------------------------- knobs
+    const KNOBS = [
+      { id: 'step',  label: 'Step delay',     min: 0,   max: 200,  step: 1,    value: 55,   unit: ' ms' },
+      { id: 'dur',   label: 'Tile duration',  min: 200, max: 1600, step: 10,   value: 640,  unit: ' ms' },
+      { id: 'amp',   label: 'Amplitude',      min: 0,   max: 140,  step: 1,    value: 50,   unit: ' px' },
+      { id: 'fall',  label: 'Falloff',        min: 0,   max: 1,    step: 0.01, value: 0.6,  unit: '' },
+      { id: 'curve', label: 'Delay curve',    min: 0.3, max: 3,    step: 0.05, value: 1,    unit: '' },
+      { id: 'cap',   label: 'Total time cap', min: 300, max: 3000, step: 10,   value: 1000, unit: ' ms' },
+    ];
+    const P = {};
+    const knobsEl = document.getElementById('knobs');
+    for (const k of KNOBS) {
+      P[k.id] = k.value;
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.innerHTML = `<span>${k.label}</span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}">`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      const show = () => { P[k.id] = +input.value; out.textContent = (+input.value).toString() + k.unit; preview(); };
+      input.addEventListener('input', show);
+      k.input = input; k.show = show;
+      knobsEl.append(row);
+    }
+
+    // ---------------------------------------------------------------- tiles
+    const COLS = 10, ROWS = 6, N = COLS * ROWS;
+    const demo = document.getElementById('demo'), grid = document.getElementById('grid');
+    const shakeEl = document.getElementById('shake'), front = document.getElementById('front');
+    const flash = document.getElementById('flash'), note = document.getElementById('note');
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const tiles = [];
+    for (let i = 0; i < N; i++) {
+      const c = i % COLS, r = Math.floor(i / COLS);
+      const cell = document.createElement('div'); cell.className = 'sg-cell';
+      const hue = 205 + c * 9 + r * 7 + Math.sin(i * 12.9898) * 6; // subtle per-tile drift
+      cell.innerHTML = `<div class="sg-sh"></div><div class="sg-tile" style="--h:${hue.toFixed(1)}"><div class="sg-glint"></div></div>`;
+      cell.dataset.i = i;
+      grid.append(cell);
+      tiles.push({ c, r, cell, sh: cell.children[0], tile: cell.children[1], glint: cell.children[1].children[0] });
+    }
+
+    // ---------------------------------------------------------------- state
+    let origin = 'click', metric = 'euclid', capOn = false, lastClicked = 0;
+    const pick = (id, attr, set) => {
+      const box = document.getElementById(id);
+      box.addEventListener('click', (e) => {
+        const b = e.target.closest('button'); if (!b) return;
+        for (const x of box.querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b));
+        set(b.dataset[attr]);
+        fire(null, false);
+      });
+    };
+    pick('origins', 'origin', (v) => { origin = v; });
+    pick('metrics', 'metric', (v) => { metric = v; });
+    const capBtn = document.getElementById('capbtn');
+    capBtn.onclick = () => { capOn = !capOn; capBtn.setAttribute('aria-pressed', String(capOn)); fire(null, false); };
+    document.getElementById('nostagger').onclick = () => fire(null, true);
+    document.getElementById('reset').onclick = () => { for (const k of KNOBS) { k.input.value = k.value; k.show(); } };
+
+    // Origin in grid units (column, row) and as a list index.
+    function originPoint(clicked) {
+      if (origin === 'first') return { c: 0, r: 0, i: 0 };
+      if (origin === 'last') return { c: COLS - 1, r: ROWS - 1, i: N - 1 };
+      if (origin === 'center') return { c: (COLS - 1) / 2, r: (ROWS - 1) / 2, i: (N - 1) / 2 };
+      const t = tiles[clicked]; return { c: t.c, r: t.r, i: clicked };
+    }
+    function distance(t, i, o) {
+      const dx = t.c - o.c, dy = t.r - o.r;
+      if (metric === 'grid') return Math.abs(dx) + Math.abs(dy);
+      if (metric === 'index') return Math.abs(i - o.i);
+      return Math.hypot(dx, dy);
+    }
+
+    // The whole stagger: delay_i = Δ · d_max · (d_i/d_max)^p, optional cap.
+    function plan(clicked, flat) {
+      const o = originPoint(clicked);
+      let d;
+      if (origin === 'random') {
+        const order = [...Array(N).keys()];
+        for (let i = N - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+        d = new Array(N); order.forEach((tileIdx, rank) => { d[tileIdx] = rank / 6; }); // ~ as many steps as a radial sweep
+      } else d = tiles.map((t, i) => distance(t, i, o));
+      const dmax = Math.max(1e-6, ...d);
+      const u = d.map((x) => x / dmax);
+      let delay = u.map((x) => flat ? 0 : P.step * dmax * Math.pow(x, P.curve));
+      const durs = u.map((x) => P.dur * (1 + 0.25 * x));
+      let maxDelay = Math.max(...delay), k = 1;
+      const maxDur = Math.max(...durs);
+      if (capOn && maxDelay > 0 && maxDelay + maxDur > P.cap) {
+        k = Math.max(0, Math.min(1, (P.cap - maxDur) / maxDelay));
+        delay = delay.map((x) => x * k); maxDelay *= k;
+      }
+      let total = 0; for (let i = 0; i < N; i++) total = Math.max(total, delay[i] + durs[i]);
+      return { o, u, delay, durs, maxDelay, total, k, dmax };
+    }
+
+    function preview() {
+      if (!tiles.length) return;
+      const p = plan(lastClicked, false);
+      note.textContent = `Last tile starts at ${Math.round(p.maxDelay)} ms · whole stagger ${Math.round(p.total)} ms` + (capOn && p.k < 1 ? ` (capped, delays ×${p.k.toFixed(2)})` : '') + ' · click a tile';
+    }
+
+    // ---------------------------------------------------------------- geometry
+    function centres() {
+      const g = demo.getBoundingClientRect();
+      return tiles.map((t) => { const r = t.cell.getBoundingClientRect(); return { x: r.left - g.left + r.width / 2, y: r.top - g.top + r.height / 2, w: r.width }; });
+    }
+
+    // ---------------------------------------------------------------- fire
+    let autoT = 0;
+    function fire(clicked, flat) {
+      clearTimeout(autoT);
+      if (clicked != null) lastClicked = clicked;
+      const p = plan(lastClicked, flat);
+      const C = centres();
+      const pitchX = C[1].x - C[0].x, pitchY = C[COLS].y - C[0].y;
+      const ox = C[0].x + p.o.c * pitchX, oy = C[0].y + p.o.r * pitchY;
+      const A = P.amp, strength = A / 50;
+
+      for (let i = 0; i < N; i++) {
+        const t = tiles[i], u = p.u[i];
+        const a = Math.max(0, 1 - P.fall * u);            // falloff
+        const L = A * a;                                    // lift in px
+        // tilt axis is perpendicular to the direction from the origin, so the
+        // edge nearest the origin rises first (and sinks first in the windup)
+        let dx = C[i].x - ox, dy = C[i].y - oy;
+        if (origin === 'random' || metric === 'index') { dx = 0; dy = 0; }
+        const len = Math.hypot(dx, dy) || 1, ax = -dy / len, ay = dx / len;
+        const R = (len > 1 ? 14 : 0) * a * Math.min(1, strength);
+        const tf = (z, r, s) => `translateZ(${z.toFixed(2)}px) rotate3d(${ax.toFixed(3)}, ${ay.toFixed(3)}, 0, ${r.toFixed(2)}deg) scale(${s.toFixed(4)})`;
+        const timing = { duration: p.durs[i], delay: p.delay[i], composite: 'add', fill: 'none' };
+        const sink = 'cubic-bezier(.5,0,.9,.6)', pop = 'cubic-bezier(.15,.9,.3,1)', settle = 'cubic-bezier(.4,0,.3,1)';
+        t.tile.animate([
+          { offset: 0,    transform: tf(0, 0, 1), easing: sink },
+          { offset: 0.14, transform: tf(-0.22 * L, 0.35 * R, 1 - 0.05 * a), easing: pop },      // anticipation: sink back, near edge first
+          { offset: 0.36, transform: tf(L, -R, 1 + 0.06 * a), easing: settle },                   // fast attack toward you
+          { offset: 0.62, transform: tf(-0.16 * L, 0.3 * R, 1 - 0.015 * a), easing: settle },   // overshoot past rest
+          { offset: 0.82, transform: tf(0.05 * L, -0.08 * R, 1), easing: settle },
+          { offset: 1,    transform: tf(0, 0, 1) },
+        ], timing);
+        // shadow on the floor: tightens in the windup, spreads, drops and fades as the tile rises
+        const sz = L / 140;
+        t.sh.animate([
+          { offset: 0,    transform: 'translate(0px, 0px) scale(1)', opacity: 0, easing: sink },
+          { offset: 0.14, transform: `translate(0px, ${(-1 * sz).toFixed(2)}px) scale(${(1 - 0.04 * sz).toFixed(3)})`, opacity: 0.12 * sz, easing: pop },
+          { offset: 0.36, transform: `translate(${(dx / len * 6 * sz).toFixed(2)}px, ${(14 * sz).toFixed(2)}px) scale(${(1 + 0.3 * sz).toFixed(3)})`, opacity: -0.25 * sz, easing: settle },
+          { offset: 0.62, transform: 'translate(0px, -1px) scale(0.99)', opacity: 0.05 * sz, easing: settle },
+          { offset: 1,    transform: 'translate(0px, 0px) scale(1)', opacity: 0 },
+        ], timing);
+        t.glint.animate([
+          { offset: 0, opacity: 0 }, { offset: 0.14, opacity: 0 , easing: pop },
+          { offset: 0.34, opacity: 0.55 * a * Math.min(1.2, strength) + 0.05, easing: settle },
+          { offset: 0.7, opacity: 0.04 }, { offset: 1, opacity: 0 },
+        ], timing);
+      }
+
+      // flash at the source
+      const big = Math.min(1.4, 0.4 + strength * 0.6);
+      flash.style.left = ox + 'px'; flash.style.top = oy + 'px';
+      if (origin !== 'random') flash.animate([
+        { transform: 'scale(0.15)', opacity: 0.95 * big },
+        { transform: `scale(${(0.9 * big).toFixed(2)})`, opacity: 0.4 * big, offset: 0.25 },
+        { transform: `scale(${(1.3 * big).toFixed(2)})`, opacity: 0 },
+      ], { duration: 520, easing: 'cubic-bezier(.1,.7,.3,1)', delay: Math.min(p.durs[0] * 0.12, 120) });
+
+      // the front: radius in tile steps at time t is d_max · (t / T)^(1/p)
+      if (!flat && origin !== 'random' && metric !== 'index' && p.maxDelay > 0) {
+        front.classList.toggle('diamond', metric === 'grid');
+        front.style.left = ox + 'px'; front.style.top = oy + 'px';
+        const kf = [], S = 16, base = metric === 'grid' ? 100 * Math.SQRT2 : 100;
+        for (let j = 0; j <= S; j++) {
+          const f = j / S, steps = p.dmax * Math.pow(f, 1 / P.curve) + 0.0001;
+          const sx = steps * pitchX / base, sy = steps * pitchY / base;
+          kf.push({ offset: f, transform: (metric === 'grid' ? `scale(${sx.toFixed(3)}, ${sy.toFixed(3)}) rotate(45deg)` : `scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`), opacity: (1 - f) * 0.9 * Math.min(1, strength + 0.2) });
+        }
+        front.animate(kf, { duration: p.maxDelay, easing: 'linear', delay: p.durs[0] * 0.3 });
+      }
+
+      // short decaying shake of the stage, scaled by the hit
+      if (!reduce && A > 0) {
+        const s = 3.2 * Math.min(1.5, strength), kf = [];
+        for (let j = 0; j <= 10; j++) { const e = Math.pow(1 - j / 10, 2), ang = j * 2.3; kf.push({ transform: `translate(${(Math.cos(ang) * s * e).toFixed(2)}px, ${(Math.sin(ang * 1.7) * s * e).toFixed(2)}px)` }); }
+        shakeEl.animate(kf, { duration: 320, easing: 'linear', delay: Math.min(p.durs[0] * 0.14, 120), composite: 'add' });
+      }
+
+      note.textContent = (flat ? `No stagger: all tiles at once · whole thing ${Math.round(Math.max(...p.durs))} ms` : `Last tile starts at ${Math.round(p.maxDelay)} ms · whole stagger ${Math.round(p.total)} ms`) + (capOn && p.k < 1 && !flat ? ` (capped, delays ×${p.k.toFixed(2)})` : '');
+    }
+
+    grid.addEventListener('click', (e) => {
+      const cell = e.target.closest('.sg-cell'); if (!cell) return;
+      fire(+cell.dataset.i, false);
+    });
+
+    for (const k of KNOBS) k.show();
+    lastClicked = 23;
+    if (!reduce) autoT = setTimeout(() => fire(23, false), 700);
+  })();
+  </script>
+</body>
+
+</html>

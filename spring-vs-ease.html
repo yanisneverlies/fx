@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Spring vs ease – fx – Labs – Yanis</title>
+  <meta name="description" content="Two ways to move something from A to B: an ease follows a fixed curve over a fixed time, a spring is pulled by a force and keeps its speed when the target changes." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="fx.css" />
+</head>
+
+<body>
+  <main class="fx-shell">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 04 · Motion</p>
+    <h1 class="fx-title">Spring vs ease</h1>
+    <p class="fx-def">Two ways to move something from A to&nbsp;B. An ease follows a&nbsp;fixed curve over a&nbsp;fixed time. A&nbsp;spring is pulled toward the target by a&nbsp;force, so when the target changes halfway, it keeps the speed it already&nbsp;has.</p>
+
+    <div class="fx-demo" id="demo">
+      <canvas id="cv" aria-label="Two lanes. In the top lane an amber card moves with an ease curve, in the bottom lane a blue card moves with a spring. Below them a graph plots both positions over the last two seconds."></canvas>
+      <p class="fx-demo-note">Click anywhere to send both cards there. Click again while they’re moving.</p>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+    <div class="fx-buttons" id="presets" role="group" aria-label="Ease curve"></div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div>
+          <p class="fx-cook-label">Looks good</p>
+          <ul>
+            <li><strong>Springs for anything the hand touches</strong>: sheets, drawers, toggles, cards that follow the pointer, anything flicked. They start from the finger’s speed and take a&nbsp;new target mid-flight without a&nbsp;jolt.</li>
+            <li><strong>No bounce by default</strong> (critically damped), and a&nbsp;little bounce only where you want it playful or where a&nbsp;gesture just let go. Apple suggests being careful above a&nbsp;bounce of about&nbsp;0.4.</li>
+            <li><strong>Eases for things that play once</strong> and nobody interrupts: fades, colour changes, a&nbsp;page transition with fixed choreography.</li>
+            <li>Eases when <strong>the exact length matters</strong>: syncing with a&nbsp;sound, or with other timed animations that must land together.</li>
+          </ul>
+        </div>
+        <div>
+          <p class="fx-cook-label">Looks bad</p>
+          <ul>
+            <li>Bouncy springs on serious or data-heavy UI. A&nbsp;chart axis or a&nbsp;bank balance that wobbles feels unsure of itself.</li>
+            <li>Big bounce on big surfaces. A&nbsp;full-height sheet overshooting by 10% moves a&nbsp;lot of pixels; small things can bounce more than large ones (rule of thumb).</li>
+            <li>Linear eases for movement. Constant speed with a&nbsp;hard start and stop reads as mechanical. Linear is fine for opacity or progress bars.</li>
+            <li>Long eases on UI people hit all the time, and eases on anything that gets interrupted: each new click throws away the speed it had and you get the kink in the top lane.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section">
+      <h2 class="fx-h">What’s going on</h2>
+      <p><strong>Simplest version.</strong> An&nbsp;ease is a&nbsp;recipe written in advance: “go from here to there in 500&nbsp;ms, slow at the end”. A&nbsp;spring is a&nbsp;rule applied every instant: “the further you are from the target, the harder you’re pulled toward it, and friction slows you down”. Nobody tells the spring how long to take. That falls out of the rule.</p>
+      <p><strong>Why interruptions differ.</strong> When you click mid-flight, the ease has no idea it was moving. It starts a&nbsp;fresh recipe from the current position, and every ease curve starts from its own beginning. With ease-out or the site curve that means a&nbsp;sudden jump to full speed in the new direction; with ease-in-out it means stopping dead and starting again. Either way the speed jumps, and you see a&nbsp;corner in the graph. The spring only had its target moved. Its position and speed stay what they were, the pull just points somewhere new, so the curve bends smoothly. Apple’s WWDC23 talk on springs calls this velocity preservation and says it is why interruptions “feel smooth and natural”.</p>
+      <p><strong>The ease, exactly.</strong> CSS describes an&nbsp;ease as a&nbsp;cubic Bézier curve from (0,&nbsp;0) to (1,&nbsp;1). The horizontal axis is the fraction of time gone by (input progress), the vertical axis is the fraction of the distance covered (output progress). You pick the two middle control points; their x values must stay between 0 and 1 so the curve can’t go back in time.</p>
+      <div class="fx-math">x(s) = 3(1−s)²·s·x1 + 3(1−s)·s²·x2 + s³      s runs 0 → 1 along the curve
+y(s) = 3(1−s)²·s·y1 + 3(1−s)·s²·y2 + s³
+
+time fraction p = (now − start) / duration
+find s with x(s) = p, then progress = y(s)
+position = from + (to − from) · progress</div>
+      <p>Presets as CSS defines them: <code>ease-out</code> is <code>cubic-bezier(0, 0, 0.58, 1)</code>, <code>ease-in-out</code> is <code>cubic-bezier(0.42, 0, 0.58, 1)</code>, <code>linear</code> is a&nbsp;straight line. The fourth button is this site’s own curve, <code>cubic-bezier(0.32, 0.72, 0, 1)</code>: fast start, long soft landing.</p>
+      <p><strong>The spring, exactly.</strong> It’s a&nbsp;damped harmonic oscillator. Three numbers: mass <code>m</code> (how heavy the card is), stiffness <code>k</code> (how hard the spring pulls per unit of stretch) and damping <code>c</code> (friction that resists speed).</p>
+      <div class="fx-math">m·x'' + c·x' + k·(x − target) = 0
+
+ω₀ = √(k / m)            natural frequency: how fast it would swing with no friction
+ζ  = c / (2·√(m·k))      damping ratio: friction compared with “just enough”
+
+ζ &lt; 1   underdamped: overshoots and oscillates, each swing smaller
+ζ = 1   critically damped: fastest return with no oscillation
+ζ &gt; 1   overdamped: no overshoot, but creeps in slowly</div>
+      <p>Mass and stiffness alone set the tempo (<code>ω₀</code>). The bounce comes from <code>ζ</code>, which mixes all three, so doubling the mass makes the card both slower and bouncier. Apple’s “bounce&nbsp;0” spring is the critically damped one.</p>
+      <p><strong>A spring never quite finishes.</strong> The swings shrink exponentially, so in theory it moves forever, just less and less. Animation systems stop it once it is close enough and slow enough, a&nbsp;rest threshold. So a&nbsp;spring has no fixed duration: the time it takes depends on how far it goes, how fast it was already moving, and the three knobs.</p>
+      <p><strong>What the demo actually computes.</strong> Both lanes are real, not faked. The ease lane solves <code>x(s) = p</code> for each frame with a&nbsp;few Newton steps (falling back to bisection), and on every click restarts from the current position. The spring lane is a&nbsp;simulation of the equation above, stepped 240 times per simulated second with semi-implicit Euler, the version that updates speed first and then moves with the new speed. Wikipedia notes it is symplectic and almost conserves energy, where plain Euler slowly gains energy. Frame time is accumulated from <code>performance.now()</code> and capped at 50&nbsp;ms so a&nbsp;background tab doesn’t make it jump. The spring stops when it is within 0.0001 of a&nbsp;track length of the target and slower than 0.001 track lengths per second (thresholds picked for this demo). Units are arbitrary: the track is 1 long. The card’s lift, stretch, brightness and shadow are decoration driven by its speed, so you can see speed without reading the graph.</p>
+      <div class="fx-math">every 1/240 s:
+  a = (−k·(x − target) − c·v) / m
+  v ← v + a·h               speed first
+  x ← x + v·h               then position, using the new speed</div>
+    </section>
+
+    <section class="fx-section">
+      <h2 class="fx-h">Knobs</h2>
+      <table class="fx-table">
+        <thead><tr><th>Knob</th><th>What changes on screen</th><th>Real-world cause</th></tr></thead>
+        <tbody>
+          <tr><td>Stiffness <code>k</code></td><td>Higher is snappier and swings faster. Raises <code>ω₀</code> and lowers <code>ζ</code>, so it also gets bouncier unless you add damping.</td><td>How hard the spring pulls for each unit of stretch.</td></tr>
+          <tr><td>Damping <code>c</code></td><td>Low: overshoots and rings for a&nbsp;while. High: no overshoot, slow crawl at the end. Only changes <code>ζ</code>.</td><td>Friction or drag that pushes against the speed.</td></tr>
+          <tr><td>Mass <code>m</code></td><td>Heavier is slower to start, slower to stop, and bouncier.</td><td>Inertia: a&nbsp;heavy door on the same hinge spring.</td></tr>
+          <tr><td>Ease duration</td><td>How long each ease takes, whatever the distance. Short distances look slow, long ones fast.</td><td>None. It is a&nbsp;number you chose, which is the point.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="fx-section">
+      <h2 class="fx-h">Sources</h2>
+      <ul class="fx-sources">
+        <li><a href="https://en.wikipedia.org/wiki/Harmonic_oscillator" target="_blank" rel="noopener">Harmonic oscillator</a>, Wikipedia: the damped equation, natural frequency, damping ratio, and the under-, critically and overdamped cases.</li>
+        <li><a href="https://www.w3.org/TR/css-easing-1/" target="_blank" rel="noopener">CSS Easing Functions Level 1</a>, W3C: <code>cubic-bezier()</code>, input and output progress, and the keyword presets.</li>
+        <li><a href="https://developer.apple.com/videos/play/wwdc2023/10158/" target="_blank" rel="noopener">Animate with springs</a>, Apple WWDC23: velocity preservation on retarget, bounce&nbsp;0 as the default, caution above about 0.4, and why a&nbsp;spring has no fixed end.</li>
+        <li><a href="https://en.wikipedia.org/wiki/Semi-implicit_Euler_method" target="_blank" rel="noopener">Semi-implicit Euler method</a>, Wikipedia: the integrator used for the spring lane.</li>
+      </ul>
+    </section>
+  </main>
+
+  <script>
+  (() => {
+    // ---------------------------------------------------------------- knobs
+    const KNOBS = [
+      { id: 'k',   label: 'Stiffness k',   min: 20,  max: 600,  step: 1,    value: 200, unit: '' },
+      { id: 'c',   label: 'Damping c',     min: 0,   max: 60,   step: 0.5,  value: 14,  unit: '' },
+      { id: 'm',   label: 'Mass m',        min: 0.2, max: 5,    step: 0.1,  value: 1,   unit: '' },
+      { id: 'dur', label: 'Ease duration', min: 100, max: 1500, step: 10,   value: 500, unit: ' ms' },
+    ];
+    const P = {};
+    const knobsEl = document.getElementById('knobs');
+    const derived = () => {
+      const w0 = Math.sqrt(P.k / P.m), z = P.c / (2 * Math.sqrt(P.m * P.k));
+      return { w0, z, kind: z < 0.995 ? 'underdamped' : z <= 1.005 ? 'critically damped' : 'overdamped' };
+    };
+    function refreshOutputs() {
+      const d = derived();
+      for (const k of KNOBS) {
+        let s = (+k.input.value).toString() + k.unit;
+        if (k.id === 'k' || k.id === 'm') s += ` · ω₀ ${d.w0.toFixed(1)} rad/s`;
+        if (k.id === 'c') s += ` · ζ ${d.z.toFixed(2)} (${d.kind})`;
+        k.out.textContent = s;
+      }
+    }
+    for (const k of KNOBS) {
+      P[k.id] = k.value;
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.innerHTML = `<span>${k.label}</span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}">`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      const show = () => { P[k.id] = +input.value; refreshOutputs(); };
+      input.addEventListener('input', () => { show(); spring.rest = false; });
+      k.input = input; k.out = out; k.show = show;
+      knobsEl.append(row);
+    }
+
+    // ---------------------------------------------------------------- ease curves
+    const PRESETS = [
+      { name: 'Site curve', css: 'cubic-bezier(0.32, 0.72, 0, 1)', p: [0.32, 0.72, 0, 1] },
+      { name: 'ease-out',   css: 'ease-out',    p: [0, 0, 0.58, 1] },
+      { name: 'ease-in-out', css: 'ease-in-out', p: [0.42, 0, 0.58, 1] },
+      { name: 'linear',     css: 'linear',      p: [0, 0, 1, 1] },
+    ];
+    let curve = PRESETS[0];
+    const presetsEl = document.getElementById('presets');
+    for (const pr of PRESETS) {
+      const b = document.createElement('button');
+      b.className = 'fx-button'; b.type = 'button'; b.textContent = pr.name;
+      b.onclick = () => { curve = pr; syncPresets(); };
+      pr.btn = b; presetsEl.append(b);
+    }
+    const syncPresets = () => { for (const pr of PRESETS) pr.btn.setAttribute('aria-pressed', String(pr === curve)); };
+    syncPresets();
+
+    document.getElementById('reset').onclick = () => {
+      for (const k of KNOBS) { k.input.value = k.value; P[k.id] = k.value; }
+      refreshOutputs(); curve = PRESETS[0]; syncPresets(); spring.rest = false;
+    };
+
+    // Cubic Bézier through (0,0), P1, P2, (1,1). Coefficients in polynomial form.
+    function bez(a1, a2) { const c = 3 * a1, b = 3 * (a2 - a1) - c, a = 1 - c - b; return [a, b, c]; }
+    const at = (q, s) => ((q[0] * s + q[1]) * s + q[2]) * s;
+    const dAt = (q, s) => (3 * q[0] * s + 2 * q[1]) * s + q[2];
+    function easeY(p, pts) {
+      if (p <= 0) return 0; if (p >= 1) return 1;
+      const qx = bez(pts[0], pts[2]), qy = bez(pts[1], pts[3]);
+      let s = p;
+      for (let i = 0; i < 8; i++) {           // Newton on x(s) = p
+        const e = at(qx, s) - p, d = dAt(qx, s);
+        if (Math.abs(e) < 1e-7) return at(qy, s);
+        if (Math.abs(d) < 1e-6) break;
+        s -= e / d;
+      }
+      let lo = 0, hi = 1; s = p;               // bisection fallback
+      for (let i = 0; i < 40; i++) {
+        const x = at(qx, s);
+        if (Math.abs(x - p) < 1e-7) break;
+        if (x < p) lo = s; else hi = s;
+        s = (lo + hi) / 2;
+      }
+      return at(qy, s);
+    }
+
+    // ---------------------------------------------------------------- state
+    const START = 0.18;
+    const ease = { from: START, to: START, t0: -10 };
+    const spring = { x: START, v: 0, g: START, rest: true };
+    let simT = 0;
+    const durS = () => P.dur / 1000;
+    function easePos(t) {
+      const p = (t - ease.t0) / durS();
+      return ease.from + (ease.to - ease.from) * easeY(p, curve.p);
+    }
+    function easeVel(t) {
+      const p = (t - ease.t0) / durS();
+      if (p >= 1 || p < 0) return 0;
+      const h = 1e-3, p0 = Math.max(0, p - h), p1 = Math.min(1, p + h);
+      return (ease.to - ease.from) * (easeY(p1, curve.p) - easeY(p0, curve.p)) / (p1 - p0) / durS();
+    }
+
+    const samples = [];   // { t, e, s, g }
+    const events = [];    // { t, e, s, ev, kink }
+    const ripples = [];   // { x, t }
+    function setTarget(g) {
+      const e = easePos(simT), ev = easeVel(simT);
+      events.push({ t: simT, e, s: spring.x, kink: Math.abs(ev) > 0.05 });
+      ease.from = e; ease.to = g; ease.t0 = simT;
+      spring.g = g; spring.rest = false;
+      ripples.push({ x: g, t: simT });
+    }
+
+    const H_STEP = 1 / 240;
+    let acc = 0;
+    function stepSpring(dt) {
+      acc += dt;
+      while (acc >= H_STEP) {
+        if (!spring.rest) {
+          const a = (-P.k * (spring.x - spring.g) - P.c * spring.v) / P.m;
+          spring.v += a * H_STEP;            // speed first
+          spring.x += spring.v * H_STEP;     // then position with the new speed
+          if (Math.abs(spring.x - spring.g) < 1e-4 && Math.abs(spring.v) < 1e-3) { spring.x = spring.g; spring.v = 0; spring.rest = true; }
+        }
+        acc -= H_STEP;
+      }
+    }
+
+    // ---------------------------------------------------------------- canvas
+    const canvas = document.getElementById('cv');
+    const ctx = canvas.getContext('2d');
+    const demo = document.getElementById('demo');
+    let W = 0, H = 0, DPR = 1;
+    function resize() {
+      const r = demo.getBoundingClientRect();
+      DPR = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height;
+      canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+    }
+    new ResizeObserver(resize).observe(demo);
+    resize();
+
+    const COL = { ease: [245, 166, 35], spring: [90, 176, 255] };
+    const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+    const layout = () => {
+      const pad = Math.max(16, W * 0.03);
+      const pw = Math.max(36, Math.min(84, W * 0.085)), ph = pw * 0.64;
+      const x0 = pad + pw * 0.7, x1 = W - pad - pw * 0.7;
+      return {
+        pad, pw, ph, x0, x1,
+        lanes: [H * 0.17, H * 0.405],
+        plot: { l: pad, r: W - pad, t: H * 0.585, b: H * 0.885 },
+      };
+    };
+    const toX = (L, u) => L.x0 + (L.x1 - L.x0) * u;
+
+    function roundRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+    }
+
+    function drawLane(L, y, label, sub, col, target) {
+      // label
+      ctx.font = `600 ${Math.max(9, W * 0.013)}px Inter, system-ui, sans-serif`;
+      ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+      ctx.fillStyle = rgba(col, 0.95);
+      const ly = y - L.ph * 1.05;
+      ctx.fillText(label, L.pad, ly);
+      const lw = ctx.measureText(label).width;
+      ctx.font = `400 ${Math.max(9, W * 0.013)}px Inter, system-ui, sans-serif`;
+      ctx.fillStyle = 'rgba(255,255,255,0.5)';
+      ctx.fillText(sub, L.pad + lw + 8, ly);
+      // track
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(L.x0, y); ctx.lineTo(L.x1, y); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.18)';
+      for (let i = 0; i <= 10; i++) ctx.fillRect(toX(L, i / 10) - 0.5, y + 7, 1, i % 5 ? 3 : 6);
+      // target marker
+      const tx = toX(L, target);
+      const g = ctx.createRadialGradient(tx, y, 0, tx, y, L.ph * 0.9);
+      g.addColorStop(0, rgba(col, 0.28)); g.addColorStop(1, rgba(col, 0));
+      ctx.fillStyle = g; ctx.fillRect(tx - L.ph, y - L.ph, L.ph * 2, L.ph * 2);
+      ctx.strokeStyle = rgba(col, 0.75); ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(tx, y - L.ph * 0.75); ctx.lineTo(tx, y + L.ph * 0.75); ctx.stroke();
+    }
+
+    function drawRipples(L) {
+      for (const r of ripples) {
+        const a = (simT - r.t) / 0.6; if (a > 1) continue;
+        const ease3 = 1 - Math.pow(1 - a, 3);
+        for (let i = 0; i < 2; i++) {
+          const y = L.lanes[i], col = i ? COL.spring : COL.ease, x = toX(L, r.x);
+          ctx.strokeStyle = rgba(col, 0.7 * (1 - a)); ctx.lineWidth = 2 * (1 - a) + 0.5;
+          ctx.beginPath(); ctx.ellipse(x, y, 4 + ease3 * L.pw * 0.9, 3 + ease3 * L.ph * 0.6, 0, 0, 7); ctx.stroke();
+          if (a < 0.25) {  // flash at the source
+            const f = 1 - a / 0.25, g = ctx.createRadialGradient(x, y, 0, x, y, L.ph);
+            g.addColorStop(0, `rgba(255,255,255,${0.55 * f})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+            ctx.fillStyle = g; ctx.fillRect(x - L.ph, y - L.ph, L.ph * 2, L.ph * 2);
+          }
+        }
+      }
+    }
+
+    // A glossy card. Speed lifts it toward you: bigger, brighter, a stretched
+    // body, a speed streak, and a shadow that drops further and goes softer.
+    function drawPuck(L, u, v, y, col) {
+      const x = toX(L, u), vpx = v * (L.x1 - L.x0);
+      const lift = 1 - Math.exp(-Math.abs(vpx) / 900);
+      const dir = Math.sign(vpx) || 1;
+      const { pw, ph } = L;
+      const rise = lift * ph * 0.28;
+
+      // shadow on the floor
+      const sy = y + ph * 0.55 + 2 + lift * ph * 0.35, sw = pw * (0.55 + 0.25 * lift);
+      const sg = ctx.createRadialGradient(x, sy, 0, x, sy, sw);
+      sg.addColorStop(0, `rgba(0,0,0,${0.55 - 0.25 * lift})`); sg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.save(); ctx.translate(x, sy); ctx.scale(1, 0.22); ctx.translate(-x, -sy);
+      ctx.fillStyle = sg; ctx.fillRect(x - sw, sy - sw, sw * 2, sw * 2); ctx.restore();
+
+      // speed streak behind the card
+      if (lift > 0.05) {
+        const len = Math.min(pw * 2.2, Math.abs(vpx) * 0.06);
+        const gx = ctx.createLinearGradient(x, 0, x - dir * (pw * 0.5 + len), 0);
+        gx.addColorStop(0, rgba(col, 0.35 * lift)); gx.addColorStop(1, rgba(col, 0));
+        ctx.fillStyle = gx;
+        roundRect(dir > 0 ? x - pw * 0.5 - len : x, y - rise - ph * 0.32, pw * 0.5 + len, ph * 0.64, ph * 0.3); ctx.fill();
+      }
+
+      ctx.save();
+      ctx.translate(x, y - rise);
+      const sc = 1 + 0.12 * lift, sx = 1 + 0.16 * lift;
+      ctx.scale(sc * sx, sc / sx);
+      ctx.shadowColor = rgba(col, 0.35 + 0.4 * lift); ctx.shadowBlur = 8 + 22 * lift;
+      const body = ctx.createLinearGradient(0, -ph / 2, 0, ph / 2);
+      const lighten = (k) => col.map(c => Math.round(c + (255 - c) * k));
+      body.addColorStop(0, rgba(lighten(0.45 + 0.25 * lift), 1));
+      body.addColorStop(0.55, rgba(lighten(0.05 + 0.2 * lift), 1));
+      body.addColorStop(1, rgba(col.map(c => c * 0.62), 1));
+      ctx.fillStyle = body; roundRect(-pw / 2, -ph / 2, pw, ph, ph * 0.28); ctx.fill();
+      ctx.shadowBlur = 0;
+      // gloss
+      const gl = ctx.createLinearGradient(0, -ph / 2, 0, 0);
+      gl.addColorStop(0, 'rgba(255,255,255,0.55)'); gl.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = gl; roundRect(-pw / 2 + 3, -ph / 2 + 2, pw - 6, ph * 0.45, ph * 0.22); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1;
+      roundRect(-pw / 2 + 0.5, -ph / 2 + 0.5, pw - 1, ph - 1, ph * 0.28); ctx.stroke();
+      // a little face so the squash reads
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.fillRect(-pw * 0.3, ph * 0.08, pw * 0.36, ph * 0.08);
+      ctx.fillRect(-pw * 0.3, ph * 0.24, pw * 0.22, ph * 0.08);
+      ctx.restore();
+    }
+
+    function drawPlot(L) {
+      const pl = L.plot, span = 2;
+      const ty = (u) => pl.b - (u + 0.15) / 1.3 * (pl.b - pl.t);
+      const tx = (t) => pl.r - (simT - t) / span * (pl.r - pl.l);
+      // frame
+      ctx.fillStyle = 'rgba(255,255,255,0.025)';
+      roundRect(pl.l, pl.t - 6, pl.r - pl.l, pl.b - pl.t + 12, 8); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.07)'; ctx.lineWidth = 1;
+      for (const u of [0, 0.5, 1]) { ctx.beginPath(); ctx.moveTo(pl.l, ty(u)); ctx.lineTo(pl.r, ty(u)); ctx.stroke(); }
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.font = `400 ${Math.max(8, W * 0.01)}px Inter, system-ui, sans-serif`;
+      ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+      for (let s = 0; s <= span; s += 0.5) {
+        const x = pl.r - s / span * (pl.r - pl.l);
+        ctx.fillRect(x - 0.5, pl.b + 2, 1, 4);
+        if (s > 0 && s < span) ctx.fillText(`−${s}s`, x - 3, pl.b + 4);
+      }
+      ctx.textAlign = 'left'; ctx.fillText('position over the last 2 s', pl.l + 6, pl.t - 2);
+
+      ctx.save();
+      ctx.beginPath(); ctx.rect(pl.l, pl.t - 8, pl.r - pl.l, pl.b - pl.t + 16); ctx.clip();
+      if (samples.length > 1) {
+        // target as a dashed step
+        ctx.setLineDash([3, 4]); ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1;
+        ctx.beginPath();
+        samples.forEach((s, i) => { const x = tx(s.t), y = ty(s.g); if (i) { ctx.lineTo(x, ty(samples[i - 1].g)); ctx.lineTo(x, y); } else ctx.moveTo(x, y); });
+        ctx.stroke(); ctx.setLineDash([]);
+        for (const [key, col] of [['s', COL.spring], ['e', COL.ease]]) {
+          ctx.strokeStyle = rgba(col, 0.25); ctx.lineWidth = 5; ctx.lineJoin = 'round';
+          ctx.beginPath(); samples.forEach((s, i) => i ? ctx.lineTo(tx(s.t), ty(s[key])) : ctx.moveTo(tx(s.t), ty(s[key]))); ctx.stroke();
+          ctx.strokeStyle = rgba(col, 1); ctx.lineWidth = 1.75; ctx.stroke();
+        }
+      }
+      // click markers: vertical line, and a ring on the ease curve if it was moving (the kink)
+      ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      for (const e of events) {
+        if (simT - e.t > span) continue;
+        const x = tx(e.t);
+        ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(x, pl.t); ctx.lineTo(x, pl.b); ctx.stroke();
+        if (e.kink) {
+          ctx.strokeStyle = rgba(COL.ease, 1); ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.arc(x, ty(e.e), 6, 0, 7); ctx.stroke();
+          ctx.fillStyle = rgba(COL.ease, 1); ctx.fillText('kink', x, ty(e.e) - 8);
+        }
+      }
+      ctx.restore();
+      // legend at "now"
+      const last = samples[samples.length - 1];
+      if (last) for (const [key, col] of [['e', COL.ease], ['s', COL.spring]]) {
+        ctx.fillStyle = rgba(col, 1); ctx.beginPath(); ctx.arc(pl.r, ty(last[key]), 3, 0, 7); ctx.fill();
+      }
+    }
+
+    function draw() {
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, '#16171a'); bg.addColorStop(1, '#0b0b0c');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+      const L = layout();
+      const d = derived();
+      drawLane(L, L.lanes[0], 'EASE', `${curve.css} · ${P.dur} ms`, COL.ease, ease.to);
+      drawLane(L, L.lanes[1], 'SPRING', `k ${P.k} · c ${P.c} · m ${P.m} · ζ ${d.z.toFixed(2)} · ω₀ ${d.w0.toFixed(1)}`, COL.spring, spring.g);
+      drawRipples(L);
+      drawPuck(L, easePos(simT), easeVel(simT), L.lanes[0], COL.ease);
+      drawPuck(L, spring.x, spring.v, L.lanes[1], COL.spring);
+      drawPlot(L);
+    }
+
+    // ---------------------------------------------------------------- input
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let playing = !reduced, lastUser = -10;
+    demo.addEventListener('pointerdown', (e) => {
+      const L = layout(), r = demo.getBoundingClientRect();
+      const u = Math.max(0, Math.min(1, (e.clientX - r.left - L.x0) / (L.x1 - L.x0)));
+      if (!playing) { playing = true; syncBtn(); }
+      lastUser = simT; setTarget(u);
+    });
+    const playBtn = document.getElementById('play');
+    const syncBtn = () => { playBtn.textContent = playing ? 'Pause' : 'Play'; playBtn.setAttribute('aria-pressed', String(playing)); };
+    playBtn.onclick = () => { playing = !playing; syncBtn(); }; syncBtn();
+
+    // Idle tour: a long move, interrupted shortly after, so the kink shows
+    // without anyone clicking. Off for reduced motion.
+    const TOUR = [[0.86, 0.17], [0.42, 1.9], [0.12, 0.2], [0.7, 1.9]];
+    let tourI = 0, tourAt = 0.6;
+
+    let last = performance.now();
+    refreshOutputs();
+    function frame(now) {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      if (playing) {
+        simT += dt;
+        if (!reduced && simT - lastUser > 3 && simT >= tourAt) {
+          const [g, wait] = TOUR[tourI++ % TOUR.length];
+          setTarget(g); tourAt = simT + wait;
+        }
+        stepSpring(dt);
+        samples.push({ t: simT, e: easePos(simT), s: spring.x, g: spring.g });
+        while (samples.length && simT - samples[0].t > 2.1) samples.shift();
+        while (events.length && simT - events[0].t > 2.1) events.shift();
+        while (ripples.length && simT - ripples[0].t > 0.7) ripples.shift();
+      }
+      if (W) draw();
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  })();
+  </script>
+</body>
+
+</html>

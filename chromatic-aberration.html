@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Chromatic aberration – fx – Labs – Yanis</title>
+  <meta name="description" content="Coloured fringes on edges: a lens bends each colour of light by a slightly different amount." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="fx.css" />
+</head>
+
+<body>
+  <main class="fx-shell">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 02 · Lens</p>
+    <h1 class="fx-title">Chromatic aberration</h1>
+    <p class="fx-def">Coloured fringes along sharp edges. A&nbsp;lens bends each colour of light by a&nbsp;slightly different amount, so the red, green and blue copies of the picture land in slightly different places instead of exactly on top of each other.</p>
+
+    <div class="fx-demo" id="demo">
+      <canvas id="gl" aria-label="A street at dusk seen through a lens: bare branches against a pale sky, lit windows and neon signs. Edges far from the optical centre show red and blue fringes."></canvas>
+      <p class="fx-demo-note">Move to steer the optical centre. Click for a lens punch.</p>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="lock" aria-pressed="false">Lock centre</button>
+      <button class="fx-button" type="button" id="ui" aria-pressed="false">UI text on top</button>
+      <button class="fx-button" type="button" id="punch">Punch</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div>
+          <p class="fx-cook-label">Looks good</p>
+          <ul>
+            <li>On <strong>photo-like images with hard bright-on-dark edges</strong>: branches against a&nbsp;sky, lit windows, neon, lamp posts. That’s where real lenses show it.</li>
+            <li><strong>Zero at the centre, growing toward the frame edge.</strong> That radial falloff is what makes it read as a&nbsp;lens.</li>
+            <li>As a&nbsp;<strong>short punch</strong> on a&nbsp;hit or impact: spike instantly, decay over half a&nbsp;second. Also in glitch transitions and VHS or old-film looks.</li>
+            <li>Small: a&nbsp;few pixels at the corners. You should feel it more than see it.</li>
+          </ul>
+        </div>
+        <div>
+          <p class="fx-cook-label">Looks bad</p>
+          <ul>
+            <li>On UI text and icons. Thin strokes split into three colours and become hard to read. Turn on <em>UI text on top</em> and look at the small print.</li>
+            <li>On flat, low-contrast images. With no hard edges there’s nothing to fringe, so it does nothing except soften.</li>
+            <li>The same shift everywhere. A&nbsp;uniform offset across the frame looks like a&nbsp;badly registered print, not a&nbsp;lens.</li>
+            <li>Too big. Past a&nbsp;handful of pixels it stops looking like optics and starts looking like a&nbsp;3D movie without the glasses.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section">
+      <h2 class="fx-h">What’s going on</h2>
+      <p><strong>Simplest version.</strong> A&nbsp;lens works by bending light. Glass doesn’t bend every colour equally: blue light bends a&nbsp;bit more than red. So a&nbsp;lens that puts green exactly where it should puts blue and red a&nbsp;little off. On a&nbsp;sharp edge between bright and dark you see that as a&nbsp;thin coloured rim.</p>
+      <p><strong>Dispersion.</strong> How strongly a&nbsp;material bends light is its <strong>refractive index</strong> <code>n</code>. In glass, <code>n</code> depends on the wavelength <code>λ</code> (the colour) of the light, and for most transparent materials it falls as the wavelength gets longer. That dependence is called <strong>dispersion</strong>. Over visible light, a&nbsp;simple fit to measured values is Cauchy’s equation, with <code>λ</code> in micrometres and <code>A</code>, <code>B</code>, <code>C</code> numbers fitted for each glass:</p>
+      <div class="fx-math">n(λ) = A + B / λ² + C / λ⁴ + …      Cauchy; two terms are often enough
+
+BK7 (a common glass): A = 1.5046, B = 0.00420 μm²
+  blue, 486.1 nm:  n ≈ 1.5224
+  red,  656.3 nm:  n ≈ 1.5144      blue bends more</div>
+      <p>Cauchy’s equation only holds where the index rises smoothly toward shorter wavelengths (“normal dispersion”) and gets inaccurate in the infrared. The Sellmeier equation is the more accurate replacement.</p>
+      <p><strong>Measuring it: the Abbe number.</strong> Lens designers sum up how dispersive a&nbsp;glass is with one number, using three standard wavelengths (spectral lines): F (blue, 486.1&nbsp;nm), d (yellow, 587.6&nbsp;nm) and C (red, 656.3&nbsp;nm).</p>
+      <div class="fx-math">V = (n_d − 1) / (n_F − n_C)
+
+top:     how much the glass bends light overall
+bottom:  how much more it bends blue than red
+higher V = less dispersion = smaller colour fringes
+
+BK7 from the Cauchy fit above: V ≈ 0.5168 / 0.0080 ≈ 64</div>
+      <p>“Crown” glasses sit at the high end (common ones up to about 65), “flint” glasses lower (very dense flints below 25).</p>
+      <p><strong>Two kinds of colour error.</strong> A&nbsp;lens can go wrong with colour in two ways, and they look different:</p>
+      <p><strong>Longitudinal (axial)</strong>: each colour comes to focus at a&nbsp;different <em>distance</em> behind the lens. If green is sharp, red and blue are slightly blurred, everywhere in the frame, including the centre. Things in front of and behind the focus plane get different-coloured fringes; a&nbsp;classic photo case is purple in front and green behind. Closing the aperture reduces it, because it increases depth of field.</p>
+      <p><strong>Lateral (transverse)</strong>: each colour gets a&nbsp;slightly different <em>magnification</em>, so the red, green and blue pictures are different sizes. At the optical centre they agree; the further out you go, the further apart they land. The colour smear points straight out from the centre and its length grows in step with the distance from the centre. Closing the aperture doesn’t help.</p>
+      <p><strong>The demo models lateral aberration only.</strong> There’s no focus or blur in it.</p>
+      <p><strong>The fix: an achromatic doublet.</strong> Glue a&nbsp;converging lens made of low-dispersion glass (high <code>V</code>) to a&nbsp;weaker diverging lens of high-dispersion glass (low <code>V</code>). The diverging lens undoes most of the colour spread while leaving some of the bending. Writing each lens’s strength as its power <code>φ</code> (one over its focal length), the thin-lens condition is:</p>
+      <div class="fx-math">φ₁ / V₁ + φ₂ / V₂ = 0      F (blue) and C (red) come to the same focus</div>
+      <p>That lines up exactly two wavelengths. The colours in between still miss a&nbsp;little (the “secondary spectrum”). Apochromats use three glasses to line up three wavelengths.</p>
+      <p><strong>What the demo actually computes.</strong> An&nbsp;art model, not a&nbsp;simulation of glass. The scene is a&nbsp;flat painted picture. For each pixel the shader reads the red copy from a&nbsp;spot slightly further out from the optical centre and the blue copy from a&nbsp;spot slightly further in, leaving green alone. The size of the shift is <code>k</code> pixels at the frame edge, shaped by a&nbsp;falloff exponent. With exponent 1 the shift grows in a&nbsp;straight line with distance, like first-order lateral colour; higher exponents keep the middle cleaner, which is an&nbsp;art choice. With more than 3 spectral samples it reads the picture at <code>N</code> points between the blue and red positions and blends them with a&nbsp;rough hue ramp (blue → green → red). That gives a&nbsp;smoother rainbow smear, but it’s an&nbsp;approximation: the picture only has three channels, so it can’t really know how much violet or yellow was in the light.</p>
+      <div class="fx-math">d      = p − c                         c = optical centre, p = pixel
+s(r)   = (|d| / R)^e                   R = half the frame diagonal, e = falloff
+shift  = (k + punch(t)) · s(r)          in px, along d̂ = d / |d|
+
+N = 3:  R = scene(p + shift·d̂),  G = scene(p),  B = scene(p − shift·d̂)
+N > 3:  for i in 0…N−1, t = i / (N−1)
+          colour += scene(p + (2t − 1)·shift·d̂) · ramp(t)
+        colour /= Σ ramp(t)            ramp = three triangles centred on
+                                       t = 0 (blue), ½ (green), 1 (red)
+
+punch(t) = P · e^(−7t) · cos(2π · 2.2 · t)   instant spike, decays,
+                                           dips below zero once, settles</div>
+      <p>The punch is the hit effect. It spikes in one frame, falls off over about half a&nbsp;second and briefly swings past zero (the colours swap sides for a&nbsp;moment) before settling. Just before it fires there is a&nbsp;70&nbsp;ms windup in the opposite direction, and while it decays the frame zooms in slightly, shakes a&nbsp;few pixels and flashes where you clicked. With reduced motion turned on, the zoom and shake are skipped.</p>
+    </section>
+
+    <section class="fx-section">
+      <h2 class="fx-h">Knobs</h2>
+      <table class="fx-table">
+        <thead><tr><th>Knob</th><th>What changes on screen</th><th>Real-world cause</th></tr></thead>
+        <tbody>
+          <tr><td>Strength <code>k</code></td><td>How far apart red and blue land at the frame edge, in pixels. The biggest lever.</td><td>How dispersive the glass is (low Abbe number) and how well the lens design corrects it.</td></tr>
+          <tr><td>Falloff <code>e</code></td><td>1: fringes grow steadily from the centre. Higher: a&nbsp;clean middle and fringes only near the edges.</td><td>First-order lateral colour grows in step with distance (e&nbsp;=&nbsp;1). Higher values are an&nbsp;art choice.</td></tr>
+          <tr><td>Spectral samples <code>N</code></td><td>3: crisp red and blue ghosts. More: a&nbsp;smooth rainbow smear.</td><td>Real light is a&nbsp;continuous spectrum, so a&nbsp;real fringe is a&nbsp;smear, not three copies. Approximated here.</td></tr>
+          <tr><td>Punch <code>P</code></td><td>How hard a&nbsp;click hits: extra shift added at the spike.</td><td>None. It’s a&nbsp;game and UI convention for impacts, not optics.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="fx-section">
+      <h2 class="fx-h">Sources</h2>
+      <ul class="fx-sources">
+        <li><a href="https://en.wikipedia.org/wiki/Chromatic_aberration" target="_blank" rel="noopener">Chromatic aberration</a>, Wikipedia: axial vs transverse, effect of stopping down, purple and green fringes, achromatic doublets and apochromats.</li>
+        <li><a href="https://en.wikipedia.org/wiki/Cauchy%27s_equation" target="_blank" rel="noopener">Cauchy’s equation</a>, Wikipedia: the dispersion fit, where it holds, and the BK7 coefficients.</li>
+        <li><a href="https://en.wikipedia.org/wiki/Abbe_number" target="_blank" rel="noopener">Abbe number</a>, Wikipedia: the F, d, C lines, high V means low dispersion, crown and flint ranges.</li>
+        <li><a href="https://wp.optics.arizona.edu/jgreivenkamp/wp-content/uploads/sites/11/2019/08/502-20-Chromatic-Effects.pdf" target="_blank" rel="noopener">Greivenkamp, Chromatic Effects</a> (University of Arizona, OPTI 502 lecture notes): Abbe number, axial and lateral colour, lateral colour growing linearly with image height, the achromat condition and secondary spectrum.</li>
+      </ul>
+    </section>
+  </main>
+
+  <script>
+  (() => {
+    // ---------------------------------------------------------------- knobs
+    const KNOBS = [
+      { id: 'k',     label: 'Strength k (at frame edge)', min: 0,   max: 24, step: 0.5,  value: 6,   unit: ' px' },
+      { id: 'exp',   label: 'Falloff exponent',           min: 0.5, max: 4,  step: 0.1,  value: 1.5, unit: '' },
+      { id: 'n',     label: 'Spectral samples',           min: 3,   max: 12, step: 1,    value: 7,   unit: '' },
+      { id: 'punch', label: 'Punch strength',             min: 0,   max: 40, step: 1,    value: 18,  unit: ' px' },
+    ];
+    const P = {};
+    const knobsEl = document.getElementById('knobs');
+    for (const k of KNOBS) {
+      P[k.id] = k.value;
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.innerHTML = `<span>${k.label}</span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}">`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      const show = () => { P[k.id] = +input.value; out.textContent = (+input.value).toString() + k.unit; };
+      input.addEventListener('input', show); show();
+      k.input = input; k.show = show;
+      knobsEl.append(row);
+    }
+    document.getElementById('reset').onclick = () => { for (const k of KNOBS) { k.input.value = k.value; k.show(); } };
+
+    // ---------------------------------------------------------------- scene
+    // A street at dusk, painted once per resize into a 2D canvas and used as
+    // a texture. Fringes only show on hard bright/dark edges, so: bare
+    // branches against a pale sky, overhead wires, lit windows, neon tubes.
+    let showUI = false;
+    function paintScene(w, h, dpr) {
+      const c = document.createElement('canvas');
+      c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+      const g = c.getContext('2d'); g.scale(dpr, dpr);
+      let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const U = Math.min(w, h) / 460; // scale unit
+
+      // sky: bright overcast dusk, brightest low near the street gap
+      const sky = g.createLinearGradient(0, 0, 0, h * 0.7);
+      sky.addColorStop(0, '#b9c1cc'); sky.addColorStop(0.55, '#e9e4dc'); sky.addColorStop(1, '#fff3df');
+      g.fillStyle = sky; g.fillRect(0, 0, w, h);
+
+      const street = h * 0.74;
+
+      // far buildings (hazy) in the gap
+      for (let x = w * 0.36; x < w * 0.64;) {
+        const bw = w * (0.015 + rnd() * 0.025), bh = h * (0.05 + rnd() * 0.12);
+        g.fillStyle = `hsl(220 10% ${58 + rnd() * 8}%)`;
+        g.fillRect(x, street - h * 0.06 - bh, bw, bh + h * 0.06);
+        x += bw;
+      }
+
+      // near buildings, left and right blocks, in rough perspective
+      function block(x0, x1, top, base, hue, lit) {
+        g.fillStyle = `hsl(${hue} 14% 13%)`;
+        g.fillRect(x0, top, x1 - x0, base - top);
+        // cornice
+        g.fillStyle = `hsl(${hue} 10% 20%)`; g.fillRect(x0, top, x1 - x0, 3 * U);
+        const cols = Math.max(2, Math.floor((x1 - x0) / (16 * U))), rows = Math.floor((base - top - 40 * U) / (20 * U));
+        const cw = (x1 - x0) / cols;
+        for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) {
+          const wx = x0 + q * cw + cw * 0.25, wy = top + 12 * U + r * 20 * U, ww = cw * 0.5, wh = 11 * U;
+          if (rnd() < lit) {
+            const warm = rnd();
+            g.fillStyle = warm > 0.25 ? `hsl(${36 + rnd() * 10} 100% ${78 + rnd() * 18}%)` : `hsl(200 60% ${80 + rnd() * 15}%)`;
+            g.fillRect(wx, wy, ww, wh);
+            g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(wx + ww / 2 - 0.5 * U, wy, 1 * U, wh); // mullion
+          } else {
+            g.fillStyle = `hsl(${hue} 12% 8%)`; g.fillRect(wx, wy, ww, wh);
+          }
+        }
+      }
+      block(0, w * 0.17, h * 0.18, street, 220, 0.5);
+      block(w * 0.17, w * 0.36, h * 0.33, street, 15, 0.45);
+      block(w * 0.64, w * 0.82, h * 0.28, street, 200, 0.5);
+      block(w * 0.82, w, h * 0.12, street, 260, 0.55);
+
+      // street
+      const road = g.createLinearGradient(0, street, 0, h);
+      road.addColorStop(0, '#2a2b30'); road.addColorStop(1, '#0c0c0f');
+      g.fillStyle = road; g.fillRect(0, street, w, h - street);
+
+      // neon: draw a glowing tube text
+      function neon(text, x, y, size, col, vertical) {
+        g.save(); g.font = `600 ${size}px Inter, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+        const chars = vertical ? text.split('') : [text];
+        const draw = (fn) => chars.forEach((ch, i) => fn(ch, x, y + (vertical ? i * size * 1.05 : 0)));
+        // backing board
+        g.fillStyle = 'rgba(8,8,10,0.9)';
+        if (vertical) g.fillRect(x - size * 0.6, y - size * 0.7, size * 1.2, chars.length * size * 1.05 + size * 0.35);
+        g.shadowColor = col; g.shadowBlur = size * 0.7;
+        g.lineWidth = Math.max(1, size * 0.09); g.strokeStyle = col;
+        draw((ch, X, Y) => g.strokeText(ch, X, Y));
+        g.shadowBlur = 0; g.strokeStyle = '#fff'; g.lineWidth = Math.max(0.6, size * 0.035);
+        draw((ch, X, Y) => g.strokeText(ch, X, Y));
+        g.restore();
+        // reflection on the wet street
+        const rx = x, ry = street + (street - y) * 0.18 + 6 * U;
+        const refl = g.createLinearGradient(0, street, 0, h);
+        refl.addColorStop(0, col); refl.addColorStop(1, 'rgba(0,0,0,0)');
+        g.globalAlpha = 0.28; g.fillStyle = refl;
+        g.fillRect(rx - size * 0.35, Math.max(street, ry - 2), size * 0.7, h - ry);
+        g.globalAlpha = 1;
+      }
+      neon('HOTEL', w * 0.085, h * 0.27, 20 * U, '#ff3b6b', true);
+      neon('NOODLES', w * 0.265, h * 0.62, 17 * U, '#3ef2ff', false);
+      neon('BAR', w * 0.73, h * 0.6, 22 * U, '#ff4fd8', false);
+      neon('OPEN', w * 0.91, h * 0.66, 15 * U, '#7dff6a', false);
+
+      // street lamps with bright heads
+      for (const [lx, side] of [[w * 0.33, 1], [w * 0.68, -1], [w * 0.45, 1], [w * 0.56, -1]]) {
+        const far = lx > w * 0.4 && lx < w * 0.6, s = far ? 0.55 : 1;
+        const top = street - h * 0.42 * s, base = street + (far ? 0 : 10 * U);
+        g.strokeStyle = '#111'; g.lineWidth = 3 * U * s;
+        g.beginPath(); g.moveTo(lx, base); g.lineTo(lx, top); g.lineTo(lx + side * 22 * U * s, top - 4 * U * s); g.stroke();
+        const hx = lx + side * 22 * U * s, hy = top - 1 * U * s;
+        const glow = g.createRadialGradient(hx, hy, 0, hx, hy, 26 * U * s);
+        glow.addColorStop(0, 'rgba(255,240,200,0.9)'); glow.addColorStop(1, 'rgba(255,220,160,0)');
+        g.fillStyle = glow; g.beginPath(); g.arc(hx, hy, 26 * U * s, 0, 7); g.fill();
+        g.fillStyle = '#fff'; g.beginPath(); g.ellipse(hx, hy + 2 * U * s, 6 * U * s, 2.5 * U * s, 0, 0, 7); g.fill();
+        g.globalAlpha = 0.35; g.fillStyle = '#ffe3b0';
+        g.fillRect(hx - 3 * U * s, street + 4 * U, 6 * U * s, (h - street) * 0.9); g.globalAlpha = 1;
+      }
+
+      // kerb lines in perspective
+      g.strokeStyle = 'rgba(230,230,230,0.6)'; g.lineWidth = 1.5 * U;
+      g.beginPath(); g.moveTo(w * 0.47, street); g.lineTo(w * 0.12, h); g.moveTo(w * 0.53, street); g.lineTo(w * 0.88, h); g.stroke();
+
+      // overhead wires across the sky
+      g.strokeStyle = '#141414'; g.lineWidth = 1.1 * U;
+      for (let i = 0; i < 4; i++) {
+        const y0 = h * (0.08 + i * 0.05), y1 = h * (0.14 + i * 0.035), sag = h * 0.05;
+        g.beginPath(); g.moveTo(0, y0); g.quadraticCurveTo(w * 0.5, (y0 + y1) / 2 + sag, w, y1); g.stroke();
+      }
+
+      // bare tree branches overhanging both top corners, black on bright sky
+      function branch(x, y, a, len, wid, depth) {
+        const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len;
+        g.lineWidth = wid; g.beginPath(); g.moveTo(x, y);
+        g.quadraticCurveTo((x + x2) / 2 + (rnd() - 0.5) * len * 0.3, (y + y2) / 2 + (rnd() - 0.5) * len * 0.3, x2, y2); g.stroke();
+        if (depth <= 0 || wid < 0.5) return;
+        const n = 2 + (rnd() < 0.4 ? 1 : 0);
+        for (let i = 0; i < n; i++) branch(x2, y2, a + (rnd() - 0.5) * 1.2 + (Math.cos(a) > 0 ? -0.12 : 0.12), len * (0.62 + rnd() * 0.2), wid * 0.62, depth - 1);
+      }
+      g.strokeStyle = '#0b0a09'; g.lineCap = 'round';
+      branch(-10 * U, h * 0.03, -0.05, 115 * U, 14 * U, 6);
+      branch(-10 * U, h * 0.22, -0.4, 90 * U, 9 * U, 6);
+      branch(w + 10 * U, h * 0.05, Math.PI + 0.1, 120 * U, 15 * U, 6);
+      branch(w + 10 * U, h * 0.27, Math.PI + 0.45, 85 * U, 9 * U, 6);
+
+      // optional UI card, to show what CA does to small text
+      if (showUI) {
+        const cw = 230 * U, ch = 112 * U, cx = w * 0.62, cy = h * 0.68;
+        g.save();
+        g.shadowColor = 'rgba(0,0,0,0.45)'; g.shadowBlur = 18 * U; g.shadowOffsetY = 6 * U;
+        g.fillStyle = 'rgba(250,250,248,0.97)';
+        g.beginPath(); g.roundRect(cx, cy, cw, ch, 12 * U); g.fill();
+        g.restore();
+        g.fillStyle = '#16161a'; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+        g.font = `600 ${14 * U}px Inter, system-ui, sans-serif`; g.fillText('Night Drive', cx + 54 * U, cy + 28 * U);
+        g.fillStyle = '#5c5c66'; g.font = `400 ${11 * U}px Inter, system-ui, sans-serif`;
+        g.fillText('Lens Flare Orchestra · 3:42', cx + 54 * U, cy + 44 * U);
+        g.fillStyle = '#ff3b6b'; g.beginPath(); g.roundRect(cx + 14 * U, cy + 14 * U, 32 * U, 32 * U, 6 * U); g.fill();
+        g.fillStyle = '#fff'; g.beginPath(); g.moveTo(cx + 25 * U, cy + 22 * U); g.lineTo(cx + 25 * U, cy + 38 * U); g.lineTo(cx + 38 * U, cy + 30 * U); g.fill();
+        g.fillStyle = '#d8d8dc'; g.fillRect(cx + 14 * U, cy + 64 * U, cw - 28 * U, 3 * U);
+        g.fillStyle = '#16161a'; g.fillRect(cx + 14 * U, cy + 64 * U, (cw - 28 * U) * 0.4, 3 * U);
+        g.beginPath(); g.arc(cx + 14 * U + (cw - 28 * U) * 0.4, cy + 65.5 * U, 5 * U, 0, 7); g.fill();
+        g.fillStyle = '#5c5c66'; g.font = `400 ${10 * U}px Inter, system-ui, sans-serif`;
+        g.fillText('1:29', cx + 14 * U, cy + 84 * U); g.textAlign = 'right'; g.fillText('−2:13', cx + cw - 14 * U, cy + 84 * U);
+        g.textAlign = 'left'; g.fillStyle = '#16161a'; g.font = `500 ${10 * U}px Inter, system-ui, sans-serif`;
+        g.fillText('Up next: Purple Fringe (Remix)', cx + 14 * U, cy + 101 * U);
+      }
+      return c;
+    }
+
+    // ---------------------------------------------------------------- GL
+    const canvas = document.getElementById('gl');
+    const gl = canvas.getContext('webgl2', { antialias: false, premultipliedAlpha: false });
+    const demo = document.getElementById('demo');
+    if (!gl) { demo.querySelector('.fx-demo-note').textContent = 'This demo needs WebGL2.'; return; }
+
+    const VS = `#version 300 es
+    in vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }`;
+    const FS = `#version 300 es
+    precision highp float;
+    uniform sampler2D uScene;
+    uniform vec2 uRes, uC, uShake, uFlashP;
+    uniform float uDpr, uK, uExp, uN, uZoom, uFlash, uMark;
+    out vec4 o;
+    vec3 scene(vec2 px){ return texture(uScene, px / uRes).rgb; }
+    void main(){
+      vec2 px = gl_FragCoord.xy / uDpr;                 // css px, y up
+      vec2 p = uC + (px - uC) * uZoom + uShake;         // punch zoom + shake
+      vec2 d = p - uC;
+      float r = length(d);
+      vec2 dir = r > 1e-4 ? d / r : vec2(0.0);
+      float R = 0.5 * length(uRes);                      // half diagonal
+      float shift = uK * pow(r / R, uExp);
+      vec3 acc = vec3(0.0), ws = vec3(0.0);
+      for (int i = 0; i < 12; i++) {
+        if (float(i) >= uN) break;
+        float t = float(i) / (uN - 1.0);                  // 0 = blue end, 1 = red end
+        vec3 w = max(vec3(0.0), 1.0 - abs(vec3(t) - vec3(1.0, 0.5, 0.0)) * 2.0);
+        acc += scene(p + dir * shift * (2.0 * t - 1.0)) * w;
+        ws += w;
+      }
+      vec3 col = acc / ws;
+      // flash at the click
+      vec2 fq = px - uFlashP;
+      col += vec3(1.0, 0.96, 0.9) * uFlash * exp(-dot(fq, fq) / 2600.0);
+      // optical centre marker
+      float rc = length(px - uC);
+      float ring = (1.0 - smoothstep(0.0, 1.1, abs(rc - 9.0))) + (1.0 - smoothstep(0.0, 1.0, rc - 1.5));
+      col = mix(col, vec3(1.0), clamp(ring, 0.0, 1.0) * uMark);
+      o = vec4(col, 1.0);
+    }`;
+
+    function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(s); return s; }
+    const prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
+    gl.useProgram(prog);
+    const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    const U = {}; for (const n of ['uScene', 'uRes', 'uC', 'uShake', 'uFlashP', 'uDpr', 'uK', 'uExp', 'uN', 'uZoom', 'uFlash', 'uMark']) U[n] = gl.getUniformLocation(prog, n);
+    const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+
+    let W = 0, H = 0, DPR = 1;
+    const cen = { x: 0, y: 0 }, target = { x: 0, y: 0 };
+    function upload() { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, paintScene(W, H, DPR)); }
+    function resize() {
+      const r = demo.getBoundingClientRect();
+      const first = !W;
+      DPR = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height;
+      canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      if (first || locked || !hovering) { target.x = W / 2; target.y = H / 2; }
+      if (first) { cen.x = target.x; cen.y = target.y; }
+      upload();
+    }
+    let locked = false, hovering = false;
+    new ResizeObserver(resize).observe(demo);
+    document.fonts.ready.then(() => W && upload());
+
+    // ---------------------------------------------------------------- input
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    const local = (e) => { const r = demo.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    demo.addEventListener('pointermove', (e) => {
+      hovering = true;
+      if (!locked) { const q = local(e); target.x = q.x; target.y = q.y; }
+    });
+    demo.addEventListener('pointerleave', () => { hovering = false; if (!locked) { target.x = W / 2; target.y = H / 2; } });
+    demo.addEventListener('pointerdown', (e) => {
+      demo.setPointerCapture(e.pointerId); hovering = true;
+      const q = local(e);
+      if (!locked) { target.x = q.x; target.y = q.y; }
+      fire(q.x, q.y);
+    });
+
+    const lockBtn = document.getElementById('lock');
+    lockBtn.onclick = () => {
+      locked = !locked; lockBtn.setAttribute('aria-pressed', String(locked));
+      lockBtn.textContent = locked ? 'Centre locked' : 'Lock centre';
+      if (locked) { target.x = W / 2; target.y = H / 2; }
+    };
+    const uiBtn = document.getElementById('ui');
+    uiBtn.onclick = () => { showUI = !showUI; uiBtn.setAttribute('aria-pressed', String(showUI)); if (W) upload(); };
+    document.getElementById('punch').onclick = () => fire(cen.x, cen.y);
+
+    // ---------------------------------------------------------------- punch
+    // Windup (70 ms, opposite sign), then an instant spike that decays with
+    // one overshoot past zero. Shake + flash + slight zoom ride the decay.
+    const WIND = 0.07;
+    let punchAt = -1e9, flashP = { x: 0, y: 0 }, shakeSeed = 0;
+    function fire(x, y) { punchAt = now + WIND; flashP = { x, y }; shakeSeed = Math.random() * 100; }
+    function env(t) { // t in s since release
+      if (t < -WIND) return 0;
+      if (t < 0) return -0.18 * Math.sin(Math.PI / 2 * (t + WIND) / WIND);
+      if (t > 1.2) return 0;
+      return Math.exp(-7 * t) * Math.cos(2 * Math.PI * 2.2 * t);
+    }
+
+    let now = performance.now() / 1000, last = now;
+    function frame(ms) {
+      now = ms / 1000; const dt = Math.min(0.05, now - last); last = now;
+      const a = 1 - Math.exp(-dt * 10); // eased follow of the optical centre
+      cen.x += (target.x - cen.x) * a; cen.y += (target.y - cen.y) * a;
+      if (W) {
+        const t = now - punchAt, e = env(t);
+        const motion = !reduce.matches;
+        const live = t >= 0 && t < 0.6;
+        const sh = motion && live ? 5 * Math.exp(-t * 11) : 0;
+        const sx = sh * Math.sin(t * 71 + shakeSeed), sy = sh * Math.cos(t * 53 + shakeSeed * 1.7);
+        const zoom = motion ? 1 - 0.018 * Math.max(0, e) + (t < 0 && t > -WIND ? 0.004 * -e / 0.18 : 0) : 1;
+        const flash = t >= 0 && t < 0.4 ? 0.55 * Math.exp(-t * 16) : 0;
+        gl.uniform1i(U.uScene, 0);
+        gl.uniform2f(U.uRes, W, H); gl.uniform1f(U.uDpr, DPR);
+        gl.uniform2f(U.uC, cen.x, H - cen.y);
+        gl.uniform2f(U.uShake, sx, sy);
+        gl.uniform2f(U.uFlashP, flashP.x, H - flashP.y);
+        gl.uniform1f(U.uK, P.k + P.punch * e);
+        gl.uniform1f(U.uExp, P.exp); gl.uniform1f(U.uN, P.n);
+        gl.uniform1f(U.uZoom, zoom); gl.uniform1f(U.uFlash, flash);
+        gl.uniform1f(U.uMark, locked ? 0.25 : 0.5);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  })();
+  </script>
+</body>
+
+</html>
