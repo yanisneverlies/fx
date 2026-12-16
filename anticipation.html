@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Anticipation – fx – Yanis</title>
+  <meta name="description" content="The dip before a jump. Compare two identical jumps and feel what a windup costs when you press the button." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
+  <style>
+    #cv { cursor: ew-resize; touch-action: none; }
+    #cv:focus-visible { outline: 2px solid white; outline-offset: -4px; border-radius: 14px; }
+  </style>
+</head>
+
+<body>
+  <main class="fx-shell fx-page">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 17 · Game feel</p>
+    <h1 class="fx-title">Anticipation</h1>
+    <p class="fx-def">A&nbsp;small move in the opposite direction tells you what’s coming. You dip before you jump, or pull your arm back before a&nbsp;throw.</p>
+
+    <div class="fx-demo" id="demo">
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <canvas id="cv" tabindex="0" aria-label="The left stack of rings jumps straight away. The right one dips first. Press Space to replay or use the arrow keys to step through the jump."></canvas>
+      <p class="fx-demo-note">Tap to replay. Drag sideways to&nbsp;scrub.</p>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="loop" aria-pressed="true">Loop on</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section" id="cooking">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Keep one edge planted.</strong> Watch the bottom ring on the right. It stays put while the top drops. That gives the stack something to push against.</p><button class="fx-try" type="button" data-preset="plant">Show me</button></li>
+            <li><p><strong class="lead">Give a&nbsp;heavy lift more time.</strong> Sink deeper over 300&nbsp;ms, then push off in 100&nbsp;ms. See if the right stack feels heavier even though it jumps just as&nbsp;high.</p><button class="fx-try" type="button" data-preset="heavy">Show me</button></li>
+            <li><p><strong class="lead">Let the eye catch the pose.</strong> Ease into the bottom early. At quarter speed you can see the rings slow almost to a&nbsp;stop before they spring apart.</p><button class="fx-try" type="button" data-preset="early">Show me</button></li>
+          </ol>
+        </div>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Making the player wait.</strong> Tap as if you’re at the edge of a&nbsp;gap. By the time the right stack leaves the ground, the left one is already coming down.</p><button class="fx-try" type="button" data-preset="late">Show me</button></li>
+            <li><p><strong class="lead">A&nbsp;dip you can miss.</strong> Squeeze the whole windup into 40&nbsp;ms. At 60&nbsp;fps you get two or three frames to see it. The dip looks like a&nbsp;twitch.</p><button class="fx-try" type="button" data-preset="twitch">Show me</button></li>
+            <li><p><strong class="lead">Promising too much.</strong> Flatten the stack almost to a&nbsp;disc. You expect it to shoot out of the frame. The same little hop feels like a&nbsp;letdown.</p><button class="fx-try" type="button" data-preset="flat">Show me</button></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section" id="how">
+      <h2 class="fx-h">What’s going on</h2>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+          <p>Cover the right half with your hand. The stack on the left could have been pulled up by a&nbsp;string. Now watch the right stack. Its rings bunch up against the floor first. It looks like it decided to&nbsp;jump.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Why a&nbsp;dip suggests weight</h3>
+          <p>Try jumping with your knees straight. Bending them first gives you room to push against the ground as you straighten up. A&nbsp;long, deep crouch suggests it takes effort to get moving. You can give an&nbsp;object weight this way without changing how it falls.</p>
+          <p>Frank Thomas and Ollie Johnston called this preparation <strong>anticipation</strong>, one of the twelve principles they set out in <em>The Illusion of Life</em> (1981). It can be as small as a&nbsp;glance towards a&nbsp;door. Your eye gets there before the character runs through&nbsp;it.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">When you’re the one pressing jump</h3>
+          <p>As the player, you already know you’re about to jump. A&nbsp;crouch tells you the game heard you. But if the game waits for the crouch to finish, you’re still on the ground when you meant to be in the air.</p>
+          <p>With the default settings, the right stack spends 220&nbsp;ms getting ready. That’s about 13 frames at 60&nbsp;fps on top of any input and display latency. For a&nbsp;precise platform jump, start moving on the press. You can still tuck the legs in as the character rises. Save the full crouch for a&nbsp;jump the player needs to see coming.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Same jump, two clocks</h3>
+          <p>Start both clocks on the same tap. Give each stack the same time in the air and the same peak height. All you have to change is when the bottom ring leaves the ground.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">\Delta t=\knob{speed}{s}\,\Delta t_{\rm real}</div><p>At half speed, every 16&nbsp;ms that passes adds 8&nbsp;ms to both clocks.</p></div>
+            <div class="fx-eq"><div class="tex-d">d_L=0,\qquad d_R=\knob{duration}{T}</div><p>On the left, take off straight away. On the right, spend the windup time on the ground.</p></div>
+            <div class="fx-eq"><div class="tex-d">q=\frac{t-d}{F}</div><p>Subtract the delay from the time since the tap. Divide by the flight time to get the fraction of the jump so&nbsp;far.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">y=4Hq(1-q)</div><p>From <span class="tex">q=0</span> to <span class="tex">q=1</span> the base follows a&nbsp;parabola, just as it would under constant gravity. It reaches <strong>full height</strong> halfway through. Outside that interval it sits on the floor.</p></div>
+          </div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p>The rings are an&nbsp;art model. Imagine them threaded on a&nbsp;spring. On the right, close the gaps for three quarters of the windup, then open them in the last quarter. Keep the bottom ring where it&nbsp;is.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">u=\frac{t}{\knob{duration}{T}},\quad S(x)=3x^2-2x^3</div><p>Count from 0 to 1 over the windup. The curve <span class="tex">S</span> rounds off both ends of a&nbsp;move.</p></div>
+            <div class="fx-eq"><div class="tex-d">c=\frac{\knob{depth}{D}}{100}\, S\big((4u/3)^{\knob{ease}{e}}\big)</div><p>For the first three quarters, shrink the gaps by a&nbsp;fraction <span class="tex">c</span>. An&nbsp;exponent above 1 saves more of the dip for the end.</p></div>
+            <div class="fx-eq"><div class="tex-d">c=\frac{\knob{depth}{D}}{100}\,\big[1-S(4u-3)\big]</div><p>In the last quarter, release the same compression. At take-off the rings are back at their usual spacing.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">z_i=y+(1-c)\,i\,b</div><p>Each ring sits one more gap above the base. The top travels furthest. After take-off <strong>both stacks</strong> use the same motion.</p></div>
+          </div>
+          <dl class="fx-where">
+            <div><dt class="tex">t</dt><dd>Time in the demo. Add up the milliseconds from each frame at the current <button class="fx-var" type="button" data-knob="speed">playback speed</button>.</dd></div>
+            <div><dt class="tex">F,H</dt><dd>760&nbsp;ms in the air and the distance the bottom ring rises to reach the peak.</dd></div>
+            <div><dt class="tex">i,b</dt><dd>Ring number, starting at zero, and the gap between centres before compression. The rings and gaps grow by up to 5.5% as the stack rises towards you.</dd></div>
+            <div><dt class="tex">c</dt><dd>Zero on the left before launch and on both sides in flight. On landing, a&nbsp;damped sine wave squeezes the gaps, opens them a&nbsp;little too far, then dies away.</dd></div>
+            <div><dt>Knobs</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="depth">D depth</button><button class="fx-var" type="button" data-knob="duration">T duration</button><button class="fx-var" type="button" data-knob="ease">e easing</button><button class="fx-var" type="button" data-knob="speed">s playback speed</button></dd></div>
+          </dl>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fx-section" id="sources">
+      <h2 class="fx-h">Sources</h2>
+      <ol class="fx-refs">
+        <li><a href="https://www.adobe.com/uk/creativecloud/animation/discover/principles-of-animation.html" target="_blank" rel="noopener">Understanding the 12 principles of animation</a><span class="fx-src-host">Adobe</span><p>Thomas and Johnston’s 1981 book and the place of anticipation among the twelve principles.</p></li>
+        <li><a href="https://users.cs.northwestern.edu/~animation/Lasseter_1987.pdf#page=4" target="_blank" rel="noopener">John Lasseter, Principles of Traditional Animation Applied to 3D Computer Animation</a><span class="fx-src-host">SIGGRAPH 1987</span><p>Section 2.3 shows how preparation directs the eye and suggests weight.</p></li>
+        <li><a href="https://www.gamedeveloper.com/design/5-tips-to-make-your-game-animations-better" target="_blank" rel="noopener">Dave Bleja, 5 tips to make your game animations better</a><span class="fx-src-host">Game Developer 2016</span><p>In tip 4, Bleja shows how he put a&nbsp;recoil into Spryke’s jump while letting the player lift off immediately.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    Anticipation: present, the stack packs down against its base before launch.
+    Attack and recovery: present, a sharp landing gives way to a slower, damped rebound.
+    Z axis: present, the rings grow towards you and their pool of light recedes.
+    Material change: present, the stack lights up the floor as it approaches.
+    Secondary motion: present, small flecks of light lift off at contact and fade.
+    Falloff: present, a widening pulse slows and fades across the floor.
+    Size: present, the smaller flecks travel further for the same kick.
+    Alive: present, reflections drift in phase and each jump scatters fresh flecks.
+    Impact: present, a brief local flash at touchdown keeps the other jump readable.
+  --> */
+  (() => {
+    const KNOBS = [
+      { id: 'depth', sym: 'D', label: 'Windup depth', min: 5, max: 85, step: 1, value: 40, unit: ' %',
+        does: 'How much of each gap closes at the bottom of the dip.', cause: 'How far you bend your knees before you jump.' },
+      { id: 'duration', sym: 'T', label: 'Windup duration', min: 40, max: 600, step: 10, value: 220, unit: ' ms',
+        does: 'Time from the tap to lift-off on the right.', cause: 'Time to crouch and straighten your legs again.' },
+      { id: 'ease', sym: 'e', label: 'Windup easing', min: 0.5, max: 4, step: 0.05, value: 1, unit: '',
+        does: 'Below 1, dip early. Above 1, start gently and dip late.', cause: 'How quickly you let your weight drop.' },
+      { id: 'speed', sym: 's', label: 'Playback speed', min: 0.1, max: 1, step: 0.05, value: 1, unit: '×',
+        does: 'Slow both jumps down to inspect the push.', cause: 'Like watching the same take in slow motion. The labels show time at 1×.' },
+    ];
+    const P = {};
+    const demo = document.getElementById('demo');
+    const embed = document.documentElement.classList.contains('fx-embed');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const playBtn = document.getElementById('play');
+    const loopBtn = document.getElementById('loop');
+    let playing = !reduced.matches, loop = true;
+    const knobsEl = document.getElementById('knobs');
+    const showing = document.getElementById('showing');
+    let preset = null;
+    for (const k of KNOBS) {
+      P[k.id] = k.value;
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.dataset.knob = k.id;
+      row.innerHTML = `<span>${k.label}${k.sym ? ` <i class="fx-sym">${k.sym}</i>` : ''}</span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}"><small class="fx-knob-why"><b>${k.does}</b> Real world: ${k.cause}</small>`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      const show = () => { P[k.id] = +input.value; out.textContent = (+input.value).toString() + k.unit; };
+      input.addEventListener('input', () => { show(); clearPreset(); preview(k.id); }); show();
+      k.input = input; k.show = show;
+      knobsEl.append(row);
+    }
+    const K = Object.fromEntries(KNOBS.map((k) => [k.id, k]));
+    const setKnob = (id, v) => { K[id].input.value = v; K[id].show(); };
+    const PRESETS = {
+      plant: { good: true, label: 'Planted base', knobs: { depth: 40, duration: 220 } },
+      heavy: { good: true, label: 'Heavy lift', knobs: { depth: 56, duration: 400, ease: 1.2 } },
+      early: { good: true, label: 'Early dip', knobs: { ease: 0.55, speed: 0.25 } },
+      late: { good: false, label: 'Tap to test the delay', knobs: { duration: 500 }, loop: false },
+      twitch: { good: false, label: 'Blink and miss it', knobs: { duration: 40 } },
+      flat: { good: false, label: 'Too deep', knobs: { depth: 85, duration: 360 } },
+    };
+    function setLoop(on) {
+      loop = on;
+      loopBtn.setAttribute('aria-pressed', String(loop));
+      loopBtn.textContent = loop ? 'Loop on' : 'Loop off';
+    }
+    function clearPreset() {
+      preset = null;
+      showing.textContent = '';
+      showing.className = 'fx-showing';
+      document.querySelectorAll('.fx-try[aria-pressed="true"]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    }
+    function reset() {
+      clearPreset();
+      setLoop(true);
+      for (const k of KNOBS) setKnob(k.id, k.value);
+    }
+    document.querySelectorAll('.fx-try').forEach(btn => btn.addEventListener('click', () => {
+      const id = btn.dataset.preset, pr = PRESETS[id];
+      const active = preset === id;
+      const resume = playing || (!reduced.matches && finished());
+      reset();
+      if (!active) {
+        for (const [kid, v] of Object.entries(pr.knobs)) setKnob(kid, v);
+        setLoop(pr.loop !== false);
+        preset = id;
+        btn.setAttribute('aria-pressed', 'true');
+        showing.textContent = pr.label;
+        showing.className = 'fx-showing is-on ' + (pr.good ? 'is-good' : 'is-bad');
+      }
+      restart(resume);
+      window.fxReveal && window.fxReveal(demo);
+    }));
+    document.getElementById('reset').onclick = () => {
+      const resume = playing || (!reduced.matches && finished());
+      reset();
+      restart(resume);
+    };
+    loopBtn.onclick = () => {
+      clearPreset();
+      setLoop(!loop);
+      if (loop && finished()) restart(true);
+    };
+
+    // Canvas 2D draws a handful of arcs and gradient lights without per-pixel work.
+    const canvas = document.getElementById('cv');
+    const ctx = canvas.getContext('2d', { alpha: false });
+    if (embed) {
+      canvas.tabIndex = -1;
+      canvas.setAttribute('aria-label', 'A stack of glowing rings dips before each jump.');
+    }
+    const FLIGHT = 760, SETTLE = 720;
+    const end = () => P.duration + FLIGHT + SETTLE;
+    const finished = () => t >= end();
+    const clamp = v => Math.min(1, Math.max(0, v));
+    const smooth = x => x * x * (3 - 2 * x);
+    function windup(u, depth, ease) {
+      const curve = u <= 0.75 ? smooth((u / 0.75) ** ease) : 1 - smooth(4 * u - 3);
+      return depth / 100 * curve;
+    }
+    function pose(time, delay) {
+      const air = time - delay;
+      const q = clamp(air / FLIGHT);
+      const landed = (air - FLIGHT) / 1000;
+      let c = 0;
+      if (air < 0) c = windup(time / delay, P.depth, P.ease);
+      if (landed >= 0) c = 0.46 * Math.exp(-10 * landed) * Math.sin(31 * landed);
+      return { lift: 4 * q * (1 - q), c, launched: air / 1000, landed };
+    }
+
+    let W = 0, H = 0, DPR = 1;
+    let t = playing ? 0 : P.duration * (embed ? 0.55 : 0.75);
+    let clock = 0, pointer = null, gleam = 0;
+    const TAU = 2 * Math.PI;
+    const rgba = (rgb, a) => 'rgba(' + rgb + ',' + clamp(a) + ')';
+    const ice = '166,232,255', blue = '39,112,255', violet = '90,67,255';
+
+    // Keep the same set on both sides. Scrubbing moves the flecks backwards too.
+    function scatter() {
+      return Array.from({ length: 14 }, (_, i) => ({
+        angle: TAU * (i + Math.random()) / 14,
+        size: 0.35 + 0.65 * Math.random(),
+        speed: 0.5 + 0.5 * Math.random(),
+      }));
+    }
+    let flecks = scatter();
+
+    // Elliptical pools of light with a tight core and a long, soft shoulder.
+    function glow(x, y, w, h, colour, alpha) {
+      if (alpha <= 0) return;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(w, h);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      g.addColorStop(0, rgba(colour, alpha));
+      g.addColorStop(0.36, rgba(colour, alpha * 0.5));
+      g.addColorStop(0.72, rgba(colour, alpha * 0.09));
+      g.addColorStop(0.87, rgba(colour, 0));
+      ctx.fillStyle = g;
+      ctx.fillRect(-0.87, -0.87, 1.74, 1.74);
+      ctx.restore();
+    }
+    function arc(x, y, w, h, start, stop, stroke, width) {
+      ctx.beginPath();
+      ctx.ellipse(x, y, w, h, 0, start, stop);
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = width;
+      ctx.stroke();
+    }
+
+    function floorLight(r, p) {
+      const near = Math.exp(-3.7 * p.lift);
+      const pulse = p.landed >= 0 ? Math.exp(-14 * p.landed) : 0;
+      const load = near * (1 + p.c) + pulse;
+      const w = r * (1.42 + 0.53 * p.lift);
+      glow(0, 0, w * 1.38, r * 0.42, violet, 0.06 + 0.16 * load);
+      glow(0, 0, w, r * 0.22, blue, 0.15 + 0.26 * load);
+      glow(0, 0, r * 0.85, r * 0.09, ice, 0.26 * load);
+      glow(0, 0, r * 1.3, r * 0.58, ice, 0.37 * pulse);
+
+      // The departing and arriving rings both disturb the surface.
+      for (const age of [p.launched, p.landed]) {
+        if (age < 0 || age >= 0.58) continue;
+        const u = age / 0.58, fade = (1 - u) ** 2;
+        const a = age === p.landed ? 0.78 : 0.4;
+        const radius = r * (0.38 + 1.78 * (1 - (1 - u) ** 2));
+        arc(0, 0, radius, radius * 0.154, 0, TAU, rgba(blue, fade * a * 0.28), r * (0.05 + 0.15 * u));
+        arc(0, 0, radius, radius * 0.154, 0, TAU, rgba(ice, fade * a), r * 0.012 + 0.35);
+      }
+    }
+
+    function sparks(r, age) {
+      if (age < 0 || age > 0.5) return;
+      for (const f of flecks) {
+        const u = age / (0.5 - 0.15 * f.size);
+        if (u >= 1) continue;
+        const reach = r * (0.5 + f.speed * (1.85 - f.size) * (2 * u - u * u));
+        const x = Math.cos(f.angle) * reach;
+        const y = Math.sin(f.angle) * reach * 0.14 - r * f.speed * (1 - f.size * 0.55) * 2.5 * u * (1 - u);
+        const size = Math.max(0.55, r * 0.019 * f.size);
+        ctx.fillStyle = rgba(ice, (1 - u) * 0.9);
+        ctx.beginPath();
+        ctx.arc(x, y, size, 0, TAU);
+        ctx.fill();
+      }
+    }
+
+    // Stacked optical rings. Paint all back edges, then the lit volume, then
+    // the front edges. One moving reflection runs diagonally across the glass.
+    function rings(r, p) {
+      const scale = r * (1 + 0.055 * p.lift);
+      const radius = scale * (1 + 0.075 * p.c);
+      const half = 0.9 * scale * (1 - p.c);
+      const pitch = 0.242 - 0.13 * p.lift;
+      const n = 12, gap = 2 * half / n;
+      const centre = -half;
+      const energy = Math.max(0, p.c);
+      const drift = 0.6 * Math.sin(clock * 1.79) + 0.16 * Math.sin(clock * 2.03);
+      const ref = drift + 1.2 * gleam;
+      const opacity = 1 - 0.45 * energy;
+      const width = Math.max(1, r * 0.023);
+      const span = i => radius * Math.sqrt(1 - (1.8 * i / n - 0.9) ** 2);
+      glow(0, centre, radius * 1.95, half + 1.04 * r, blue, 0.17 + energy * 0.16);
+      glow(0, centre, radius * 1.23, half + r * 0.39, violet, 0.24);
+      for (let i = 0; i <= n; i++) {
+        const w = span(i), y = -gap * i;
+        arc(0, y, w, w * pitch, Math.PI, TAU, rgba(blue, 0.21 * opacity), width * 2.9);
+        arc(0, y, w, w * pitch, Math.PI, TAU, rgba(ice, (0.14 + 0.42 * (i / n) ** 6) * opacity), width * 0.56);
+      }
+      glow(-0.24 * radius, centre + half * 0.38, radius, half + 0.3 * r, blue, 0.35);
+      glow(radius * ref * 0.35, centre, radius * 0.69, half + 0.21 * r, ice, 0.14 + energy * 0.12);
+      for (let i = n; i >= 0; i--) {
+        const w = span(i), y = -gap * i, h = w * pitch;
+        const z = 2 * i / n - 1;
+        const shine = 0.5 + 0.32 * Math.sin(ref + z * 1.54 - 0.48);
+        const g = ctx.createLinearGradient(-w, 0, w, 0);
+        g.addColorStop(0, '#b3f6ff');
+        g.addColorStop(0.04, '#5274f4');
+        g.addColorStop(shine - 0.12, '#407bff');
+        g.addColorStop(shine, '#f0ffff');
+        g.addColorStop(shine + 0.12, '#54c6ff');
+        g.addColorStop(0.96, '#564cff');
+        g.addColorStop(1, '#d5eeff');
+
+        // A thick, dim underside and fine white lip give each edge a bevel.
+        const edge = width * (1 - 0.38 * energy);
+        arc(0, y, w, h, 0, Math.PI, rgba(blue, 0.19 * opacity), edge * 4.5);
+        ctx.globalAlpha = 0.4 * opacity;
+        arc(0, y + edge * 0.56, w, h, 0, Math.PI, g, edge * 1.48);
+        ctx.globalAlpha = opacity;
+        arc(0, y, w, h, 0, Math.PI, g, edge * 0.59 + 0.32);
+        ctx.globalAlpha = 1;
+        const x = 2 * shine - 1;
+        glow(w * x, y + h * Math.sqrt(1 - x * x), r * 0.31, edge * 3.6, ice, 0.27 * opacity);
+      }
+    }
+
+    function drawStack(x, base, r, height, delay) {
+      const p = pose(t, delay);
+      ctx.save();
+      ctx.translate(x, base);
+      ctx.globalCompositeOperation = 'lighter';
+      floorLight(r, p);
+      sparks(r, p.landed);
+      ctx.translate(0, -height * p.lift - 0.106 * r);
+      rings(r, p);
+      ctx.restore();
+    }
+
+    function draw() {
+      if (!W || !H) return;
+      ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+      ctx.fillStyle = '#05060c';
+      ctx.fillRect(0, 0, W, H);
+      if (embed) {
+        drawStack(0.5 * W, H * 0.845, Math.min(0.222 * H, W * 0.26), H * 0.313, P.duration);
+        return;
+      }
+      const radius = H * 0.16, base = H * 0.738;
+      // Reserve the top left for the preset badge on small screens.
+      const height = preset ? Math.min(0.31 * H, Math.max(0.13 * H, 0.40 * H - 47)) : 0.31 * H;
+      ctx.font = '500 ' + Math.max(10, W * 0.0175) + 'px Inter, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (const side of [0, 1]) {
+        const x = W * (side ? 0.73 : 0.27);
+        drawStack(x, base, radius, height, side ? P.duration : 0);
+        ctx.fillStyle = 'rgba(222,232,255,0.86)';
+        ctx.fillText(side ? 'Windup  ·  ' + P.duration + ' ms' : 'Instant  ·  0 ms', x, Math.min(H * 0.836, H - 33));
+      }
+    }
+    function resize() {
+      const rect = demo.getBoundingClientRect();
+      W = rect.width; H = rect.height;
+      if (!W || !H) return;
+      DPR = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.round(W * DPR);
+      canvas.height = Math.round(H * DPR);
+      draw();
+    }
+
+    let raf = 0, last = 0, drag = null;
+    function frame(now) {
+      const dt = Math.max(0, now - last);
+      last = now;
+      clock += dt / 1000;
+      t += dt * P.speed;
+      if (finished()) {
+        if (!loop) {
+          t = end();
+          playing = false;
+          draw();
+          sync();
+          return;
+        }
+        t %= end();
+        flecks = scatter();
+      }
+      gleam += ((pointer ?? 0) - gleam) * (1 - Math.exp(-dt * 0.014));
+      if (DPR !== Math.min(2, window.devicePixelRatio || 1)) resize();
+      else draw();
+      raf = requestAnimationFrame(frame);
+    }
+    function sync() {
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed', String(playing));
+      cancelAnimationFrame(raf);
+      if (playing && !document.hidden && !drag?.scrubbing) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    }
+    function restart(run) {
+      playing = run;
+      t = run ? 0 : 0.75 * P.duration;
+      flecks = scatter();
+      draw();
+      sync();
+    }
+    function preview(id) {
+      if (id !== 'speed') {
+        // While tuning, hold a pose that shows the change, then play through it.
+        t = P.duration * (id === 'ease' ? 0.45 : 0.75);
+      }
+      draw();
+    }
+    playBtn.onclick = () => {
+      if (!playing && finished()) restart(true);
+      else { playing = !playing; sync(); }
+    };
+    document.addEventListener('visibilitychange', sync);
+    reduced.addEventListener('change', () => {
+      if (reduced.matches) { playing = false; sync(); }
+    });
+    if (embed) window.addEventListener('message', e => {
+      if (e.source !== parent) return;
+      if (e.data?.fx === 'pause') playing = false;
+      else if (e.data?.fx === 'play') playing = true;
+      else return;
+      sync();
+    });
+
+    // The press is the cue. Once the pointer moves, it owns the clock.
+    canvas.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0 || embed) return;
+      canvas.setPointerCapture(e.pointerId);
+      drag = { id: e.pointerId, x: e.clientX, scrubbing: false, resume: playing };
+      restart(true);
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (!e.isPrimary) return;
+      const x = clamp((e.clientX - canvas.getBoundingClientRect().left) / W);
+      pointer = 2 * x - 1;
+      if (drag?.id !== e.pointerId) return;
+      if (!drag.scrubbing) {
+        if (Math.abs(e.clientX - drag.x) < 4) return;
+        drag.scrubbing = true;
+        playing = drag.resume;
+        sync();
+      }
+      t = x * (P.duration + FLIGHT + 340);
+      draw();
+    });
+    function release(e) {
+      if (drag?.id !== e.pointerId) return;
+      const scrubbed = drag.scrubbing;
+      drag = null;
+      if (scrubbed) sync();
+    }
+    canvas.addEventListener('lostpointercapture', release);
+    canvas.addEventListener('pointerleave', () => { pointer = null; });
+    canvas.addEventListener('keydown', e => {
+      if (embed) return;
+      if (e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        if (!e.repeat) restart(true);
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        playing = false;
+        sync();
+        t = Math.max(0, Math.min(end(), t + (e.key === 'ArrowLeft' ? -1 : 1) * 1000 / 60));
+        draw();
+      }
+    });
+
+    new ResizeObserver(resize).observe(demo);
+    document.fonts.ready.then(resize);
+    resize();
+    sync();
+  })();
+  </script>
+</body>
+
+</html>
