@@ -4,8 +4,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>God rays and light shafts – fx – Labs – Yanis</title>
-  <meta name="description" content="Drag the sun behind a rose window. Watch the shafts turn, then take the dust out of the air." />
+  <title>God rays – fx – Yanis</title>
+  <meta name="description" content="Move a light behind a slotted disc. Watch the beams turn, then take the haze out of the air." />
   <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
   <link rel="icon" href="../../favicon.ico" sizes="any" />
@@ -20,11 +20,6 @@
     #demo { cursor: grab; touch-action: none; }
     #demo:active { cursor: grabbing; }
     #demo:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-    .fx-demo-note { right: 0.75rem; }
-    @media (max-width: 34rem) {
-      .fx-table td:first-child { white-space: normal; }
-      .fx-table th, .fx-table td { padding-right: 0.4rem; overflow-wrap: anywhere; }
-    }
   </style>
 </head>
 
@@ -33,17 +28,19 @@
     <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
 
     <p class="fx-kicker">fx 12 · Light</p>
-    <h1 class="fx-title">God rays and light shafts</h1>
+    <h1 class="fx-title">God rays</h1>
     <p class="fx-def">The beams you see through a&nbsp;gap in the clouds or a&nbsp;high window. Dust or mist scatters some of the light towards you, so you can see the path it takes through the&nbsp;air.</p>
 
-    <div class="fx-demo" id="demo" tabindex="0" role="group" aria-label="Sunlight through a rose window. Drag or use the arrow keys to move the sun.">
-      <canvas id="gl" aria-label="Shafts of coloured light fall across the stone steps of a dark church. Dust catches the light above a lone visitor."></canvas>
-      <p class="fx-demo-note">Drag the sun across the glass, or&nbsp;use the arrow keys.</p>
+    <div class="fx-demo" id="demo" tabindex="0" role="group" aria-label="Move the light behind the disc by dragging around the rim or using the arrow keys.">
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <canvas id="gl" aria-label="A fan of gold light shines through narrow gaps around a turning black disc. Grains of dust glint as the beams sweep past."></canvas>
+      <p class="fx-demo-note">Drag around the rim or&nbsp;use the arrow keys.</p>
     </div>
 
     <div class="fx-buttons">
       <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
       <button class="fx-button" type="button" id="shafts" aria-pressed="true">Shafts on</button>
+      <button class="fx-button" type="button" id="jitter" aria-pressed="true">Jitter on</button>
       <button class="fx-button" type="button" id="reset">Reset knobs</button>
     </div>
 
@@ -55,17 +52,17 @@
         <div class="fx-verdict is-good">
           <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">3</span></p>
           <ol class="fx-tips">
-            <li><p>Put the <strong>light behind something</strong>. Try a&nbsp;row of trees, half-closed blinds or the spokes of a&nbsp;rose window. Leave a&nbsp;dark wall for the beams to cross.</p></li>
-            <li><p>Drag the sun just above and to the right of the centre. Watch the bottom left of the window. A&nbsp;small move up here swings the light a&nbsp;long way down on the steps.</p></li>
-            <li><p>Start with <strong>Haze at zero</strong>. Bring it up until you can pick out two separate beams over the visitor’s head. Check you can still see the steps.</p></li>
+            <li><p><strong class="lead">Put the light behind something.</strong> Try half-closed blinds, a&nbsp;row of trees or the slotted rim here. Leave enough in shadow to see where one beam ends and the next begins.</p><button class="fx-try" type="button" data-preset="gaps">Show me</button></li>
+            <li><p><strong class="lead">Move just the light.</strong> Stop the disc and drag a&nbsp;short way around the rim. Watch how far the tips of the beams travel.</p><button class="fx-try" type="button" data-preset="sweep">Show me</button></li>
+            <li><p><strong class="lead">Light the dust from the beams.</strong> Pause, pick a&nbsp;speck and drag the light past it. It should disappear in the shadow and come back in the next shaft.</p><button class="fx-try" type="button" data-preset="motes">Show me</button></li>
           </ol>
         </div>
         <div class="fx-verdict is-bad">
           <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">3</span></p>
           <ol class="fx-tips">
-            <li><p>Blurring the whole picture, or every pane at full strength. The streaks fill the room and the stone turns to mush. Give the blur only the glass the sun is behind, and keep dark air between the beams.</p></li>
-            <li><p>Too few samples with a&nbsp;fixed start. You get copies of the window stepping down the wall. Here each pixel starts its walk at a&nbsp;random point, so at 6 samples you see grain instead. Try 6, then 48.</p></li>
-            <li><p>Every speck of dust lit all the time. Pause, then drag the light across a&nbsp;speck. It should disappear in the gap between beams.</p></li>
+            <li><p><strong class="lead">Let all the light through.</strong> Open the gaps all the way. The shadows go and you’re left with a&nbsp;wash of gold.</p><button class="fx-try" type="button" data-preset="wash">Show me</button></li>
+            <li><p><strong class="lead">Take six readings in lockstep.</strong> Look for little copies of the rim stepping out into the dark. Switch jitter on to break up the bands.</p><button class="fx-try" type="button" data-preset="bands">Show me</button></li>
+            <li><p><strong class="lead">Rely on jitter alone.</strong> With the same six readings, the bands turn into grain. Bring Samples back up to&nbsp;48 to smooth it out.</p><button class="fx-try" type="button" data-preset="grain">Show me</button></li>
           </ol>
         </div>
       </div>
@@ -76,98 +73,78 @@
       <ol class="fx-steps">
         <li class="fx-step">
           <h3 class="fx-step-h">Simplest version</h3>
-      <p>The stone casts a&nbsp;shadow in the air. A&nbsp;grain of dust in that shadow gets very little sunlight. One a&nbsp;few inches to the side gets the full sun and sends a&nbsp;little of it your way. You see a&nbsp;bright stripe next to a&nbsp;dark one.</p>
+          <p>The disc casts a&nbsp;shadow in the air. A&nbsp;grain of dust in that shadow gets very little light. One a&nbsp;few inches to the side gets the full beam and sends a&nbsp;little of it your way. You see a&nbsp;bright stripe next to a&nbsp;dark one.</p>
         </li>
         <li class="fx-step">
           <h3 class="fx-step-h">Why the fan?</h3>
-      <p>The outdoor version, with sunlight coming through breaks in cloud, is called <strong>crepuscular rays</strong>. The sun is so far away that the beams are almost parallel. Look along them and they seem to meet at the sun, just as railway tracks seem to meet in the distance. That’s perspective.</p>
+          <p>The outdoor version, with sunlight coming through breaks in cloud, is called <strong>crepuscular rays</strong>. The sun is so far away that the beams are almost parallel. Look along them and they seem to meet at the sun, just as railway tracks seem to meet in the distance. That’s perspective.</p>
         </li>
         <li class="fx-step">
           <h3 class="fx-step-h">Which way does the light go?</h3>
-      <p>Air molecules are much smaller than a&nbsp;wavelength of visible light and scatter blue more strongly than red, roughly as <code>1/λ⁴</code> with wavelength <span class="tex">λ</span> (Rayleigh scattering). Many haze droplets and dust grains are about as big as a&nbsp;wavelength or bigger, so much of the scattered light keeps going nearly straight ahead (Mie scattering for spheres). That’s why backlit haze can be so bright. The light only has to turn a&nbsp;little to reach you.</p>
-      <p>Call that turn <span class="tex">θ</span>. A&nbsp;curve giving the share of scattered light per unit of solid angle is a&nbsp;<strong>phase function</strong>. Henyey and Greenstein’s 1941 approximation lets you change the shape with one number, the average cosine of the turn.</p>
-      <div class="fx-eqs">
-  <div class="fx-eq"><div class="tex-d">p(\theta) = \frac{1 - g^2}{4\pi\,\big(1 + g^2 - 2g\cos\theta\big)^{3/2}}</div><p><span class="tex">\theta = 0</span> means straight ahead, <span class="tex">-1 &lt; g &lt; 1</span>.</p></div>
-  <div class="fx-eq is-text"><p><span class="tex">g = 0</span> gives equal light in every direction. <span class="tex">g &gt; 0</span> favours small turns, <span class="tex">g &lt; 0</span> favours turns back.</p></div>
-</div>
+          <p>Air molecules are much smaller than a&nbsp;wavelength of visible light. They scatter blue more strongly than red, roughly as <span class="tex">1/\lambda^4</span> with wavelength <span class="tex">\lambda</span>. That’s Rayleigh scattering.</p>
+          <p>Many haze droplets and dust grains are about as big as a&nbsp;wavelength or bigger. Much of the scattered light keeps going nearly straight ahead. That’s why backlit haze can be so bright. The light only has to turn a&nbsp;little to reach you.</p>
+          <p>Call that turn <span class="tex">\theta</span>. A&nbsp;curve giving the share of scattered light per unit of solid angle is a&nbsp;<strong>phase function</strong>. Henyey and Greenstein’s 1941 approximation lets you change the shape with one number, the average cosine of the turn.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">p(\theta) = \frac{1 - \knob{bias}{g}^2}{4\pi\,\big(1 + \knob{bias}{g}^2 - 2\knob{bias}{g}\cos\theta\big)^{3/2}}</div><p><span class="tex">\theta = 0</span> means straight ahead. <span class="tex">\knob{bias}{g} = 0</span> gives equal light in every direction. Positive values favour small turns, negative ones favour turns back.</p></div>
+          </div>
         </li>
         <li class="fx-step">
           <h3 class="fx-step-h">How to draw the stripes</h3>
-      <p>Make a&nbsp;copy of the picture with just the glass lit up and everything else black. That’s the occlusion mask. From a&nbsp;pixel on the wall, walk towards the sun across this picture. Add a&nbsp;little light every time you cross glass. Do it for every pixel and each pane leaves a&nbsp;streak pointing away from the sun. That’s a&nbsp;screen-space radial blur.</p>
-      <p>In Kenny Mitchell’s <em>GPU Gems 3</em> shader, <strong>density</strong> sets the step length. <strong>Weight</strong> sets how much each sample adds. <strong>Decay</strong> multiplies that amount again at each step. <strong>Exposure</strong> scales the result.</p>
-      <div class="fx-eqs">
-  <div class="fx-eq is-text"><p><span class="tex">x</span> = pixel, <span class="tex">s</span> = sun, <span class="tex">M</span> = mask, <span class="tex">N</span> = samples.</p></div>
-  <div class="fx-eq"><div class="tex-d">\text{step} = \frac{(s - x)\cdot\text{density}}{N}</div></div>
-  <div class="fx-eq is-result is-long"><div class="tex-d">\text{rays}(x) = \text{exposure}\cdot\Big( M(x) + \sum_{i=1}^{N} M(x + i\cdot\text{step})\cdot\text{weight}\cdot\text{decay}^{\,i-1} \Big)</div></div>
-</div>
+          <p>Make a&nbsp;picture with just the gaps lit up and everything else black. That’s the <strong>occlusion mask</strong>. From a&nbsp;pixel in the dark, walk towards the light across this picture. Add a&nbsp;little light every time you cross a&nbsp;gap. Do it for every pixel and each gap leaves a&nbsp;streak pointing away from the source. That’s a&nbsp;<strong>screen-space radial blur</strong>.</p>
+          <p>In Kenny Mitchell’s <em>GPU Gems 3</em> shader, density sets the step length. Weight sets how much each sample adds. Decay multiplies that amount again at each step. Exposure scales the result. Here you can expose the whole picture, including the rim.</p>
         </li>
         <li class="fx-step">
           <h3 class="fx-step-h">What the demo actually computes</h3>
-      <p>The glass gets drawn separately, so the blur starts at zero. The mask is the glass times the glow of the sun behind it, so only panes near the sun throw strong shafts. Each pixel starts its walk at a&nbsp;different point inside the first step, picked from a&nbsp;fixed noise pattern. That turns the stepped copies of the window into fine grain, and four taps when reading the result smooth the grain out. The blur is stored at up to 960 pixels wide. I&nbsp;scale the weight and the decay to keep the brightness close as you change the sample count. At 48 samples the two settings work just as above.</p>
-      <div class="fx-eqs">
-  <div class="fx-eq"><div class="tex-d">k = \frac{48}{N}, \qquad j = \operatorname{noise}(x) \in [0, 1]</div></div>
-  <div class="fx-eq"><div class="tex-d">M(q) = \operatorname{glass}(q)^2\cdot\big(0.06 + e^{-110\,d^2}\big)</div><p><span class="tex">d</span> = distance from the sun on screen, in picture heights.</p></div>
-  <div class="fx-eq is-long"><div class="tex-d">\text{blur} = \sum_{i=0}^{N-1} M\big(x + (i + j)\,\text{step}\big)\cdot\text{weight}\cdot k\cdot\text{decay}^{\,ik}</div></div>
-  <div class="fx-eq is-result"><div class="tex-d">\text{shafts} = \text{blur}\cdot\text{brightness}\cdot h\,e^{-hr}\cdot 4\pi\,p(\theta)</div><p><span class="tex">r</span> = distance to the sun on screen, in picture heights. <span class="tex">h</span> = haze.</p></div>
-</div>
-      <p>I&nbsp;estimate the turn from the angle between the camera’s view of the pixel and its view of the sun. The <code>4π</code> makes the last factor 1 when <span class="tex">g</span> is zero. More haze catches more light but also cuts the reach of the beams. At zero the shafts and the dust both vanish. The window stays bright.</p>
-      <p>The motes borrow their light from the same blur. I&nbsp;add the light to the room, fade it at the floor and apply exposure to the whole picture, including the glass. This is an&nbsp;art model. With <strong>volumetric ray marching</strong> you’d step into the room along the line of sight, check how much sunlight reaches each point in 3D and how much scattered light makes it back to the eye. The blur can’t tell how far away the wall is, or see a&nbsp;shadow cast from outside the picture.</p>
+          <p>It’s an&nbsp;art model. The light travels just inside the rim. Only the gaps nearest it get much light. Switch Shafts off to see the disc on its own. The bright hairline around it stays out of the mask, or it would fill in the shadows.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">M(q) = A(q)\,e^{-94\,\lVert q-s\rVert^2}</div><p>Multiply the light that fits through the turning slots by the glow behind them.</p></div>
+            <div class="fx-eq"><div class="tex-d">\Delta = (s-x)\,\frac{\knob{density}{D}}{\knob{samples}{N}}, \qquad k = \frac{48}{\knob{samples}{N}}</div><p>At 50% density the walk covers half the distance. The factor <span class="tex">k</span> keeps the brightness close as you change the sample count.</p></div>
+            <div class="fx-eq"><div class="tex-d">B(x) = \frac{1}{\knob{samples}{N}}\sum_{i=0}^{\knob{samples}{N}-1} M\big(x+(i+j)\Delta\big)\,\knob{decay}{d}^{\,ik}</div><p>With jitter on, each pixel gets its own fixed starting fraction <span class="tex">j</span> between 0 and 1. With jitter off, every walk starts half a&nbsp;step in.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">L = 48\,\knob{weight}{w}\,\knob{brightness}{I}\,\bar B\,\knob{haze}{h}\,e^{-\knob{haze}{h}r}\,4\pi\,p(\theta)</div><p>More haze catches more light but also cuts the reach of the beams. At&nbsp;zero the shafts and the dust both vanish.</p></div>
+          </div>
+          <dl class="fx-where">
+            <div><dt class="tex">x,s,q</dt><dd>The pixel, the light and a&nbsp;point on the walk. Distances are in picture heights. <span class="tex">r</span> is the distance from <span class="tex">x</span> to&nbsp;<span class="tex">s</span>.</dd></div>
+            <div><dt class="tex">A</dt><dd>The pattern of openings, set by <button class="fx-var" type="button" data-knob="ribs">gap width</button> and <button class="fx-var" type="button" data-knob="speed">disc speed</button>.</dd></div>
+            <div><dt class="tex">\bar B</dt><dd>The blur after smoothing. I&nbsp;store its square root to keep detail in the shadows, average four nearby readings and square the result.</dd></div>
+            <div><dt class="tex">\theta</dt><dd>The angle between the camera’s view of the pixel and its view of the light. The <span class="tex">4\pi</span> makes the last factor 1 when <span class="tex">\knob{bias}{g}</span> is zero.</dd></div>
+            <div><dt>Knobs</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="density">D blur density</button><button class="fx-var" type="button" data-knob="samples">N samples</button><button class="fx-var" type="button" data-knob="decay">d decay</button><button class="fx-var" type="button" data-knob="weight">w weight</button><button class="fx-var" type="button" data-knob="brightness">I brightness</button><button class="fx-var" type="button" data-knob="haze">h haze</button><button class="fx-var" type="button" data-knob="bias">g forward bias</button></dd></div>
+          </dl>
+          <p>I&nbsp;fade the light towards the edges and let the <button class="fx-var" type="button" data-knob="dust">dust motes</button> borrow their light from the same blur. Each stop of <button class="fx-var" type="button" data-knob="exposure">exposure</button> doubles the light before the picture is fitted to the screen.</p>
+          <p>With <strong>volumetric ray marching</strong> you’d step along the line of sight in 3D, check how much light reaches each point and how much scattered light makes it back to the eye. The blur only sees the flat mask. It can’t tell how far away a&nbsp;surface is or see a&nbsp;shadow cast from outside the picture.</p>
         </li>
       </ol>
-    </section>
-
-    <section class="fx-section" id="knob-notes">
-      <h2 class="fx-h">Knobs</h2>
-      <table class="fx-table">
-        <thead><tr><th>Knob</th><th>What changes on screen</th><th>Real-world cause</th></tr></thead>
-        <tbody>
-          <tr id="knob-position"><td>Sun position</td><td>Drag across the window to swing the fan and stretch the beams on the far side.</td><td>The angle of the sun behind the window.</td></tr>
-          <tr id="knob-haze"><td>Haze <span class="tex">h</span></td><td>Starts clear. A&nbsp;little brings out the shafts. A&nbsp;lot cuts off their tails.</td><td>Particles scatter light both into and out of your line of sight.</td></tr>
-          <tr id="knob-bias"><td>Forward bias <span class="tex">g</span></td><td>Turn it up to gather more light around the sun.</td><td>How far the particles tend to turn light. Larger droplets favour smaller turns.</td></tr>
-          <tr id="knob-ribs"><td>Stone width</td><td>Thicker spokes narrow the panes and leave wider gaps between shafts.</td><td>How much of the opening the stone blocks.</td></tr>
-          <tr id="knob-brightness"><td>Sun brightness</td><td>Turns up the glass and everything lit by it. The unlit stone stays dark.</td><td>How much sunlight reaches the window.</td></tr>
-          <tr id="knob-density"><td>Blur density</td><td>How far we walk towards the sun. At 50% we stop halfway. Short walks give short shafts.</td><td>None. This is the sampling distance. Haze controls the air.</td></tr>
-          <tr id="knob-decay"><td>Decay</td><td>How much weight survives each step at 48 samples. At&nbsp;1 even the last sample counts in full.</td><td>Stands in for light lost along a&nbsp;path. The steps here are on a&nbsp;flat picture.</td></tr>
-          <tr id="knob-weight"><td>Weight</td><td>How much light each sample adds to the shafts. Leaves the glass itself alone.</td><td>An&nbsp;artist’s scale for the share scattered towards you.</td></tr>
-          <tr id="knob-samples"><td>Samples <span class="tex">N</span></td><td>More readings give smoother streaks and take longer to draw. Too few look grainy.</td><td>None. It’s the number of places we look.</td></tr>
-          <tr id="knob-dust"><td>Dust motes</td><td>How many individual flecks drift through the room. Leave it at zero to see just the haze.</td><td>Grains large enough to pick out against the wall.</td></tr>
-          <tr id="knob-exposure"><td>Exposure</td><td>One extra stop doubles the light across the frame before it’s fitted to the display.</td><td>Doubling the time a&nbsp;camera shutter stays open.</td></tr>
-          <tr id="knob-shafts"><td>Shafts</td><td>Switches the scattered light and motes off together. Keeps your settings.</td><td>The same view through perfectly clear air.</td></tr>
-          <tr id="knob-play"><td>Play / Pause</td><td>Freezes the drift. You can still move the sun.</td><td>Like stopping a&nbsp;film on one frame.</td></tr>
-        </tbody>
-      </table>
     </section>
 
     <section class="fx-section" id="sources">
       <h2 class="fx-h">Sources</h2>
       <ol class="fx-refs">
-        <li><a href="https://science.nasa.gov/earth/earth-observatory/crepuscular-rays-and-light-scattering-150090/" target="_blank" rel="noopener">NASA Earth Observatory, Crepuscular Rays and Light Scattering</a><span class="fx-src-host">science.nasa.gov</span><p>. Cloud shadows and the dust that makes the gaps between them visible.</p></li>
+        <li><a href="https://science.nasa.gov/earth/earth-observatory/crepuscular-rays-and-light-scattering-150090/" target="_blank" rel="noopener">NASA Earth Observatory, Crepuscular Rays and Light Scattering</a><span class="fx-src-host">science.nasa.gov</span><p>Cloud shadows and the dust that makes the gaps between them visible.</p></li>
         <li><a href="https://courses.ems.psu.edu/meteo300/node/785" target="_blank" rel="noopener">Penn State, What about scattering?</a><span class="fx-src-host">courses.ems.psu.edu</span><p>The size of a&nbsp;particle compared with a&nbsp;wavelength, Rayleigh’s fourth power and the forward peak for larger particles.</p></li>
-        <li><a href="https://www.pbr-book.org/4ed/Volume_Scattering/Phase_Functions" target="_blank" rel="noopener">Physically Based Rendering, §11.3</a><span class="fx-src-host">pbr-book.org</span><p>. Henyey–Greenstein and the meaning of <span class="tex">g</span>. The book points both directions away from the grain, so its cosine term has the opposite sign.</p></li>
-        <li><a href="https://developer.nvidia.com/gpugems/gpugems3/part-ii-light-and-shadows/chapter-13-volumetric-light-scattering-post-process" target="_blank" rel="noopener">Kenny Mitchell, GPU Gems 3, chapter 13</a><span class="fx-src-host">developer.nvidia.com</span><p>. Perspective on parallel beams, the occlusion pass and the four controls in listing 13-1.</p></li>
-        <li><a href="https://www.scratchapixel.com/lessons/3d-basic-rendering/volume-rendering-for-developers/ray-marching-algorithm.html" target="_blank" rel="noopener">Scratchapixel, The Ray-Marching Algorithm</a><span class="fx-src-host">scratchapixel.com</span><p>. Following a&nbsp;camera ray into a&nbsp;volume and accounting for shadows and light lost on the way.</p></li>
+        <li><a href="https://www.pbr-book.org/4ed/Volume_Scattering/Phase_Functions" target="_blank" rel="noopener">Physically Based Rendering, §11.3</a><span class="fx-src-host">pbr-book.org</span><p>Henyey–Greenstein and the meaning of <span class="tex">g</span>. The book points both directions away from the grain, so its cosine term has the opposite sign.</p></li>
+        <li><a href="https://developer.nvidia.com/gpugems/gpugems3/part-ii-light-and-shadows/chapter-13-volumetric-light-scattering-post-process" target="_blank" rel="noopener">Kenny Mitchell, GPU Gems 3, chapter 13</a><span class="fx-src-host">developer.nvidia.com</span><p>Perspective on parallel beams, the occlusion pass and the four controls in listing 13-1.</p></li>
+        <li><a href="https://www.scratchapixel.com/lessons/3d-basic-rendering/volume-rendering-for-developers/ray-marching-algorithm.html" target="_blank" rel="noopener">Scratchapixel, The Ray-Marching Algorithm</a><span class="fx-src-host">scratchapixel.com</span><p>Sampling along a&nbsp;camera ray and adding up the light that reaches the eye.</p></li>
       </ol>
     </section>
   </main>
 
   <script>
   /* <!--
-  Anticipation: absent on purpose. Light follows the hand without a windup.
-  Attack and recovery: present. Motes appear quickly and drift out of focus more slowly.
-  Z axis: present. Perspective enlarges the dust as it comes towards us over the steps.
-  Surface change: present. Each pane washes the stone beneath it with its own colour.
-  Secondary motion: present. Brief glints on dust crossing the shafts.
-  Falloff: present. The fan widens and haze eats away the distant ends. Light has no visible travel time here.
+  Anticipation: absent on purpose. The light follows the hand without a windup.
+  Attack and recovery: present. Grains catch quickly and fade over a longer part of their drift.
+  Z axis: present. Perspective spreads the motes apart and enlarges them as they approach.
+  Surface change: present. Light picks out the edge of the disc and brightens passing dust.
+  Secondary motion: present. Flecks glint briefly as each slot sweeps by.
+  Falloff: present. The fan widens and fades in the haze. Light has no visible travel delay.
   Size matters: present. The heavier grains follow the eddies less closely.
   Alive: present. Fresh grains drift in a changing current at different depths.
-  Impact: n/a. Sunlight crossing a wall has no collision to shake the camera.
+  Impact: n/a. Nothing hits the disc or the camera.
   --> */
   (() => {
     const embed = document.documentElement.classList.contains('fx-embed');
     const demo = document.getElementById('demo'), canvas = document.getElementById('gl');
     const playBtn = document.getElementById('play'), shaftsBtn = document.getElementById('shafts');
     const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-    // WebGL2 does the dozens of mask reads per pixel in parallel. Canvas 2D only paints the textures.
+    // WebGL2 does the dozens of mask reads per pixel in parallel. A smaller blur pass keeps that work off the full DPR grid.
     const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false });
     if (!gl) {
       const note = demo.querySelector('.fx-demo-note');
@@ -177,207 +154,85 @@
     }
 
     // ---------------------------------------------------------------- knobs
+    const jitterBtn = document.getElementById('jitter'), showing = document.getElementById('showing');
     const KNOBS = [
-      { id: 'haze',       label: 'Haze',           min: 0,    max: 6,    step: 0.05,  value: 1,     unit: '' },
-      { id: 'bias',       label: 'Forward bias g', min: -0.5, max: 0.85, step: 0.01,  value: 0.35,  unit: '' },
-      { id: 'ribs',       label: 'Stone width',    min: 2,    max: 22,   step: 0.5,   value: 9,     unit: ' px' },
-      { id: 'brightness', label: 'Sun brightness', min: 0,    max: 3,    step: 0.05,  value: 1,     unit: ' ×' },
-      { id: 'density',    label: 'Blur density',   min: 10,   max: 100,  step: 1,     value: 86,    unit: '%' },
-      { id: 'decay',      label: 'Decay',          min: 0.85, max: 1,    step: 0.005, value: 0.975, unit: '' },
-      { id: 'weight',     label: 'Weight',         min: 0,    max: 0.24, step: 0.005, value: 0.08,  unit: '' },
-      { id: 'samples',    label: 'Samples',        min: 6,    max: 96,   step: 2,     value: 48,    unit: '' },
-      { id: 'dust',       label: 'Dust motes',     min: 0,    max: 800,  step: 10,    value: 400,   unit: '' },
-      { id: 'exposure',   label: 'Exposure',       min: -3,   max: 3,    step: 0.1,   value: 0,     unit: ' stops' },
+      { id: 'haze', sym: 'h', label: 'Haze', min: 0, max: 6, step: 0.05, value: 1.8, unit: '',
+        does: 'Start at zero. A&nbsp;little brings out the shafts. A&nbsp;lot cuts off their tails.', cause: 'Particles scatter light both into and out of your line of sight.' },
+      { id: 'bias', sym: 'g', label: 'Forward bias', min: -0.5, max: 0.85, step: 0.01, value: 0.42, unit: '',
+        does: 'Turn it up to gather more light around the source.', cause: 'Larger droplets tend to turn the light through smaller angles.' },
+      { id: 'ribs', sym: '', label: 'Gap width', min: 0, max: 100, step: 1, value: 40, unit: '%',
+        does: 'Widen the slots until the shadows between them disappear.', cause: 'How much of the rim lets light through.' },
+      { id: 'speed', sym: '', label: 'Disc speed', min: -12, max: 12, step: 0.5, value: 3, unit: '°/s',
+        does: 'Stop the slots at zero. Go below zero to reverse them.', cause: 'The disc turning in front of the light.' },
+      { id: 'brightness', sym: 'I', label: 'Light brightness', min: 0, max: 3, step: 0.05, value: 1, unit: ' ×',
+        does: 'Lights up the rim and the beams together.', cause: 'How much light reaches the disc.' },
+      { id: 'density', sym: 'D', label: 'Blur density', min: 10, max: 100, step: 1, value: 86, unit: '%',
+        does: 'How far we walk towards the light. Short walks give short shafts.', cause: 'None. This is a&nbsp;distance on the picture. Haze controls the air.' },
+      { id: 'decay', sym: 'd', label: 'Decay', min: 0.85, max: 1, step: 0.005, value: 0.975, unit: '',
+        does: 'How much weight survives each step at 48 samples. At&nbsp;1 even the last sample counts in full.', cause: 'Stands in for light lost along a&nbsp;path.' },
+      { id: 'weight', sym: 'w', label: 'Weight', min: 0, max: 0.6, step: 0.005, value: 0.2, unit: '',
+        does: 'How much each reading adds to the beams. Leaves the rim alone.', cause: 'An&nbsp;artist’s scale for the share scattered towards you.' },
+      { id: 'samples', sym: 'N', label: 'Samples', min: 6, max: 96, step: 2, value: 48, unit: '',
+        does: 'More readings give smoother shafts and take longer to draw.', cause: 'None. It’s the number of places we look along each walk.' },
+      { id: 'dust', sym: '', label: 'Dust motes', min: 0, max: 800, step: 10, value: 420, unit: '',
+        does: 'How many flecks drift through the fan. Leave it at zero to see just the haze.', cause: 'Grains large enough to pick out against the dark.' },
+      { id: 'exposure', sym: '', label: 'Exposure', min: -3, max: 3, step: 0.1, value: 0, unit: ' stops',
+        does: 'One extra stop doubles the light across the frame.', cause: 'Doubling the time a&nbsp;camera shutter stays open.' },
     ];
     const P = {};
     const knobsEl = document.getElementById('knobs');
     for (const k of KNOBS) {
       const row = document.createElement('label');
       row.className = 'fx-knob';
-      row.htmlFor = k.id;
-      row.innerHTML = `<span>${k.label}</span><output></output><input id="${k.id}" type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}">`;
+      row.dataset.knob = k.id;
+      row.innerHTML = `<span>${k.label}${k.sym ? ` <i class="fx-sym">${k.sym}</i>` : ''}</span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}"><small class="fx-knob-why"><b>${k.does}</b> Real world: ${k.cause}</small>`;
       const input = row.querySelector('input'), out = row.querySelector('output');
-      const show = () => {
+      k.input = input;
+      k.show = () => {
         P[k.id] = +input.value;
         out.textContent = P[k.id].toString() + k.unit;
         input.setAttribute('aria-valuetext', out.textContent);
       };
-      input.addEventListener('input', () => {
-        show();
-        if (k.id === 'ribs') glassDirty = true;
-        if (['density', 'decay', 'weight', 'samples'].includes(k.id)) blurDirty = true;
-        refresh();
-      });
-      show(); k.input = input; k.show = show;
-      knobsEl.append(row);
+      input.addEventListener('input', () => { k.show(); clearPreset(); refresh(); });
+      k.show(); knobsEl.append(row);
     }
 
-    // ----------------------------------------------------------- stonework
-    // Design coordinates, top left origin. Keep the rose round on taller cards.
-    const X = 646, Y = 201, R = 154, TAU = Math.PI * 2;
-    const sheet = document.createElement('canvas'), g = sheet.getContext('2d');
-    function rect(x, y, w, h, fill) {
-      g.fillStyle = fill; g.fillRect(x, y, w, h);
+    const PRESETS = {
+      gaps:  { good: true, label: 'Dark air between the beams', knobs: { ribs: 32 } },
+      sweep: { good: true, label: 'Disc stopped. Drag around the rim', knobs: { speed: 0 } },
+      motes: { good: true, label: 'Watch a speck cross a shadow', knobs: { dust: 800, speed: 1.5 } },
+      wash:  { good: false, label: 'Wide open. No shadows', knobs: { ribs: 100 } },
+      bands: { good: false, label: 'Six samples, fixed starts', knobs: { samples: 6, dust: 0 }, jitter: false },
+      grain: { good: false, label: 'Six samples, jittered starts', knobs: { samples: 6, dust: 0 } },
+    };
+    const tips = document.querySelectorAll('.fx-try');
+    let preset = null;
+    function clearPreset() {
+      preset = null; showing.textContent = ''; showing.className = 'fx-showing';
+      tips.forEach(btn => btn.setAttribute('aria-pressed', 'false'));
     }
-    function gradient(x, y, w, h, stops) {
-      const ramp = g.createLinearGradient(x, y, x+w, y+h);
-      for (const [t, c] of stops) ramp.addColorStop(t, c);
-      return ramp;
+    function reset(id) {
+      clearPreset();
+      const pr = PRESETS[id];
+      for (const k of KNOBS) {
+        k.input.value = pr?.knobs[k.id] ?? k.value;
+        k.show();
+      }
+      shafts = true; jitter = pr?.jitter !== false;
+      time = rotation = 0; angle = START; automatic = !pr;
+      if (pr) {
+        preset = id;
+        showing.textContent = pr.label;
+        showing.className = 'fx-showing is-on ' + (pr.good ? 'is-good' : 'is-bad');
+      }
+      refresh();
     }
-    function paint(p, fill, ink, width = 1) {
-      if (fill) { g.fillStyle = fill; g.fill(p); }
-      if (ink) { g.strokeStyle = ink; g.lineWidth = width; g.stroke(p); }
-    }
-    function path(d, ...args) { paint(new Path2D(d), ...args); }
-    function circle(x, y, r, ...args) {
-      const p = new Path2D(); p.arc(x, y, r, 0, TAU); paint(p, ...args);
-    }
-    function column(x, w, top, foot, near) {
-      g.save(); g.translate(x, 0);
-      if (x > X) g.scale(-1, 1);
-      const body = gradient(-w/2, 0, w, 0, [
-        [0, '#050710'], [0.24, '#101420'], [0.55, '#1a2130'],
-        [0.8, '#303546'], [0.96, '#55505a'], [1, '#191c28']
-      ]);
-      rect(-w/2, top, w, foot-top, body);
-      for (let i = -4; i <= 4; i++) {
-        const u = Math.sin(i * 0.31) * w * 0.46;
-        rect(u, top, w*0.034, foot-top, '#080b1866');
-        rect(u+w*0.034, top, 0.85, foot-top, '#aba3a120');
-      }
-      for (const y of [top + 45, foot - 37]) {
-        for (const [dy, k, h] of [[-13,1.35,6],[-7,1.22,9],[2,1.1,5],[8,1.18,4]]) {
-          rect(-w*k/2, y+dy, w*k, h, body);
-          rect(-w*k/2, y+dy, w*k, 1, '#c6ae8b55');
-          rect(-w*k/2, y+dy+h-2, w*k, 2, '#070916ab');
-        }
-      }
-      rect(-0.65*w, foot-26, w*1.3, 26, body);
-      rect(-0.78*w, foot-11, w*1.56, 11, body);
-      if (near) rect(-w, top, 2*w, foot-top, '#03061088');
-      g.restore();
-    }
-    function stone() {
-      rect(0, 0, 1000, 625, gradient(0,0,0,540,[[0,'#0c0f1a'],[0.67,'#242d41'],[1,'#101525']]));
-      let seed = 23;
-      const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-      for (let i = 0; i < 21; i++) {
-        for (let x = -42*(i%2); x < 1000; x += 84) {
-          rect(x, i*24, 83, 23, rand() > 0.5 ? '#090f2129' : '#6168820d');
-          rect(x, i*24+23, 84, 1, '#04091750');
-        }
-      }
-      // Recessed arcades, with the end bays falling away into shadow.
-      for (const x of [70, 300, 1000]) {
-        g.save(); g.translate(x, 0);
-        for (let i = 0; i < 4; i++) {
-          const a = 107-i*9, y = 70+i*10;
-          path(`M${-a} 500V235 Q${-a} ${y+60} 0 ${y} Q${a} ${y+60} ${a} 235V500`,
-            i === 3 ? '#090e1b' : '#1c2333', '#060b1999', 6);
-          path(`M${-a} 500V235 Q${-a} ${y+60} 0 ${y} Q${a} ${y+60} ${a} 235V500`, null, '#394251', 1);
-        }
-        for (let i = -1; i <= 1; i++) {
-          g.save(); g.translate(43*i, 40*Math.abs(i));
-          path('M-16 276 Q-16 210 0 188 Q16 210 16 276V397H-16Z','#141f32','#1d293c',3);
-          for (let j = 0; j < 7; j++) rect(-16, 229+26*j, 32, 2, '#080d18');
-          g.restore();
-        }
-        g.restore();
-      }
-      for (const x of [203, 416, 876]) column(x, 55, -24, 499, false);
-      for (const y of [393, 465]) {
-        rect(443,y,406,9,'#0f1421'); rect(443,y,406,2,'#45434a');
-        rect(443,y+10,406,2,'#343744');
-      }
-      for (let i = 0; i < 11; i++) {
-        const x = 466 + i*36;
-        path(`M${x-14} 465v-32 q0 -10 14 -18 q14 8 14 18 v32`,'#101522','#303748',2);
-      }
-      g.save(); g.translate(X,Y);
-      for (const [r, fill, edge, width] of [
-        [193,'#151a26','#393942',2], [185,'#1c2232','#0c101d',6],
-        [179,'#0c101b','#49434a',1.4], [168,'#232533','#494449',2],
-        [163,'#0a0d18','#080b15',5], [157,'#0c101b','#6a5646',1.2]
-      ]) circle(0,0,r,fill,edge,width);
-      for (let i = 0; i < 64; i++) {
-        g.rotate(TAU/64);
-        rect(-0.7, -193, 1.4, 24, '#080b16bb');
-        path('M0 -178 L4 -173 L0 -169 L-4 -173Z','#393540');
-      }
-      g.restore();
+    tips.forEach(btn => btn.addEventListener('click', () => {
+      reset(preset === btn.dataset.preset ? null : btn.dataset.preset);
+      btn.setAttribute('aria-pressed', String(!!preset));
+      window.fxReveal?.(demo);
+    }));
 
-      // Flagstones and shallow steps converging behind the visitor.
-      rect(0, 491, 1000, 134, gradient(0,491,0,134,[[0,'#383848'],[0.43,'#202739'],[1,'#0a0d19']]));
-      for (let i = -11; i <= 11; i++) {
-        path(`M${565+i*38} 490 L${565+i*125} 625`,null,'#080c1777',2);
-      }
-      for (const y of [550,567,594]) rect(0,y,1000,2,'#07091380');
-      for (let i = 0; i < 4; i++) {
-        const x = 230 - 33*i, y = 493+i*13;
-        rect(x,y,1070-2*x,11,'#2c3140');
-        rect(x,y,1070-2*x,8,'#0a0e19');
-        rect(x,y,1070-2*x,1.4,'#59535a');
-        for (let j = 0; j < 9; j++) rect(x+j*92+22*i,y,1,9,'#070b13');
-      }
-      column(137,91,-98,577,true); column(944,89,-98,578,true);
-      column(12,145,-120,650,true);
-      upload(0);
-    }
-
-    // ----------------------------------------------------------- rose window
-    // Black is opaque stone. RGB gives the colour transmitted by each pane.
-    function glass() {
-      rect(0,0,1000,625,'black');
-      g.save(); g.translate(X,Y);
-      g.lineJoin = 'round';
-      const width = P.ribs;
-      for (let i = 0; i < 16; i++) {
-        g.save(); g.rotate(i*TAU/16);
-        const colour = ['#ffc458','#ee5019','#ffe98f','#52bbe4'][i%4];
-        const tip = ['#ff7720','#ffb52a','#fc4a18','#61d7da'][i%4];
-        const petal = 'M0 -36 C-9 -52 -24 -86 -23 -107 Q-22 -129 0 -149 Q22 -129 23 -107 C24 -86 9 -52 0 -36Z';
-        path(petal, colour);
-        path('M0 -51 Q-16 -92 -14 -112 Q-13 -123 0 -137 Q13 -123 14 -112 Q16 -92 0 -51Z',
-          i%4 === 3 ? '#ffe4a2' : '#ffdf81', '#130d0c', 2);
-        path('M0 -133 Q-17 -116 0 -101 Q17 -116 0 -133Z', tip, '#170d08', 1.6);
-        path('M0 -97 L10 -86 L0 -68 L-10 -86Z', i%2 ? '#ff9b34' : '#fff5c5', '#251109', 1.3);
-        path('M-19 -112 Q0 -90 19 -112 M-16 -87 H16 M0 -148 V-133 M0 -69 V-46',null,'#0a0605',1.6);
-        path(petal,null,'black',width);
-        g.rotate(TAU/32);
-        circle(0,-137,Math.max(1,13-width*0.4),i%2 ? '#ff782d' : '#70cefb');
-        circle(0,-137,4.4,'#ffcc64','black',1.5);
-        g.restore();
-      }
-      circle(0,0,49,'black','#be621e',2);
-      for (let i = 0; i < 12; i++) {
-        g.rotate(TAU/12);
-        circle(0,-38,10,i%3 ? '#ffab38' : '#6ac7e9','black',width*0.34);
-        circle(0,-38,4,'#fff09d');
-      }
-      circle(0,0,29,'#ffce64','black',3);
-      circle(0,0,24,'#fff3bf','black',1.3);
-      circle(0,0,151,null,'#e59b47',1.5);
-      g.restore();
-      upload(1);
-      glassDirty = false; blurDirty = true;
-    }
-
-    function visitor() {
-      g.clearRect(0,0,1000,625);
-      g.save(); g.translate(441,531);
-      path('M-6 0 L-55 54 L3 27 L7 0Z','#01040da6');
-      rect(-5,-15,4,15,'#030610'); rect(2,-15,4,15,'#030610');
-      path('M-9 0Q-8 -4 -1 -3V1H-9 M2 0V-3Q8 -3 9 1H2','#070914');
-      path('M-3 -49 Q-11 -46 -10 -34 L-14 -9 Q-7 -6 10 -9 L8 -25 Q12 -24 10 -31 L8 -43 Q8 -47 3 -49Z','#060914');
-      path('M-2 -47 Q-5 -32 -7 -10 L-1 -10Z M5 -46 L6 -12 L8 -11Z','#191826');
-      circle(0,-53,6,'#090913');
-      path('M-2 -59 Q6 -60 6 -52 L4 -49 Q9 -47 9 -42 L11 -30 M7 -28 L10 -10',null,'#e3ac62',1.15);
-      path('M-8 -45 Q2 -48 6 -44 L7 -41 Q1 -45 -8 -43 M5 -44 Q9 -36 5 -25 L4 -39Z','#933f25');
-      g.restore();
-      upload(2);
-    }
-
-    // -------------------------------------------------------- radial blur
     const VS = `#version 300 es
     precision highp float;
     out vec2 uv;
@@ -385,88 +240,136 @@
       uv = vec2(gl_VertexID == 1 ? 2.0 : 0.0, gl_VertexID == 2 ? 2.0 : 0.0);
       gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0);
     }`;
+    // The mask is a square crop around the disc. All lengths are in frame
+    // heights. The first and last texels stay black for CLAMP_TO_EDGE.
+    const GEOMETRY = `
+    uniform vec2 uSun;
+    uniform float uAspect;
+    const vec2 centre = vec2(0.54, 0.425);
+    const float radius = 0.275;
+    const float crop = 0.62;
+    vec2 metric(vec2 p) { return p * vec2(uAspect, 1.0); }
+    vec2 local(vec2 p) { return metric(p - centre); }
+    float source(vec2 v) { return exp(-94.0 * dot(v, v)); }
+    `;
+    const MASK = `#version 300 es
+    precision highp float;
+    in vec2 uv;
+    uniform float uRotation, uOpening;
+    out vec4 colour;
+    ${GEOMETRY}
+    void main() {
+      vec2 p = (uv - 0.5) * crop;
+      float d = length(p) - radius;
+      colour = vec4(0.0);
+      if (d < -0.002 || d > 0.022 || uOpening == 0.0) return;
+      // Vary each slot's width and transmission. Integer harmonics meet
+      // across the atan seam, including when the disc runs backwards.
+      const float pitch = 6.28318530718 / 57.0;
+      float phi = atan(p.y, p.x) - uRotation;
+      float k = phi / pitch;
+      float j = floor(k + 0.5) * pitch;
+      float width = 0.41 + 0.23*cos(21.0*j) + 0.115*sin(9.0*j) + 0.06*sin(4.0*j);
+      float open = max(0.0, (uOpening - 0.4) / 0.6);
+      float halfGap = mix(0.5 * width * min(1.0, uOpening / 0.4), 0.58, open);
+      float offset = abs(fract(k + 0.5) - 0.5);
+      float gap = smoothstep(-0.072, 0.072, offset + halfGap)
+                - smoothstep(-0.072, 0.072, offset - halfGap);
+      gap *= mix(0.65 + 0.35*cos(10.0*phi), 1.0, open);
+      float band = smoothstep(-0.002, 0.002, d) * (1.0 - smoothstep(0.0, 0.022, d));
+      float m = gap * band * source(p - local(uSun));
+      colour.r = sqrt(m);
+    }`;
+
     const BLUR = `#version 300 es
     precision highp float;
     in vec2 uv;
-    uniform sampler2D uGlass;
-    uniform vec2 uSun;
+    uniform highp sampler2D uMask;
     uniform int uSamples;
-    uniform float uDensity, uDecay, uFocus;
+    uniform float uDensity, uDecay;
+    uniform bool uJitter;
     out vec4 colour;
-
+    ${GEOMETRY}
     void main() {
-      vec2 stride = (uSun - uv) * (uDensity / float(uSamples));
-      // Start each pixel at a different point inside its first step, so the
-      // copies of the window smear into fine grain instead of stepped rings.
-      float jitter = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584))));
-      vec2 q = uv + jitter * stride;
-      vec3 sum = vec3(0.0);
-      float w = 1.0 / float(uSamples);
-      for (int i = 0; i < 96; i++) {
-        if (i >= uSamples) break;
-        vec3 pane = textureLod(uGlass, q, 0.0).rgb;
-        // Only glass with the sun close behind it is bright enough to light
-        // the air. Panes far from the sun stay coloured but throw little.
-        vec2 d = (q - uSun) * vec2(1.6, 1.0);
-        float behind = 0.06 + exp(-dot(d, d) * uFocus);
-        // Keep the clear centre from filling all the shadows with white.
-        vec2 c = (q - vec2(0.646, 0.3216)) * vec2(1.6, 1.0);
-        float transmission = mix(0.055, 1.0, smoothstep(0.045, 0.13, length(c)));
-        sum += pane * pane * (w * transmission * behind);
+      vec2 start = local(uv);
+      colour = vec4(0.0);
+      if (dot(start, start) < 0.27*0.27) return;
+      vec2 ray = metric(uv - uSun);
+      float r = length(ray);
+      float spacing = r * uDensity / float(uSamples);
+      vec2 stride = -ray * (uDensity / (crop * float(uSamples)));
+      float jitter = uJitter ? fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584)))) : 0.5;
+      // The light is inside the disc. Intersect its outward ray with the
+      // two edges of the band, padded for bilinear filtering. Skip black
+      // texels without shifting the sample lattice or resetting decay.
+      vec2 sun = local(uSun);
+      float along = dot(sun, ray / r);
+      float perpendicular2 = dot(sun, sun) - along*along;
+      float outer = sqrt(0.30*0.30 - perpendicular2) - along;
+      float inner = sqrt(0.27*0.27 - perpendicular2) - along;
+      int first = max(0, int(ceil((r - outer) / spacing - jitter)));
+      int end = min(uSamples, int(floor((r - inner) / spacing - jitter)) + 1);
+      if (first >= end) return;
+      vec2 q = 0.5 + start / crop + (float(first) + jitter) * stride;
+      float sum = 0.0, w = pow(uDecay, float(first)) / float(uSamples);
+      for (int i = first; i < end; i++) {
+        float m = textureLod(uMask, q, 0.0).r;
+        sum += m*m*w;
         w *= uDecay;
         q += stride;
       }
-      colour = vec4(sqrt(sum), 1.0);
+      colour.r = sqrt(sum);
     }`;
 
-    // All texture coordinates have their origin at the top of the painting.
+    // The dust vertex shader and the final pass read exactly the same light.
     const LIGHT = `
+    ${GEOMETRY}
     uniform highp sampler2D uBlur;
-    uniform vec2 uSun;
     uniform float uBias, uHaze, uGain, uExposure;
     vec3 view(vec2 p) {
-      return normalize(vec3((p - 0.5) * vec2(1.6, 1.0), 1.25));
+      return normalize(vec3(metric(p - 0.5), 1.25));
     }
     vec3 air(vec2 p) {
-      // Four bilinear taps half a texel apart average out the start jitter.
-      vec2 t = 0.5 / vec2(textureSize(uBlur, 0));
-      vec3 b = 0.25 * (textureLod(uBlur, p + vec2(t.x, t.y), 0.0).rgb
-        + textureLod(uBlur, p + vec2(-t.x, t.y), 0.0).rgb
-        + textureLod(uBlur, p + vec2(t.x, -t.y), 0.0).rgb
-        + textureLod(uBlur, p - t, 0.0).rgb);
-      float r = length((p - uSun) * vec2(1.6, 1.0));
+      if (uHaze == 0.0 || uGain == 0.0) return vec3(0.0);
+      float r = length(metric(p - uSun));
+      vec2 t = (0.5 + 0.65*smoothstep(0.18, 0.75, r)) / vec2(textureSize(uBlur, 0));
+      float b = 0.25 * (textureLod(uBlur, p + vec2(t.x, t.y), 0.0).r
+        + textureLod(uBlur, p + vec2(-t.x, t.y), 0.0).r
+        + textureLod(uBlur, p + vec2(t.x, -t.y), 0.0).r
+        + textureLod(uBlur, p - t, 0.0).r);
       float mu = clamp(dot(view(p), view(uSun)), -1.0, 1.0);
       float gg = uBias * uBias;
       float a = 1.0 + gg - 2.0 * uBias * mu;
       float phase = (1.0 - gg) / (a * sqrt(a));
-      return b * b * (uGain * uHaze * exp(-uHaze * r) * phase);
+      float beam = b * b * (uGain * uHaze * exp(-uHaze * r) * phase);
+      float fade = 1.0 - smoothstep(0.46, 0.94, length(local(p)));
+      return vec3(1.0, 0.53, 0.22) * (beam * fade);
     }`;
-    const ROOM = `#version 300 es
+    const DISC = `#version 300 es
     precision highp float;
     in vec2 uv;
-    uniform sampler2D uWall, uGlass, uVisitor;
+    uniform highp sampler2D uMask;
     uniform float uBrightness;
     out vec4 colour;
     ${LIGHT}
     void main() {
       vec2 p = vec2(uv.x, 1.0 - uv.y);
-      vec3 wall = texture(uWall, p).rgb;
-      vec3 glass = texture(uGlass, p).rgb;
-      vec4 figure = texture(uVisitor, p);
-      vec2 delta = (p - uSun) * vec2(1.6, 1.0);
-      float d2 = dot(delta, delta);
-      float sun = 1.0 / (1.0 + 120.0 * d2);
-      vec3 direct = glass * glass * (1.45 + 5.0 * sun);
-      direct += vec3(1.0, 0.73, 0.34) * (0.24 * sun * sun + 1.6 * exp(-d2 * 1350.0));
-      vec3 rays = air(p);
-      float floorFade = 1.0 - smoothstep(0.79, 0.94, p.y);
-      vec3 c = wall * wall + uBrightness * direct + rays * floorFade;
-      c = mix(c, figure.rgb * figure.rgb, figure.a);
-      // Keep detail in the sun and dither the low end of the blue shadows.
+      vec2 q = local(p);
+      float d = length(q) - radius;
+      float edge = abs(d);
+      float aa = fwidth(d);
+      float outside = smoothstep(-aa, aa, d);
+      float m = texture(uMask, 0.5 + q/crop).r;
+      float hot = source(metric(p - uSun));
+      float hair = exp(-edge * min(540.0, 1.7/aa));
+      // Direct light on the bevel is deliberately excluded from the blur.
+      float rim = 10.0*m*m + hot*(29.0*hair + 1.7*exp(-62.0*edge) + 0.065*exp(-10.0*edge));
+      vec3 base = vec3(0.0006, 0.00074, 0.0013) * (0.5 + outside);
+      vec3 direct = vec3(1.0, 0.58, 0.27)*rim + vec3(0.041, 0.046, 0.056)*hair;
+      vec3 c = base + uBrightness * direct + air(p);
       vec3 mapped = sqrt(1.0 - exp(-uExposure * c));
       float grain = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584))));
-      float vignette = 1.0 - 0.78 * dot(p-0.5, p-0.5);
-      colour = vec4(mapped * vignette + (grain-0.5) * 0.012, 1.0);
+      colour = vec4(mapped + (grain-0.5) * 0.012, 1.0);
     }`;
 
     // --------------------------------------------------------------- dust
@@ -480,7 +383,7 @@
       gl_Position = vec4(mote.xy * vec2(2.0, -2.0) + vec2(-1.0, 1.0), 0.0, 1.0);
       gl_PointSize = max(1.5, mote.z * uScale);
       vec3 lit = air(mote.xy);
-      light = (1.0 - exp(-lit * uExposure * 5.0)) * mote.w;
+      light = (1.0 - exp(-lit * uExposure * 11.0)) * mote.w;
     }`;
     const DUST_FS = `#version 300 es
     precision highp float;
@@ -507,37 +410,39 @@
       for (const name of names) U[name] = gl.getUniformLocation(p, 'u' + name);
       return { p, U };
     }
-    const common = ['Blur', 'Sun', 'Bias', 'Haze', 'Gain', 'Exposure'];
-    const blur = program(VS, BLUR, ['Glass', 'Sun', 'Density', 'Decay', 'Samples', 'Focus']);
-    const room = program(VS, ROOM, [...common, 'Wall', 'Glass', 'Visitor', 'Brightness']);
+    const common = ['Aspect', 'Sun', 'Blur', 'Bias', 'Haze', 'Gain', 'Exposure'];
+    const mask = program(VS, MASK, ['Aspect', 'Sun', 'Rotation', 'Opening']);
+    const blur = program(VS, BLUR, ['Aspect', 'Sun', 'Mask', 'Density', 'Decay', 'Samples', 'Jitter']);
+    const disc = program(VS, DISC, [...common, 'Mask', 'Brightness']);
     const dust = program(DUST_VS, DUST_FS, [...common, 'Scale']);
 
-    // Fixed bindings: the stone, the mask, the visitor and the cached blur.
-    const target = gl.createFramebuffer();
-    for (let i = 0; i < 4; i++) {
-      gl.activeTexture(gl.TEXTURE0 + i);
+    function target(unit) {
+      const framebuffer = gl.createFramebuffer();
+      gl.activeTexture(gl.TEXTURE0 + unit);
       const texture = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      if (i === 3) {
-        gl.bindFramebuffer(gl.FRAMEBUFFER, target);
-        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      return { framebuffer, resize(w, h) {
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, null);
+      } };
     }
-    function upload(unit) {
-      gl.activeTexture(gl.TEXTURE0 + unit);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sheet);
-    }
+    const slots = target(0), rays = target(1);
+    const maskSize = 512;
+    slots.resize(maskSize, maskSize);
 
+    const TAU = 2*Math.PI;
     // Drift in a slow current. Each life starts at a fresh position and depth.
     const rand = Math.random;
     function grain(initial) {
       const life = 3 + rand()*6;
-      return { x: rand(), y: 0.06 + 0.76*rand(), z: 0.72 + 0.6*rand(),
+      return { x: rand(), y: rand(), z: 0.72 + 0.6*rand(),
         size: rand(), phase: rand()*TAU, age: initial ? life*rand() : 0, life };
     }
     const grains = Array.from({ length: 800 }, () => grain(true));
@@ -561,54 +466,62 @@
         a.y += dt*(0.005*a.size + s*0.018*Math.cos(10*a.x - 0.68*time + a.phase));
         points[4*i] = 0.5 + (a.x-0.5)*scale;
         points[4*i+1] = 0.45 + (a.y-0.45)*scale;
-        points[4*i+2] = (2.3 + 4.5*a.size)*scale;
+        points[4*i+2] = (2.1 + 5.8*a.size)*scale;
         points[4*i+3] = Math.min(1,t*12,(1-t)*3) * (0.62 + 0.25*Math.sin(a.phase+1.8*time));
       }
     }
 
     // ------------------------------------------------------------- drawing
-    // How tightly the sun's glow sits behind the glass: exp(-r² · FOCUS), r in picture heights.
-    const FOCUS = 110;
-    let sunX = X + 23, sunY = Y - 15;
-    let bw = 0, bh = 0, blurDirty = true, glassDirty = true;
-    let shafts = true, automatic = embed, time = 0;
-    function useLight(shader) {
+    const START = 2.38;
+    let time = 0, rotation = 0, angle = START, automatic = true;
+    let bw = 0, bh = 0, aspect = 1.6, shafts = true, jitter = true;
+    function use(shader) {
       gl.useProgram(shader.p);
       const u = shader.U;
-      gl.uniform1i(u.Blur, 3);
-      gl.uniform2f(u.Sun, sunX/1000, sunY/625);
-      gl.uniform1f(u.Bias, P.bias); gl.uniform1f(u.Haze, shafts ? P.haze : 0);
+      gl.uniform1f(u.Aspect, aspect);
+      gl.uniform2f(u.Sun, 0.54 + 0.181*Math.cos(angle)/aspect, 0.425 + 0.181*Math.sin(angle));
+      return u;
+    }
+    function useLight(shader) {
+      const u = use(shader);
+      gl.uniform1i(u.Blur, 1);
+      gl.uniform1f(u.Bias, P.bias); gl.uniform1f(u.Haze, shafts && P.ribs ? P.haze : 0);
       gl.uniform1f(u.Gain, 48 * P.weight * P.brightness);
       gl.uniform1f(u.Exposure, 2 ** P.exposure);
       return u;
     }
     function draw(dt = 0) {
       if (!bw) return;
-      if (glassDirty) glass();
-      if (blurDirty && shafts && P.haze > 0) {
-        gl.bindFramebuffer(gl.FRAMEBUFFER, target);
-        gl.viewport(0,0,bw,bh);
-        gl.useProgram(blur.p);
-        const u = blur.U;
-        gl.uniform1i(u.Glass, 1); gl.uniform2f(u.Sun, sunX/1000, sunY/625);
-        gl.uniform1i(u.Samples, P.samples); gl.uniform1f(u.Density, P.density/100);
-        gl.uniform1f(u.Decay, P.decay ** (48/P.samples));
-        gl.uniform1f(u.Focus, FOCUS);
+      const scatter = shafts && P.haze && P.weight && P.brightness && P.ribs;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, slots.framebuffer);
+      gl.viewport(0, 0, maskSize, maskSize);
+      const m = use(mask);
+      gl.uniform1f(m.Rotation, rotation);
+      gl.uniform1f(m.Opening, P.ribs/100);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      if (scatter) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, rays.framebuffer);
+        gl.viewport(0, 0, bw, bh);
+        const b = use(blur);
+        gl.uniform1i(b.Mask, 0);
+        gl.uniform1i(b.Samples, P.samples); gl.uniform1f(b.Density, P.density/100);
+        gl.uniform1f(b.Decay, P.decay ** (48/P.samples));
+        gl.uniform1i(b.Jitter, jitter ? 1 : 0);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-        blurDirty = false;
       }
-      gl.viewport(0,0,canvas.width,canvas.height);
-      const u = useLight(room);
-      gl.uniform1i(u.Wall, 0); gl.uniform1i(u.Glass, 1); gl.uniform1i(u.Visitor, 2);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      const u = useLight(disc);
+      gl.uniform1i(u.Mask, 0);
       gl.uniform1f(u.Brightness, P.brightness);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-      if (shafts && P.haze && P.dust && P.weight && P.brightness) {
+      if (scatter && P.dust) {
         drift(dt);
         gl.bindVertexArray(vao);
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, points, 0, 4*P.dust);
-        gl.uniform1f(useLight(dust).Scale, Math.max(0.66,canvas.height/625));
+        gl.uniform1f(useLight(dust).Scale, Math.max(0.68, canvas.height/540));
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
         gl.drawArrays(gl.POINTS, 0, P.dust);
         gl.disable(gl.BLEND); gl.bindVertexArray(null);
@@ -620,21 +533,28 @@
     function frame(now) {
       const dt = Math.max(0, Math.min((now-last)/1000, 0.05)); last = now;
       time += dt;
+      rotation = (rotation + dt*P.speed*TAU/360) % TAU;
       if (automatic) {
-        const phase = time * TAU/10;
-        sunX = X + 23*Math.cos(phase) + 45*Math.sin(phase);
-        sunY = Y - 15*Math.cos(phase) + 25*Math.sin(phase);
-        blurDirty = true;
+        const phase = time * TAU/12;
+        angle = START + 0.34*Math.sin(phase) + 0.065*Math.sin(2*phase);
       }
       draw(dt);
       raf = requestAnimationFrame(frame);
     }
-    function sync() {
+    function syncButtons() {
       playBtn.textContent = playing ? 'Pause' : 'Play';
       playBtn.setAttribute('aria-pressed', String(playing));
       shaftsBtn.textContent = shafts ? 'Shafts on' : 'Shafts off';
       shaftsBtn.setAttribute('aria-pressed', String(shafts));
-      const moving = automatic || (shafts && P.haze && P.weight && P.brightness && P.dust);
+      jitterBtn.textContent = jitter ? 'Jitter on' : 'Jitter off';
+      jitterBtn.setAttribute('aria-pressed', String(jitter));
+    }
+    function sync() {
+      syncButtons();
+      schedule();
+    }
+    function schedule() {
+      const moving = P.brightness && (automatic || (P.ribs && (P.speed || (shafts && P.haze && P.weight && P.dust))));
       if (!playing || parentPaused || document.hidden || !moving || !bw) {
         if (raf !== null) cancelAnimationFrame(raf);
         raf = null;
@@ -647,13 +567,9 @@
       if (raf === null) draw();
     }
     playBtn.onclick = () => { playing = !playing; sync(); };
-    shaftsBtn.onclick = () => { shafts = !shafts; refresh(); };
-    document.getElementById('reset').onclick = () => {
-      for (const k of KNOBS) { k.input.value = k.value; k.show(); }
-      sunX = X + 23; sunY = Y - 15;
-      automatic = embed; shafts = true; glassDirty = true;
-      refresh();
-    };
+    shaftsBtn.onclick = () => { shafts = !shafts; clearPreset(); refresh(); };
+    jitterBtn.onclick = () => { jitter = !jitter; clearPreset(); refresh(); };
+    document.getElementById('reset').onclick = () => reset(null);
     document.addEventListener('visibilitychange', sync);
     reduce.addEventListener('change', () => {
       if (reduce.matches) { playing = false; sync(); }
@@ -664,15 +580,15 @@
       parentPaused = e.data.fx === 'pause'; sync();
     });
 
-    function move(x, y) {
-      const k = Math.max(1, Math.hypot(x-X,y-Y) / (R-8));
-      sunX = X + (x-X)/k; sunY = Y + (y-Y)/k;
-      automatic = false; blurDirty = true;
+    function move(a) {
+      angle = a; automatic = false;
+      schedule();
       if (raf === null) draw();
     }
     function drag(e) {
       const r = demo.getBoundingClientRect();
-      move(1000*(e.clientX-r.left)/r.width, 625*(e.clientY-r.top)/r.height);
+      const x = e.clientX - r.left - 0.54*r.width, y = e.clientY - r.top - 0.425*r.height;
+      if (Math.hypot(x, y) > r.height*0.035) move(Math.atan2(y, x));
     }
     demo.addEventListener('pointerdown', e => {
       if (!e.isPrimary || e.button !== 0) return;
@@ -682,10 +598,9 @@
       if (demo.hasPointerCapture(e.pointerId)) drag(e);
     });
     demo.addEventListener('keydown', e => {
-      const dir = { ArrowUp:[0,-1], ArrowDown:[0,1], ArrowLeft:[-1,0], ArrowRight:[1,0] }[e.key];
-      if (!dir) return;
+      if (!['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'].includes(e.key)) return;
       e.preventDefault();
-      move(sunX+dir[0]*5, sunY+dir[1]*5);
+      move(angle + (e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1) * TAU/90);
     });
 
     function resize() {
@@ -695,13 +610,10 @@
       const w = Math.max(1, Math.round(r.width*dpr)), h = Math.max(1, Math.round(r.height*dpr));
       if (bw && canvas.width === w && canvas.height === h) return;
       canvas.width = w; canvas.height = h;
-      sheet.width = w; sheet.height = h;
-      g.scale(w/1000, h/625);
-      stone(); visitor();
-      bw = Math.min(w, 960); bh = Math.max(1, Math.round(bw*h/w));
-      gl.activeTexture(gl.TEXTURE3);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, bw, bh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-      glassDirty = true; draw(); sync();
+      aspect = w/h;
+      bw = Math.min(w, 800); bh = Math.max(1, Math.round(bw/aspect));
+      rays.resize(bw, bh);
+      draw(); sync();
     }
     new ResizeObserver(resize).observe(demo);
     window.addEventListener('resize', resize);

@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Heat shimmer – fx – Labs – Yanis</title>
+  <title>Heat shimmer – fx – Yanis</title>
   <meta name="description" content="The wobble you see over a hot road: light bent by moving pockets of warm air." />
   <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
@@ -24,16 +24,17 @@
 
     <p class="fx-kicker">fx 01 · Post-processing</p>
     <h1 class="fx-title">Heat shimmer</h1>
-    <p class="fx-def">The wobble you see above a hot road or a fire. Warm air bends light a&nbsp;little less than cool air, and because the warm air keeps rising and mixing, everything behind it jiggles.</p>
+    <p class="fx-def">The wobble you see above a&nbsp;hot road or a&nbsp;fire. As warm air rises and mixes with cooler air, it keeps changing the path light takes to&nbsp;your eyes.</p>
 
     <div class="fx-demo" id="demo">
       <p class="fx-showing" id="showing" aria-live="polite"></p>
-      <canvas id="gl" aria-label="A desert road at noon. Above the asphalt the distant city and poles wobble, and a strip of sky shows on the road near the horizon."></canvas>
-      <p class="fx-demo-note">Drag sideways to compare: left of the line is the scene with no hot air.</p>
+      <canvas id="gl" aria-label="A disc of thin amber lines hangs behind a glowing filament. The lines ripple just above it and reappear upside down below it."></canvas>
+      <p class="fx-demo-note">Drag to compare. The left side has no shimmer.</p>
     </div>
 
     <div class="fx-buttons">
       <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="effect" aria-pressed="true">Effect on</button>
       <button class="fx-button" type="button" id="reset">Reset knobs</button>
     </div>
 
@@ -45,18 +46,18 @@
         <div class="fx-verdict is-good">
           <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">4</span></p>
           <ol class="fx-tips">
-            <li><p><strong class="lead">Fine detail and straight edges.</strong> Poles, skylines, text on a&nbsp;sign, a&nbsp;grid. Straight lines are what make the bend visible.</p></li>
-            <li><p><strong class="lead">Tied to a&nbsp;source.</strong> Above a&nbsp;road, a&nbsp;flame, an&nbsp;exhaust, a&nbsp;hot card. Strong at the source, fading away from it.</p><button class="fx-try" type="button" data-preset="source">Show me</button></li>
-            <li><p><strong class="lead">Small and slow.</strong> 2–5&nbsp;px of&nbsp;push, large blobs, a&nbsp;lazy rise. Real shimmer is subtle.</p><button class="fx-try" type="button" data-preset="subtle">Show me</button></li>
-            <li><p><strong class="lead">A&nbsp;short burst.</strong> For a&nbsp;state change (“overheated”, a&nbsp;rocket firing), then gone.</p><button class="fx-try" type="button" data-preset="burst">Show me</button></li>
+            <li><p><strong class="lead">Fine detail and straight edges.</strong> Follow one line down the disc. The straight top gives you a&nbsp;reference for every bend at the bottom.</p></li>
+            <li><p><strong class="lead">Tied to a&nbsp;source.</strong> Keep the strongest bend just above the filament. Let the air settle within a&nbsp;short distance.</p><button class="fx-try" type="button" data-preset="source">Show me</button></li>
+            <li><p><strong class="lead">Small and slow.</strong> Start with 2–5&nbsp;px of&nbsp;push, large pockets and a&nbsp;lazy rise. You should still be able to follow a&nbsp;single line.</p><button class="fx-try" type="button" data-preset="subtle">Show me</button></li>
+            <li><p><strong class="lead">A&nbsp;short burst.</strong> When something overheats, bring the shimmer in quickly and let it die away. Leave a&nbsp;beat of still air.</p><button class="fx-try" type="button" data-preset="burst">Show me</button></li>
           </ol>
         </div>
         <div class="fx-verdict is-bad">
           <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">4</span></p>
           <ol class="fx-tips">
-            <li><p><strong class="lead">Flat colour or soft gradients.</strong> Nothing to bend, so it’s either invisible or just looks like noise. Watch the plain sky in the demo: it never moves.</p></li>
-            <li><p><strong class="lead">Over text someone has to&nbsp;read.</strong> The sign by the road is the test: if you have to squint, it’s too much.</p><button class="fx-try" type="button" data-preset="text">Show me</button></li>
-            <li><p><strong class="lead">Same strength everywhere.</strong> With no falloff it reads as a&nbsp;bumpy glass filter, not hot air.</p><button class="fx-try" type="button" data-preset="flat">Show me</button></li>
+            <li><p><strong class="lead">Flat colour or soft gradients.</strong> A&nbsp;shift of a&nbsp;few pixels barely changes the colour. Compare the dark space beside the disc with the lines inside it.</p></li>
+            <li><p><strong class="lead">Too much push.</strong> When neighbouring lines fold over each other, the disc looks torn. On small type, that same bend can swallow a&nbsp;letter.</p><button class="fx-try" type="button" data-preset="tear">Show me</button></li>
+            <li><p><strong class="lead">Same strength everywhere.</strong> If the top of the disc shakes as much as the bottom, it looks like you’re peering through bumpy glass.</p><button class="fx-try" type="button" data-preset="flat">Show me</button></li>
             <li><p><strong class="lead">Fast and small-scale.</strong> It turns into water or a&nbsp;broken TV. Full-screen and always on, it can make people queasy, so honour reduced&nbsp;motion.</p><button class="fx-try" type="button" data-preset="fizz">Show me</button></li>
           </ol>
         </div>
@@ -68,36 +69,40 @@
       <ol class="fx-steps">
         <li class="fx-step">
           <h3 class="fx-step-h">Simplest version</h3>
-          <p>Light travels a&nbsp;little faster through thin air than through dense air, so when it crosses from one to the other it bends. Hot air is thinner than cool air.</p>
+          <p>Hot air is thinner than cool air at the same pressure. Light travels a&nbsp;little faster through the thinner air. When it crosses from one to the other at an&nbsp;angle, it bends.</p>
         </li>
         <li class="fx-step">
           <h3 class="fx-step-h">Why it wobbles</h3>
-          <p>Over a&nbsp;hot road the air isn’t one smooth layer. Warm pockets break off and rise, cooler air falls in, and every pocket bends the light by a&nbsp;slightly different amount. The pockets keep moving, so the bend keeps changing, and what you see through them shakes.</p>
+          <p>Above a&nbsp;hot filament the air isn’t one smooth layer. Warm pockets break off and rise, cooler air falls in, and every pocket bends the light by a&nbsp;slightly different amount. The pockets keep moving, so the bend keeps changing, and what you see through them shakes.</p>
         </li>
         <li class="fx-step">
           <h3 class="fx-step-h">The numbers</h3>
-          <p>How strongly air bends light is its refractive index <span class="tex">n</span>. For a&nbsp;gas, how far <span class="tex">n</span> sits above 1 grows in step with density <span class="tex">\rho</span> (the Gladstone–Dale relation). Density falls as temperature <span class="tex">T</span> rises (ideal gas law). Put together:</p>
+          <p>The refractive index <span class="tex">n</span> tells you how much light slows down. For air, the amount above 1 is roughly proportional to density <span class="tex">\rho</span>. Treat the air as an&nbsp;ideal gas and you can see where temperature comes&nbsp;in.</p>
           <div class="fx-eqs">
             <div class="fx-eq"><div class="tex-d">n - 1 = K\,\rho</div><p>Gladstone–Dale. <span class="tex">K</span> depends on the gas and the colour of light.</p></div>
-            <div class="fx-eq"><div class="tex-d">\rho = \frac{P\,M}{R\,T}</div><p>Ideal gas: hotter (bigger <span class="tex">T</span>) means thinner (smaller <span class="tex">\rho</span>).</p></div>
-            <div class="fx-eq is-result"><div class="tex-d">n - 1 \;\propto\; \frac{P}{T}</div><p>So hotter air bends light <strong>less</strong>.</p></div>
+            <div class="fx-eq"><div class="tex-d">\rho = \frac{P\,M}{R\,T}</div><p><span class="tex">P</span> is pressure, <span class="tex">M</span> molar mass, <span class="tex">R</span> the gas constant and <span class="tex">T</span> temperature in&nbsp;kelvin.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">n - 1 \;\propto\; \frac{P}{T}</div><p>At the same pressure, hotter air has a&nbsp;<strong>lower refractive index</strong>.</p></div>
           </div>
-          <p>A ray bends toward the side with the higher <span class="tex">n</span>, which is the cooler, denser air. Right above the asphalt the air is hottest, so rays heading down at the road curve back up. That’s the strip of sky you see “on” the road near the horizon, the <strong>inferior mirage</strong>. It looks like a&nbsp;puddle because it’s a&nbsp;picture of the sky.</p>
+          <p>It’s the <strong>change</strong> in <span class="tex">n</span> across a&nbsp;ray’s path that bends it. The ray curves towards the higher <span class="tex">n</span>, on the cooler side.</p>
         </li>
         <li class="fx-step">
           <h3 class="fx-step-h">Why the distance matters</h3>
-          <p>A ray from the horizon crosses a&nbsp;long stretch of hot air and picks up many small bends; a&nbsp;ray from the road at your feet crosses very little. So the far city wobbles a&nbsp;lot and the near road barely moves. The demo copies that by peaking the effect at the horizon.</p>
+          <p>Look across a&nbsp;hot road and light can travel a&nbsp;long way through the heated layer. Even a&nbsp;gentle curve can turn a&nbsp;ray from the sky back up towards your eyes. You see sky below the horizon, like a&nbsp;puddle. That’s an&nbsp;<strong>inferior mirage</strong>. You can get the wobble without the upside-down image. Turn Mirage down to&nbsp;zero to see it.</p>
         </li>
         <li class="fx-step">
           <h3 class="fx-step-h">What the demo actually computes</h3>
-          <p>It doesn’t trace rays. It does what games do: for each pixel, read the scene from a&nbsp;slightly shifted spot. The shift comes from smooth noise that scrolls upward (the rising air) and slowly changes shape (the mixing). This is an&nbsp;art model, not a&nbsp;simulation.</p>
+          <p>This is an&nbsp;art model. For each pixel, read the colour from a&nbsp;slightly different spot. Moving noise tells you how far to shift and in which direction. A&nbsp;mask keeps the bend close to the filament.</p>
           <div class="fx-eqs">
-            <div class="fx-eq"><div class="tex-d">\vec o(x,y,t) = \knob{amp}{A}\cdot \operatorname{mask}(y)\cdot\Big(\operatorname{fbm}\big(x\knob{freq}{f},\ (y-\knob{rise}{v}\,t)\,2.2\knob{freq}{f},\ \knob{boil}{b}\,t\big) - \tfrac12\Big)</div><p>How far each pixel gets pushed, and which way.</p></div>
-            <div class="fx-eq"><div class="tex-d">\operatorname{colour}(x,y) = \operatorname{scene}\big((x,y) + \vec o\,\big)</div><p>Read the picture from the pushed spot.</p></div>
+            <div class="fx-eq"><div class="tex-d">s=\frac{\knob{freq}{f}}{100},\quad q=(s x,\,2.2s(y-\knob{rise}{v}t),\,\knob{boil}{b}t)</div><p>Measure <span class="tex">x,y</span> in pixels from the middle of the filament, with <span class="tex">y</span> pointing up. The factor 2.2 makes the pockets wider than they are tall. The third coordinate changes their shape. This assumes steady speeds. When you move a&nbsp;slider, the demo adds up the travel frame by&nbsp;frame.</p></div>
+            <div class="fx-eq"><div class="tex-d">h=H\,\frac{\knob{layer}{L}}{100}</div><p>Turn a&nbsp;percentage of the frame height <span class="tex">H</span> into the height of the hot layer in&nbsp;pixels.</p></div>
+            <div class="fx-eq"><div class="tex-d">\vec o=\knob{amp}{A}\,m\,\operatorname{fbm}_{\knob{oct}{N}}(q)</div><p>Scale the two noise values by the amplitude and the local strength <span class="tex">m</span>. One shifts the picture sideways, the other up or&nbsp;down. The burst preset briefly pulses the amplitude from zero to its slider value and back.</p></div>
+            <div class="fx-eq"><div class="tex-d">C=\operatorname{disc}\big((x,y)+\vec o\big)</div><p>Above the filament, draw the disc at the shifted coordinates. The filament itself stays straight.</p></div>
+            <div class="fx-eq"><div class="tex-d">C=\knob{mirage}{M_r}\,w\,\operatorname{disc}(x+1.6o_x,\,-2.4y+o_y)</div><p>Below it, flip and compress the image, give it more sideways wobble and fade it out. Add the filament’s light last on both sides.</p></div>
           </div>
           <dl class="fx-where">
-            <div><dt class="tex">\operatorname{fbm}</dt><dd>Fractal noise: <button class="fx-var" type="button" data-knob="oct">N</button> layers (“octaves”), each twice as fine and half as strong.</dd></div>
-            <div><dt class="tex">\operatorname{mask}</dt><dd>1 at the horizon, fading up through the <button class="fx-var" type="button" data-knob="layer">hot layer</button> and down toward you.</dd></div>
+            <div><dt class="tex">\operatorname{fbm}</dt><dd>Fractal noise. Take the weighted average of <button class="fx-var" type="button" data-knob="oct">N</button> layers of smooth noise between −1 and 1, each twice as fine and half as strong.</dd></div>
+            <div><dt class="tex">m</dt><dd>Strongest at the moving hot spot. The bend fades smoothly towards the ends of the filament and reaches zero at the top of the <button class="fx-var" type="button" data-knob="layer">hot layer</button>, <span class="tex">y=h</span>. The “Same strength” preset sets <span class="tex">m=1</span> everywhere.</dd></div>
+            <div><dt class="tex">w</dt><dd>The <button class="fx-var" type="button" data-knob="mirage">mirage</button> and its wobble fade out within 14% of the frame height below the filament.</dd></div>
             <div><dt>Knobs</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="amp">A amplitude</button><button class="fx-var" type="button" data-knob="freq">f frequency</button><button class="fx-var" type="button" data-knob="rise">v rise speed</button><button class="fx-var" type="button" data-knob="boil">b boil</button></dd></div>
           </dl>
         </li>
@@ -110,32 +115,49 @@
         <li><a href="https://en.wikipedia.org/wiki/Atmospheric_refraction" target="_blank" rel="noopener">Atmospheric refraction</a><span class="fx-src-host">wikipedia.org</span><p>Refraction by temperature gradients, mirages, and turbulence (“shimmer”).</p></li>
         <li><a href="https://arxiv.org/pdf/2204.02603" target="_blank" rel="noopener">Short review on the refractive index of air</a><span class="fx-src-host">arXiv 2204.02603</span><p>How <span class="tex">n</span> depends on temperature, pressure and humidity.</p></li>
         <li><a href="https://www.montana.edu/jshaw/documents/Visibleinvisible%20mirages%20-%20Vollmer%20et%20al%20-%20AO%202015.pdf" target="_blank" rel="noopener">Vollmer et&nbsp;al., Visible and invisible mirages</a><span class="fx-src-host">Applied Optics 2015</span><p>Inferior mirages over heated surfaces.</p></li>
-        <li><a href="https://arxiv.org/pdf/2603.02048" target="_blank" rel="noopener">Volumetric simulation and rendering of heat-induced optical turbulence</a><span class="fx-src-host">arXiv 2603.02048</span><p>The real ray-traced version, for comparison with this screen-space trick.</p></li>
-        <li><a href="https://iquilezles.org/articles/fbm/" target="_blank" rel="noopener">Inigo Quilez, fBM</a><span class="fx-src-host">iquilezles.org</span><p>The fractal noise used for the offsets.</p></li>
+        <li><a href="https://arxiv.org/pdf/2603.02048" target="_blank" rel="noopener">Volumetric simulation and rendering of heat-induced optical turbulence</a><span class="fx-src-host">arXiv 2603.02048</span><p>Yuan et&nbsp;al. model rising plumes and trace light through them in&nbsp;3D.</p></li>
+        <li><a href="https://thebookofshaders.com/13/" target="_blank" rel="noopener">The Book of Shaders, Fractal Brownian Motion</a><span class="fx-src-host">thebookofshaders.com</span><p>The fractal noise used for the offsets.</p></li>
       </ol>
     </section>
   </main>
 
   <script>
+  /* <!--
+    Anticipation: absent on purpose, rising air has no windup.
+    Attack and recovery: present, the burst heats quickly and cools slowly.
+    Z axis: absent on purpose, a fixed viewpoint keeps the lines comparable.
+    Material change: present, the hot air displaces the actual light pattern.
+    Secondary motion: present, finer eddies travel with the main bend and dissolve.
+    Falloff: present, the bend dies away above the filament and towards its ends.
+    Size: n/a, there are no moving solid objects.
+    Alive: present, two channels of evolving noise drive the offsets each frame.
+    Impact: n/a, no collisions.
+  --> */
   (() => {
     // ---------------------------------------------------------------- knobs
     const KNOBS = [
-      { id: 'amp',    sym: 'A', label: 'Amplitude',       min: 0,   max: 14,  step: 0.1,  value: 4,   unit: ' px',
-        does: 'How far pixels get pushed. The single biggest lever.', cause: 'Temperature difference between the hot and cool pockets.' },
+      { id: 'amp',    sym: 'A', label: 'Amplitude',       min: 0,   max: 14,  step: 0.1,  value: 5,   unit: ' px',
+        does: 'Maximum shift along each axis above the filament.', cause: 'Temperature difference between the hot and cool pockets.' },
       { id: 'freq',   sym: 'f', label: 'Frequency',       min: 0.4, max: 8,   step: 0.1,  value: 2.2, unit: ' / 100 px',
         does: 'Size of the wobbles. Low is big lazy blobs, high is fine fizz.', cause: 'Size of the warm pockets (turbulence scale).' },
       { id: 'rise',   sym: 'v', label: 'Rise speed',      min: 0,   max: 200, step: 1,    value: 55,  unit: ' px/s',
         does: 'How fast the pattern climbs.', cause: 'Buoyancy: hotter air rises faster. Wind would push it sideways.' },
       { id: 'boil',   sym: 'b', label: 'Boil',            min: 0,   max: 2,   step: 0.05, value: 0.5, unit: '',
-        does: 'How fast the pattern changes shape while it rises.', cause: 'How quickly the pockets mix and break up.' },
-      { id: 'layer',  sym: '',  label: 'Hot layer',       min: 2,   max: 60,  step: 1,    value: 8,   unit: ' %',
-        does: 'How high above the horizon the wobble reaches.', cause: 'Thickness of the heated air near the ground.' },
+        does: 'How fast the pattern changes shape and the hot spot moves.', cause: 'How quickly the pockets mix and break up.' },
+      { id: 'layer',  sym: 'L',  label: 'Hot layer',       min: 2,   max: 60,  step: 1,    value: 46,  unit: ' %',
+        does: 'How far the wobble reaches above the filament.', cause: 'How far the air rises before it mixes and cools.' },
       { id: 'oct',    sym: 'N', label: 'Detail (octaves)', min: 1,  max: 6,   step: 1,    value: 4,   unit: '',
-        does: '1 is smooth and rubbery; 5–6 adds small ripples on the big ones.', cause: 'Turbulence has eddies inside eddies.' },
-      { id: 'mirage', sym: '',  label: 'Mirage',          min: 0,   max: 1,   step: 0.01, value: 0.6, unit: '',
-        does: 'How strongly the sky shows on the road near the horizon.', cause: 'How much hotter the surface is than the air above it.' },
+        does: '1 is smooth and rubbery. At 5–6, fine ripples ride on the big ones.', cause: 'Turbulence has eddies inside eddies.' },
+      { id: 'mirage', sym: 'Mᵣ',  label: 'Mirage',          min: 0,   max: 1,   step: 0.01, value: 0.38, unit: '',
+        does: 'Brightness of the inverted image under the filament.', cause: 'A steep temperature gradient can turn light back upwards.' },
     ];
-    const P = { flat: 0 };
+    const P = {};
+    const demo = document.getElementById('demo');
+    const embed = document.documentElement.classList.contains('fx-embed');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const playBtn = document.getElementById('play');
+    const effectBtn = document.getElementById('effect');
+    let playing = !reduced.matches, enabled = true, split = 0;
     const knobsEl = document.getElementById('knobs');
     const showing = document.getElementById('showing');
     let preset = null;
@@ -147,237 +169,279 @@
       row.innerHTML = `<span>${k.label}${k.sym ? ` <i class="fx-sym">${k.sym}</i>` : ''}</span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}"><small class="fx-knob-why"><b>${k.does}</b> Real world: ${k.cause}</small>`;
       const input = row.querySelector('input'), out = row.querySelector('output');
       const show = () => { P[k.id] = +input.value; out.textContent = (+input.value).toString() + k.unit; };
-      input.addEventListener('input', () => { show(); clearPreset(); }); show();
+      input.addEventListener('input', () => { show(); clearPreset(); compare(true); draw(); }); show();
       k.input = input; k.show = show;
       knobsEl.append(row);
     }
     const K = Object.fromEntries(KNOBS.map((k) => [k.id, k]));
     const setKnob = (id, v) => { K[id].input.value = v; K[id].show(); };
-    let burst = null;
-    function clearPreset() {
-      preset = null; P.flat = 0; burst = null; showing.textContent = ''; showing.className = 'fx-showing';
-      document.querySelectorAll('.fx-try[aria-pressed="true"]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
-    }
-    // "Show me": each preset puts the demo in the state a tip talks about.
+    // "Show me" always starts from the same controls, even after a comparison.
     const PRESETS = {
-      source: { good: true, label: 'Tied to a source: strong at the horizon, fading up and toward you', knobs: { amp: 5, freq: 2.2, rise: 55, boil: 0.5, layer: 8, oct: 4 } },
-      subtle: { good: true, label: 'Small and slow', knobs: { amp: 3, freq: 1.4, rise: 30, boil: 0.35, layer: 10, oct: 3 } },
-      burst:  { good: true, label: 'A short burst', knobs: { freq: 2.2, rise: 80, boil: 0.8, layer: 14, oct: 4 }, burst: true },
-      text:   { good: false, label: 'Over text: try reading the sign', knobs: { amp: 9, freq: 4, rise: 90, boil: 0.9, layer: 30, oct: 5 } },
-      flat:   { good: false, label: 'Same strength everywhere', knobs: { amp: 6, freq: 2.2, rise: 55, boil: 0.5, oct: 4 }, flat: 1 },
-      fizz:   { good: false, label: 'Fast and small-scale', knobs: { amp: 6, freq: 7.5, rise: 190, boil: 1.8, layer: 20, oct: 6 } },
+      source: { good: true, label: 'Tied to the filament', knobs: { layer: 23, mirage: 0 } },
+      subtle: { good: true, label: 'Small and slow', knobs: { amp: 3, freq: 1.4, rise: 30, boil: 0.35, oct: 3 } },
+      burst:  { good: true, label: 'A short burst', knobs: { amp: 8, rise: 80, boil: 0.8, mirage: 0 } },
+      tear:   { good: false, label: 'Too much push', knobs: { amp: 14, freq: 4.5, layer: 56, oct: 5 } },
+      flat:   { good: false, label: 'Same strength everywhere', knobs: { amp: 6 } },
+      fizz:   { good: false, label: 'Fast and small-scale', knobs: { amp: 6, freq: 7.5, rise: 190, boil: 1.8, oct: 6 } },
     };
-    document.querySelectorAll('.fx-try').forEach((btn) => btn.addEventListener('click', () => {
-      const id = btn.dataset.preset, pr = PRESETS[id];
-      if (preset === id) { clearPreset(); for (const k of KNOBS) setKnob(k.id, k.value); return; }
-      clearPreset();
-      for (const k of KNOBS) setKnob(k.id, k.value);
-      for (const [kid, v] of Object.entries(pr.knobs)) setKnob(kid, v);
-      P.flat = pr.flat || 0;
-      if (pr.burst) { setKnob('amp', 0); burst = performance.now(); }
-      preset = id; btn.setAttribute('aria-pressed', 'true');
-      showing.textContent = pr.label;
-      showing.className = 'fx-showing is-on ' + (pr.good ? 'is-good' : 'is-bad');
-      window.fxReveal && window.fxReveal(document.getElementById('demo'));
-    }));
-    document.getElementById('reset').onclick = () => { clearPreset(); for (const k of KNOBS) { k.input.value = k.value; k.show(); } };
-
-    // ---------------------------------------------------------------- scene
-    // Painted once per resize into a 2D canvas, then used as a texture. Lots
-    // of thin verticals and a sign with text, because distortion only shows
-    // on edges.
-    const HORIZON = 0.56; // from the top
-    function paintScene(w, h, dpr) {
-      const c = document.createElement('canvas');
-      c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
-      const g = c.getContext('2d'); g.scale(dpr, dpr);
-      const hy = h * HORIZON, vx = w * 0.5;
-
-      let sky = g.createLinearGradient(0, 0, 0, hy);
-      sky.addColorStop(0, '#6fa3d6'); sky.addColorStop(0.7, '#b8d2e6'); sky.addColorStop(1, '#efe4cf');
-      g.fillStyle = sky; g.fillRect(0, 0, w, hy + 1);
-
-      g.fillStyle = 'rgba(255,248,225,0.9)';
-      g.beginPath(); g.arc(w * 0.82, h * 0.12, h * 0.045, 0, 7); g.fill();
-
-      // far mountains
-      g.fillStyle = '#9fb0bf';
-      g.beginPath(); g.moveTo(0, hy);
-      for (let x = 0; x <= w; x += 4) g.lineTo(x, hy - h * (0.05 + 0.03 * Math.sin(x / w * 7.1) + 0.02 * Math.sin(x / w * 17.3 + 1)));
-      g.lineTo(w, hy); g.fill();
-
-      // skyline
-      let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-      for (let x = w * 0.18; x < w * 0.7;) {
-        const bw = w * (0.012 + rnd() * 0.022), bh = h * (0.03 + rnd() * 0.11);
-        g.fillStyle = `hsl(215 12% ${32 + rnd() * 14}%)`;
-        g.fillRect(x, hy - bh, bw, bh);
-        g.fillStyle = 'rgba(255,240,200,0.55)';
-        for (let wy = hy - bh + 3; wy < hy - 3; wy += 4) for (let wx = x + 2; wx < x + bw - 2; wx += 3.5) if (rnd() > 0.55) g.fillRect(wx, wy, 1.4, 1.6);
-        x += bw + w * 0.002;
-      }
-      // radio mast
-      g.strokeStyle = '#3c4650'; g.lineWidth = 1.2;
-      g.beginPath(); g.moveTo(w * 0.63, hy); g.lineTo(w * 0.63, hy - h * 0.24); g.stroke();
-      g.fillStyle = '#e8443a'; g.beginPath(); g.arc(w * 0.63, hy - h * 0.24, 2, 0, 7); g.fill();
-
-      // ground
-      let sand = g.createLinearGradient(0, hy, 0, h);
-      sand.addColorStop(0, '#dcc6a0'); sand.addColorStop(1, '#a98455');
-      g.fillStyle = sand; g.fillRect(0, hy, w, h - hy);
-
-      // road
-      const half = (y) => w * 0.006 + (y - hy) / (h - hy) * w * 0.48;
-      g.fillStyle = '#45433f';
-      g.beginPath(); g.moveTo(vx - half(hy), hy); g.lineTo(vx + half(hy), hy); g.lineTo(vx + half(h), h); g.lineTo(vx - half(h), h); g.fill();
-      g.strokeStyle = 'rgba(240,238,230,0.85)';
-      for (const s of [-1, 1]) { g.lineWidth = 2; g.beginPath(); g.moveTo(vx + s * half(hy) * 0.92, hy); g.lineTo(vx + s * half(h) * 0.92, h); g.stroke(); }
-      // centre dashes in perspective
-      g.fillStyle = '#f2c23a';
-      for (let i = 0; i < 40; i++) {
-        const z0 = 1 / (1 + i * 0.55), z1 = 1 / (1 + (i + 0.5) * 0.55);
-        const y0 = hy + (h - hy) * z0, y1 = hy + (h - hy) * z1;
-        const hw0 = (y0 - hy) / (h - hy) * w * 0.006 + 0.3, hw1 = (y1 - hy) / (h - hy) * w * 0.006 + 0.3;
-        g.beginPath(); g.moveTo(vx - hw0, y0); g.lineTo(vx + hw0, y0); g.lineTo(vx + hw1, y1); g.lineTo(vx - hw1, y1); g.fill();
-      }
-      // telephone poles, right side
-      g.strokeStyle = '#3a2f26';
-      const tops = [];
-      for (let i = 0; i < 14; i++) {
-        const z = 1 / (1 + i * 0.6);
-        const base = hy + (h - hy) * z, x = vx + half(base) * 1.25, ph = (base - hy) * 1.9 + 3;
-        g.lineWidth = Math.max(0.8, 5 * z);
-        g.beginPath(); g.moveTo(x, base); g.lineTo(x, base - ph); g.stroke();
-        g.beginPath(); g.moveTo(x - ph * 0.12, base - ph * 0.92); g.lineTo(x + ph * 0.12, base - ph * 0.92); g.stroke();
-        tops.push([x, base - ph * 0.92]);
-      }
-      g.lineWidth = 0.8; g.strokeStyle = 'rgba(40,32,26,0.7)';
-      g.beginPath(); tops.forEach(([x, y], i) => i ? g.lineTo(x, y + 2) : g.moveTo(x, y + 2)); g.stroke();
-
-      // sign
-      const sx = w * 0.27, sy = hy + (h - hy) * 0.16, sw = w * 0.1, sh = sw * 0.42;
-      g.fillStyle = '#5b5b5b'; g.fillRect(sx + sw * 0.2, sy, 2, (h - hy) * 0.1); g.fillRect(sx + sw * 0.78, sy, 2, (h - hy) * 0.1);
-      g.fillStyle = '#1f6e43'; g.fillRect(sx, sy - sh, sw, sh);
-      g.strokeStyle = '#f4f4f0'; g.lineWidth = 1; g.strokeRect(sx + 2, sy - sh + 2, sw - 4, sh - 4);
-      g.fillStyle = '#f4f4f0'; g.font = `600 ${sh * 0.3}px Inter, system-ui, sans-serif`; g.textAlign = 'center';
-      g.fillText('MIRAGE', sx + sw / 2, sy - sh * 0.55); g.fillText('12 km', sx + sw / 2, sy - sh * 0.18);
-      return c;
+    let burstAge = 0;
+    function compare(on) {
+      enabled = on;
+      split = 0;
+      effectBtn.setAttribute('aria-pressed', String(on));
+      effectBtn.textContent = on ? 'Effect on' : 'Effect off';
     }
+    function clearPreset() {
+      preset = null;
+      showing.textContent = '';
+      showing.className = 'fx-showing';
+      document.querySelectorAll('.fx-try[aria-pressed="true"]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    }
+    function reset() {
+      clearPreset();
+      compare(true);
+      for (const k of KNOBS) setKnob(k.id, k.value);
+    }
+    document.querySelectorAll('.fx-try').forEach(btn => btn.addEventListener('click', () => {
+      const id = btn.dataset.preset, pr = PRESETS[id];
+      const active = preset === id;
+      reset();
+      if (!active) {
+        for (const [kid, v] of Object.entries(pr.knobs)) setKnob(kid, v);
+        preset = id;
+        burstAge = playing ? 0 : 0.16;
+        btn.setAttribute('aria-pressed', 'true');
+        showing.textContent = pr.label;
+        showing.className = 'fx-showing is-on ' + (pr.good ? 'is-good' : 'is-bad');
+      }
+      draw();
+      window.fxReveal && window.fxReveal(demo);
+    }));
+    document.getElementById('reset').onclick = () => { reset(); draw(); };
+    effectBtn.onclick = () => { compare(!enabled); draw(); };
 
-    // ---------------------------------------------------------------- GL
+    // WebGL2 keeps the per-pixel refraction and antialiased lines in one pass.
     const canvas = document.getElementById('gl');
-    const gl = canvas.getContext('webgl2', { antialias: false, premultipliedAlpha: false });
-    const demo = document.getElementById('demo');
-    if (!gl) { demo.querySelector('.fx-demo-note').textContent = 'This demo needs WebGL2.'; return; }
+    const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false });
+    if (!gl) {
+      demo.querySelector('.fx-demo-note').textContent = 'This demo needs WebGL2.';
+      document.querySelectorAll('.fx-button, .fx-try, .fx-knob input').forEach(el => { el.disabled = true; });
+      return;
+    }
 
     const VS = `#version 300 es
-    in vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }`;
+    in vec2 p;
+    void main() { gl_Position = vec4(p, 0., 1.); }`;
     const FS = `#version 300 es
     precision highp float;
-    uniform sampler2D uScene;
-    uniform vec2 uRes; uniform float uDpr, uT, uAmp, uFreq, uRise, uBoil, uLayer, uOct, uMirage, uSplit, uHorizon, uFlat;
+    uniform highp sampler3D uNoise;
+    uniform vec2 uRes, uScale, uPhase;
+    uniform float uAmp, uFreq, uLayer, uMirage, uSplit, uHot, uBurst;
+    uniform int uOct;
+    uniform bool uFlat;
     out vec4 o;
-    float hash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-    float vnoise(vec3 x){
-      vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
-      return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
-                 mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
-    }
-    float fbm(vec3 p){
-      float s = 0.0, a = 0.5, n = 0.0;
-      for (int i = 0; i < 6; i++) { if (float(i) >= uOct) break; s += a * vnoise(p); n += a; p = p * 2.03 + vec3(1.7, 9.2, 3.1); a *= 0.5; }
-      return s / n; // 0..1
-    }
-    vec2 shimmer(vec2 px){
-      float hy = uRes.y * (1.0 - uHorizon);            // horizon, y up, css px
-      float d = (px.y - hy) / uRes.y;                   // >0 above horizon
-      float m = d > 0.0 ? exp(-pow(d / max(uLayer, 0.001), 2.0)) : 1.0 / pow(1.0 - d * 30.0, 2.0);
-      m = mix(m, 1.0, uFlat);
-      vec3 q = vec3(px.x * uFreq / 100.0, (px.y - uRise * uT) * uFreq / 100.0 * 2.2, uBoil * uT);
-      vec2 n = vec2(fbm(q), fbm(q + vec3(31.4, 7.1, 2.0))) - 0.5;
-      return n * 2.0 * uAmp * m;
-    }
-    void main(){
-      vec2 px = gl_FragCoord.xy / uDpr;
-      vec2 raw = px;
-      vec2 off = shimmer(px);
-      vec2 s = px + off;
-      vec3 col = texture(uScene, s / uRes).rgb;
 
-      // inferior mirage: just below the horizon, the hot surface shows a
-      // flipped, wobbling copy of what's above it.
-      float hy = uRes.y * (1.0 - uHorizon);
-      float band = uRes.y * 0.035;
-      float below = hy - s.y;
-      if (below > 0.0 && below < band) {
-        vec2 r = vec2(s.x + off.x * 1.5, hy + below * 1.4);
-        float w = uMirage * (1.0 - below / band);
-        w *= 0.75 + 0.5 * (fbm(vec3(px.x * 0.05, uT * uBoil * 2.0, 4.0)) - 0.5);
-        col = mix(col, texture(uScene, r / uRes).rgb * 1.04, clamp(w, 0.0, 1.0));
+    // Smoothly interpolate the eight neighbours of each random pair in hardware.
+    vec2 fbm(vec3 p) {
+      vec2 sum = vec2(0.);
+      float weight = 1., total = 0.;
+      for (int i = 0; i < 6; ++i) {
+        if (i >= uOct) break;
+        vec3 f = fract(p);
+        vec3 uv = (floor(p) + f*f*(3. - 2.*f) + 0.5) / 64.;
+        sum += weight * textureLod(uNoise, uv, 0.).rg;
+        total += weight;
+        p = 2. * p + vec3(1.7, 9.2, 3.1);
+        weight *= 0.5;
+      }
+      return 2. * sum / total - 1.;
+    }
+
+    float bell(float x) { return exp(-x*x); }
+
+    // A circular aperture cuts across closely spaced vertical strips of light.
+    vec3 disc(vec2 p) {
+      vec2 r = p / uRes.y - vec2(0., 0.265);
+      float d = length(r) - 0.346;
+      float aa = 0.65 / (uRes.y * uScale.y);
+      float inside = 1. - smoothstep(-aa, aa, d);
+      float pitch = max(5.4, uRes.y * 0.018);
+      float phase = 6.2831853 * p.x / pitch;
+      float rib = 0.5 + 0.5 * cos(phase);
+      float peak = rib * rib * rib;
+      float light = 0.09 + 0.29 * rib + 0.62 * peak;
+      float top = smoothstep(-0.23, 0.36, r.y - 0.3*r.x);
+      vec3 tint = mix(vec3(1., 0.245, 0.035), vec3(1., 0.91, 0.73), top);
+      float rim = exp(-abs(d)*190.);
+      float haze = exp(-max(d, 0.) * 14.);
+      vec3 col = tint * (inside * light * 0.9 + rim * 0.33);
+      col += vec3(0.125, 0.036, 0.014) * haze;
+      return col;
+    }
+
+    void main() {
+      vec2 px = gl_FragCoord.xy / uScale;
+      vec2 p = px - uRes * vec2(0.5, 0.295);
+      vec2 r = p / uRes.y;
+      float y = abs(r.y);
+      float spot = bell((r.x - uHot) / 0.17);
+      float wire = 1. - smoothstep(0.32, 0.71, abs(r.x));
+      float w = 1. - smoothstep(0., 0.14, y);
+      float fade = p.y >= 0. ? 1. - smoothstep(0., uLayer, y) : w;
+      float m = uFlat ? 1. : fade * wire * (0.74 + 0.26 * spot);
+      bool on = px.x >= uSplit;
+      vec2 off = vec2(0.);
+      if (on && m > 0. && uAmp > 0.) {
+        vec3 q = vec3(vec2(p.x, 2.2 * (p.y - uPhase.x)) * (uFreq / 100.), uPhase.y);
+        off = uAmp * m * fbm(q);
       }
 
-      if (px.x < uSplit) col = texture(uScene, raw / uRes).rgb;
-      float line = 1.0 - smoothstep(0.0, 1.2, abs(px.x - uSplit));
-      col = mix(col, vec3(1.0), line * 0.85 * step(1.0, uSplit));
-      o = vec4(col, 1.0);
+      vec3 col = vec3(0.023, 0.022, 0.029);
+      if (p.y >= 0.) col += disc(p + off);
+      else if (on && w > 0. && uMirage > 0.)
+        col += uMirage * w * disc(p * vec2(1., -2.4) + off * vec2(1.6, 1.));
+
+      // A hairline core, tight orange bloom and a broad, dim halo.
+      float heat = wire * (0.68 + 0.32 * spot + 0.2 * uBurst);
+      float core = 1. - smoothstep(0., 1.15 + 0.3*spot, abs(p.y));
+      col += heat * vec3(1.2, 1.05, 0.88) * core;
+      col += heat * vec3(0.86, 0.26, 0.045) * exp(-y * 95.);
+      col += heat * vec3(0.3, 0.07, 0.022) * exp(-y * 15.);
+      col += spot * vec3(0.33, 0.16, 0.045) * exp(-y * 42.);
+
+      if (uSplit > 0. && uSplit < uRes.x) {
+        float line = 1. - smoothstep(0., 1.2, abs(px.x - uSplit));
+        col = mix(col, vec3(1.), line * 0.9);
+      }
+      o = vec4(col, 1.);
     }`;
 
     function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(s); return s; }
     const prog = gl.createProgram();
     gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
     gl.useProgram(prog);
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    const U = {}; for (const n of ['uScene', 'uRes', 'uDpr', 'uT', 'uAmp', 'uFreq', 'uRise', 'uBoil', 'uLayer', 'uOct', 'uMirage', 'uSplit', 'uHorizon', 'uFlat']) U[n] = gl.getUniformLocation(prog, n);
-    const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    const U = {};
+    for (const n of ['uNoise', 'uRes', 'uScale', 'uPhase', 'uAmp', 'uFreq', 'uLayer', 'uOct', 'uMirage', 'uSplit', 'uFlat', 'uHot', 'uBurst']) {
+      U[n] = gl.getUniformLocation(prog, n);
+    }
 
-    let W = 0, H = 0, DPR = 1, split = 0;
+    // One repeatable volume, two independent channels. No texture uploads during playback.
+    function noiseVolume() {
+      const bytes = new Uint8Array(64 * 64 * 64 * 2);
+      let seed = 7351;
+      for (let i = 0; i < bytes.length; i++) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        bytes[i] = seed >>> 24;
+      }
+      return bytes;
+    }
+    gl.bindTexture(gl.TEXTURE_3D, gl.createTexture());
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texImage3D(gl.TEXTURE_3D, 0, gl.RG8, 64, 64, 64, 0, gl.RG, gl.UNSIGNED_BYTE, noiseVolume());
+    gl.uniform1i(U.uNoise, 0);
+
+    let W = 0, H = 0, DPR = 1;
+    let travel = 0, mixing = 0, hot = 0, pointer = null;
+    function burstStrength(age) {
+      const u = age % 2.6;
+      if (u < 0.16) return 1 - (1 - u / 0.16) ** 3;
+      return Math.max(0, 1 - (u - 0.16) / 1.04) ** 2;
+    }
+    function draw() {
+      if (!W || !H) return;
+      const burst = preset === 'burst';
+      const strength = burst ? burstStrength(burstAge) : 1;
+      gl.uniform2f(U.uRes, W, H);
+      gl.uniform2f(U.uScale, canvas.width / W, canvas.height / H);
+      gl.uniform2f(U.uPhase, travel, mixing);
+      gl.uniform1f(U.uHot, hot);
+      gl.uniform1f(U.uBurst, burst ? strength : 0);
+      gl.uniform1f(U.uAmp, P.amp * strength);
+      gl.uniform1f(U.uFreq, P.freq);
+      gl.uniform1f(U.uLayer, P.layer / 100);
+      gl.uniform1i(U.uOct, P.oct);
+      gl.uniform1f(U.uMirage, P.mirage);
+      gl.uniform1f(U.uSplit, enabled ? split * W : W);
+      gl.uniform1i(U.uFlat, preset === 'flat' ? 1 : 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+
     function resize() {
       const r = demo.getBoundingClientRect();
-      DPR = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height;
+      W = r.width; H = r.height;
+      if (!W || !H) return;
+      DPR = Math.min(2, window.devicePixelRatio || 1);
       canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
       gl.viewport(0, 0, canvas.width, canvas.height);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, paintScene(W, H, DPR));
+      draw();
     }
-    new ResizeObserver(resize).observe(demo);
-    document.fonts.ready.then(resize);
 
-    // drag to compare
-    const setSplit = (e) => { split = Math.max(0, Math.min(W, e.clientX - demo.getBoundingClientRect().left)); };
-    demo.addEventListener('pointerdown', (e) => { demo.setPointerCapture(e.pointerId); setSplit(e); });
-    demo.addEventListener('pointermove', (e) => { if (demo.hasPointerCapture(e.pointerId)) setSplit(e); });
+    // Hover moves the hot spot. A drag holds the same light on both sides for comparison.
+    function setSplit(e) {
+      const x = (e.clientX - demo.getBoundingClientRect().left) / W;
+      if (enabled !== (x <= 0.975)) compare(x <= 0.975);
+      split = enabled && x >= 0.025 ? x : 0;
+      if (!playing) draw();
+    }
+    if (!embed) {
+      canvas.style.cursor = 'ew-resize';
+      demo.addEventListener('pointerdown', e => {
+        if (!e.isPrimary || e.button !== 0) return;
+        demo.setPointerCapture(e.pointerId);
+        setSplit(e);
+      });
+    }
+    demo.addEventListener('pointermove', e => {
+      if (!e.isPrimary) return;
+      if (!embed && demo.hasPointerCapture(e.pointerId)) setSplit(e);
+      else pointer = (e.clientX - demo.getBoundingClientRect().left - W / 2) / H;
+    });
+    demo.addEventListener('pointerleave', () => { pointer = null; });
+    demo.addEventListener('pointercancel', () => { pointer = null; });
 
-    // play / pause; reduced motion starts paused
-    const playBtn = document.getElementById('play');
-    let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const syncBtn = () => { playBtn.textContent = playing ? 'Pause' : 'Play'; playBtn.setAttribute('aria-pressed', String(playing)); };
-    playBtn.onclick = () => { playing = !playing; syncBtn(); }; syncBtn();
-
-    let t = 0, last = performance.now();
+    let raf = 0, last = 0;
     function frame(now) {
-      const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      if (playing) t += dt;
-      if (burst !== null) {
-        // 1.2 s flare, 1.4 s of nothing, repeat
-        const u = ((now - burst) / 1000) % 2.6;
-        const a = u < 1.2 ? Math.sin(Math.PI * u / 1.2) ** 2 * 8 : 0;
-        K.amp.input.value = a; K.amp.show();
-      }
-      if (W) {
-        gl.uniform1i(U.uScene, 0);
-        gl.uniform2f(U.uRes, W, H); gl.uniform1f(U.uDpr, DPR); gl.uniform1f(U.uT, t);
-        gl.uniform1f(U.uAmp, P.amp); gl.uniform1f(U.uFreq, P.freq); gl.uniform1f(U.uRise, P.rise);
-        gl.uniform1f(U.uBoil, P.boil); gl.uniform1f(U.uLayer, P.layer / 100); gl.uniform1f(U.uOct, P.oct);
-        gl.uniform1f(U.uMirage, P.mirage); gl.uniform1f(U.uSplit, split); gl.uniform1f(U.uHorizon, HORIZON); gl.uniform1f(U.uFlat, P.flat);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
-      }
-      requestAnimationFrame(frame);
+      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
+      last = now;
+      // Integrate speed so changing a slider never skips ahead in the noise.
+      travel += dt * P.rise;
+      mixing += dt * P.boil;
+      burstAge += dt;
+      const target = pointer === null ? 0.235 * Math.sin(2.4 * mixing) : Math.max(-0.35, Math.min(0.35, pointer));
+      hot += (target - hot) * (1 - Math.exp(-dt * (pointer === null ? 5 : 14)));
+      if (DPR !== Math.min(2, window.devicePixelRatio || 1)) resize();
+      else draw();
+      raf = requestAnimationFrame(frame);
     }
-    requestAnimationFrame(frame);
+    function sync() {
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed', String(playing));
+      cancelAnimationFrame(raf);
+      if (playing && !document.hidden) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    }
+    playBtn.onclick = () => { playing = !playing; sync(); };
+    document.addEventListener('visibilitychange', sync);
+    reduced.addEventListener('change', () => {
+      if (reduced.matches) { playing = false; sync(); }
+    });
+    if (embed) window.addEventListener('message', e => {
+      if (e.source !== parent) return;
+      if (e.data?.fx === 'pause') playing = false;
+      else if (e.data?.fx === 'play') playing = true;
+      else return;
+      sync();
+    });
+    new ResizeObserver(resize).observe(demo);
+    resize();
+    sync();
   })();
   </script>
 </body>
