@@ -187,7 +187,7 @@ code {
 .fxh-hero {
   display: grid;
   gap: 2.5rem;
-  margin-top: 2.5rem;
+  margin-top: 1.5rem;
 }
 .fxh-intro .fx-def { max-width: 30rem; }
 .fxh-count { margin-top: 1.25rem; color: var(--muted); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
