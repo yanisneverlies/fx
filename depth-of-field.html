@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Depth of field and bokeh – fx – Yanis</title>
+  <meta name="description" content="Drag focus through a ribbon of lights. See how the f-number changes the size of the blur and how aperture blades shape it." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
+</head>
+
+<body>
+  <main class="fx-shell fx-page">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 23 · Post-processing</p>
+    <h1 class="fx-title">Depth of field and bokeh</h1>
+    <p class="fx-def">Only one distance is in&nbsp;perfect focus. The range around it that still looks sharp is the <strong>depth of&nbsp;field</strong>, and the way the blur looks outside that range is called <strong>bokeh</strong>.</p>
+
+    <div class="fx-demo" id="demo">
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <canvas id="cv" aria-label="A twisting ribbon of lights runs from near blue points on the left to distant amber points on the right. Drag across it or use Focus distance to bring each part into focus."></canvas>
+      <p class="fx-demo-note">Drag to focus. Near on the left, far on the right.</p>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="effect" aria-pressed="true">Effect on</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section" id="cooking">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Keep one fine detail sharp.</strong> Look for the individual dots where the strands cross in the middle. At&nbsp;f/2 the lights on either side open into discs, so your eye goes straight to the crossing.</p><button class="fx-try" type="button" data-preset="crossing">Show me</button></li>
+            <li><p><strong class="lead">Use the space behind your subject.</strong> Bring the blue end into focus. Even at&nbsp;f/3.2, the amber lights are far enough behind it to melt together.</p><button class="fx-try" type="button" data-preset="near">Show me</button></li>
+            <li><p><strong class="lead">Pick a&nbsp;highlight you can recognise.</strong> Find an&nbsp;isolated blue light. Six straight blades give it six sides. Now move Roundness and watch the gaps between the corners fill&nbsp;in.</p><button class="fx-try" type="button" data-preset="six">Show me</button></li>
+          </ol>
+        </div>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Focus falls short.</strong> The nearest light is 60&nbsp;cm away. Focus at&nbsp;45&nbsp;cm and even that light spreads out. You lose the twist in the strands.</p><button class="fx-try" type="button" data-preset="miss">Show me</button></li>
+            <li><p><strong class="lead">Too much detail competes.</strong> If the crossing matters, f/16 works against you. The dots at both ends shrink enough to draw your eye away from the middle.</p><button class="fx-try" type="button" data-preset="busy">Show me</button></li>
+            <li><p><strong class="lead">The opening steals the show.</strong> Three straight blades turn every soft light into a&nbsp;triangle. It’s easy to start counting triangles and lose sight of the curve.</p><button class="fx-try" type="button" data-preset="triangles">Show me</button></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section" id="how">
+      <h2 class="fx-h">What’s going on</h2>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+          <p>Pause and drag from left to right. Pick one blue light and follow it. It shrinks to a&nbsp;point as focus reaches it, then grows again as focus moves past&nbsp;it.</p>
+          <p>A&nbsp;lens brings rays from that light together at one spot. If they meet on the sensor, you get a&nbsp;sharp point. If they meet before or after it, the sensor catches a&nbsp;patch of light instead. That patch is the <strong>circle of&nbsp;confusion</strong>, or&nbsp;CoC.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Why the blades show up</h3>
+          <p>Imagine looking down a&nbsp;cone of light. The opening in the lens sets the shape of its base. Cut across the cone anywhere short of the tip and you get a&nbsp;smaller copy of the opening. Past the tip, the copy is upside down. Try the three-blade preset and compare the two ends.</p>
+          <p>A&nbsp;bright point against black gives you one clean copy. A&nbsp;bright line gives you lots of overlapping copies, so it’s harder to see the shape.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">How big is the patch?</h3>
+          <p>Take an&nbsp;ideal thin lens with focal length <span class="tex">f</span>. A&nbsp;light sits a&nbsp;distance <span class="tex">z</span> in front of it. Use the same units for every length.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">\frac{1}{f}=\frac{1}{z}+\frac{1}{v(z)}</div><p>The thin-lens equation gives the distance <span class="tex">v(z)</span> behind the lens where the rays meet.</p></div>
+            <div class="fx-eq"><div class="tex-d">v(\knob{focus}{s})=\frac{f\,\knob{focus}{s}}{\knob{focus}{s}-f}</div><p>Choose a&nbsp;focus distance <span class="tex">\knob{focus}{s}</span>. Put the sensor where the rays from that distance meet.</p></div>
+            <div class="fx-eq"><div class="tex-d">\knob{stop}{N}=\frac{f}{D}</div><p>The f-number is the focal length divided by the opening’s diameter <span class="tex">D</span>. On a&nbsp;100&nbsp;mm lens, f/2 gives you a&nbsp;50&nbsp;mm opening.</p></div>
+            <div class="fx-eq"><div class="tex-d">c=D\left|1-\frac{v(\knob{focus}{s})}{v(z)}\right|</div><p>Slice the cone at the sensor. Its width falls in proportion to the distance left to the tip, then grows again. This gives the blur <strong>diameter</strong>.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">c=\frac{f^2\,|\knob{focus}{s}-z|}{\knob{stop}{N}\,z\,(\knob{focus}{s}-f)}</div><p>Put the three pieces together. At the focus distance the diameter is zero. Everywhere else, <strong>doubling the f-number halves the diameter</strong>.</p></div>
+          </div>
+          <p>How small counts as sharp? It depends on how big you show the image and how close you sit. Pick the largest patch you can’t distinguish from a&nbsp;point. All the distances that pass that test make up your depth of&nbsp;field.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">How games blur an&nbsp;image</h3>
+          <p>A&nbsp;game can start with a&nbsp;sharp frame and a&nbsp;depth for each pixel. Work out the circle of confusion at that depth, take half its diameter as the blur radius and keep track of which side of focus the pixel is&nbsp;on.</p>
+          <p>For each output pixel, sample nearby colours. Include a&nbsp;neighbour if its blur reaches this pixel. Combine those samples into a&nbsp;weighted average. This is a&nbsp;<strong>gather blur</strong>.</p>
+          <p>The awkward part is a&nbsp;foreground edge. As it blurs, you should see some of the background through it. The sharp frame never recorded what’s behind that edge. One fix is to blur near and far layers separately and borrow the missing colour from nearby background pixels.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p>Here we already know where every light is. Each one paints its own patch onto the canvas. That’s called <strong>scatter</strong>. The patch size comes from the thin lens. The glow and brightness are an&nbsp;art model.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">d=W\,\frac{c}{36\,\mathrm{mm}}</div><p>Use a&nbsp;100&nbsp;mm lens and a&nbsp;sensor 36&nbsp;mm wide. Scale the diameter to the canvas. At&nbsp;1&nbsp;m focus and f/1.8, a&nbsp;light at&nbsp;3&nbsp;m spreads across about 11% of the width.</p></div>
+            <div class="fx-eq"><div class="tex-d">r_0=\frac{d}{2}\,\frac{\cos(\pi/\knob{blades}{B})}{\cos\theta}</div><p>Start with a&nbsp;regular polygon inside the circle. From the centre, look straight at the middle of one side, then turn by <span class="tex">\theta</span> towards a&nbsp;corner. The distance to the edge grows until it reaches half the diameter.</p></div>
+            <div class="fx-eq"><div class="tex-d">r=r_0+\frac{\knob{round}{R}}{100}\left(\frac{d}{2}-r_0\right)</div><p>Move each edge out towards the circle. At&nbsp;100% every direction has the same radius, so the blade count stops mattering.</p></div>
+          </div>
+          <dl class="fx-where">
+            <div><dt class="tex">W,d</dt><dd>Canvas width and patch diameter in CSS pixels.</dd></div>
+            <div><dt class="tex">z</dt><dd>Each light keeps its depth as the strands twist. Blue starts at&nbsp;0.6&nbsp;m, the middle sits at&nbsp;1&nbsp;m and amber recedes to&nbsp;3&nbsp;m.</dd></div>
+            <div><dt class="tex">r,\theta</dt><dd>Radius of the rounded patch and angle measured from the line through the nearest side’s midpoint.</dd></div>
+            <div><dt>Shape</dt><dd>As the diameter grows, fade from a&nbsp;white-centred point to a&nbsp;soft-edged patch with a&nbsp;brighter rim. Turn the patch upside down for lights beyond the focus distance. You can see the flip with an&nbsp;odd number of blades.</dd></div>
+            <div><dt>Light</dt><dd>Dim each patch as it spreads, give the brightest lights a&nbsp;halo and add overlapping colours together. The demo skips the loss of light you’d get from closing a&nbsp;real aperture.</dd></div>
+            <div><dt>Knobs</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="focus">s focus distance</button><button class="fx-var" type="button" data-knob="stop">N f-number</button><button class="fx-var" type="button" data-knob="blades">B blades</button><button class="fx-var" type="button" data-knob="round">R roundness</button></dd></div>
+          </dl>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fx-section" id="sources">
+      <h2 class="fx-h">Sources</h2>
+      <ol class="fx-refs">
+        <li><a href="https://visionbook.mit.edu/lenses.html" target="_blank" rel="noopener">Foundations of Computer Vision, Lenses</a><span class="fx-src-host">visionbook.mit.edu</span><p>Thin lenses, f-numbers and the range that counts as acceptably sharp.</p></li>
+        <li><a href="https://people.csail.mit.edu/fredo/comp-photo-book/02-fundamentals-03-lens-image-formation.html" target="_blank" rel="noopener">Computational Photography, Lens image formation</a><span class="fx-src-host">MIT CSAIL</span><p>Similar triangles give the diameter of the circle of confusion on the sensor.</p></li>
+        <li><a href="https://www.nikonusa.com/learn-and-explore/c/ideas-and-inspiration/bokeh-for-beginners" target="_blank" rel="noopener">Bokeh for Beginners</a><span class="fx-src-host">Nikon</span><p>How the shape of the diaphragm blades shows up in blurred highlights.</p></li>
+        <li><a href="https://gpuopen.com/manuals/fidelityfx_sdk/techniques/depth-of-field/" target="_blank" rel="noopener">FidelityFX Depth of Field 1.1</a><span class="fx-src-host">AMD GPUOpen</span><p>Gathering samples by blur radius, separating near and far layers and filling gaps at edges.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    Anticipation: absent on purpose, focus follows the hand without a windup.
+    Attack and recovery: present, glints rise quickly and trail off along a strand.
+    Z axis: present, depth controls parallax and the size of each blur patch.
+    Material change: present, the light itself spreads into the aperture shape.
+    Secondary motion: present, loose points drift and glint beside the strands.
+    Falloff: present, points dim as they spread and nearer lights have more parallax.
+    Size: n/a, all sources are points. Apparent size comes from the lens.
+    Alive: present, twisting strands and smooth noise vary the light each frame.
+    Impact: n/a, nothing collides.
+  --> */
+  (() => {
+    const KNOBS = [
+      { id: 'focus', sym: 's', label: 'Focus distance', min: 0.45, max: 3, step: 0.005, value: 1, unit: ' m',
+        does: 'Moves the sharp band from blue through white to amber.', cause: 'The focus ring sets which distance forms a sharp image on the sensor.' },
+      { id: 'stop', sym: 'N', label: 'F-number', min: 1, max: 16, step: 0.1, value: 1.8, unit: '',
+        does: 'Lower it to grow the discs. Raise it to see more detail.', cause: 'A smaller f-number means a wider opening and a broader cone of light.' },
+      { id: 'blades', sym: 'B', label: 'Aperture blades', min: 3, max: 12, step: 1, value: 8, unit: '',
+        does: 'Sets the number of sides on each blurred highlight.', cause: 'Each blade makes one edge of the opening.' },
+      { id: 'round', sym: 'R', label: 'Roundness', min: 0, max: 100, step: 1, value: 30, unit: ' %',
+        does: 'Bows the sides out until the highlight is a circle.', cause: 'Curved blades keep the opening rounder as it closes.' },
+    ];
+    const P = {};
+    const demo = document.getElementById('demo');
+    const embed = document.documentElement.classList.contains('fx-embed');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const playBtn = document.getElementById('play');
+    const effectBtn = document.getElementById('effect');
+    let playing = !reduced.matches, enabled = true;
+    const knobsEl = document.getElementById('knobs');
+    const showing = document.getElementById('showing');
+    let preset = null;
+    for (const k of KNOBS) {
+      P[k.id] = k.value;
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.dataset.knob = k.id;
+      row.innerHTML = `<span>${k.label}${k.sym ? ` <i class="fx-sym">${k.sym}</i>` : ''}</span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}"><small class="fx-knob-why"><b>${k.does}</b> Real world: ${k.cause}</small>`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      const show = () => { P[k.id] = +input.value; out.textContent = (k.id === 'stop' ? 'f/' : '') + P[k.id] + k.unit; };
+      input.addEventListener('input', () => { show(); clearPreset(); compare(true); if (!playing) draw(); });
+      show();
+      k.input = input; k.show = show;
+      knobsEl.append(row);
+    }
+    const K = Object.fromEntries(KNOBS.map((k) => [k.id, k]));
+    const setKnob = (id, v) => { K[id].input.value = v; K[id].show(); };
+    // "Show me" always starts from the same controls, even after a comparison.
+    const PRESETS = {
+      crossing:  { good: true, label: 'Sharp crossing', knobs: { stop: 2 } },
+      near:      { good: true, label: 'Focus on blue', knobs: { focus: 0.64, stop: 3.2 } },
+      six:       { good: true, label: 'Six straight blades', knobs: { blades: 6, round: 0 } },
+      miss:      { good: false, label: 'Focus falls short', knobs: { focus: 0.45, stop: 1.4 } },
+      busy:      { good: false, label: 'Competing detail', knobs: { stop: 16 } },
+      triangles: { good: false, label: 'Three straight blades', knobs: { blades: 3, round: 0 } },
+    };
+    function compare(on) {
+      enabled = on;
+      effectBtn.setAttribute('aria-pressed', String(on));
+      effectBtn.textContent = on ? 'Effect on' : 'Effect off';
+    }
+    function clearPreset() {
+      preset = null;
+      showing.textContent = '';
+      showing.className = 'fx-showing';
+      document.querySelectorAll('.fx-try[aria-pressed="true"]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    }
+    function reset() {
+      clearPreset();
+      compare(true);
+      for (const k of KNOBS) setKnob(k.id, k.value);
+    }
+    document.querySelectorAll('.fx-try').forEach(btn => btn.addEventListener('click', () => {
+      const id = btn.dataset.preset, pr = PRESETS[id];
+      const active = preset === id;
+      reset();
+      if (!active) {
+        for (const [kid, v] of Object.entries(pr.knobs)) setKnob(kid, v);
+        preset = id;
+        btn.setAttribute('aria-pressed', 'true');
+        showing.textContent = pr.label;
+        showing.className = 'fx-showing is-on ' + (pr.good ? 'is-good' : 'is-bad');
+      }
+      draw();
+      window.fxReveal && window.fxReveal(demo);
+    }));
+    document.getElementById('reset').onclick = () => { reset(); draw(); };
+    effectBtn.onclick = () => { compare(!enabled); draw(); };
+
+    // Canvas 2D can scatter cached aperture images directly because the scene is all point lights.
+    const canvas = document.getElementById('cv');
+    const ctx = canvas.getContext('2d', { alpha: false });
+    // Broad patches need only one sample per CSS pixel. Keep pinpoints at full device resolution.
+    const soft = document.createElement('canvas');
+    const blur = soft.getContext('2d', { alpha: false });
+    let W = 0, H = 0, DPR = 1, time = 0, lean = 0, lift = 0;
+    const TAU = 2 * Math.PI;
+    const clamp = x => Math.max(0, Math.min(1, x));
+    const smooth = x => { const a = clamp(x); return a * a * (3 - 2 * a); };
+    const colours = [
+      [29, 90, 255], [34, 148, 255], [90, 203, 255], [169, 227, 255],
+      [255, 239, 206], [255, 189, 108], [255, 127, 43], [255, 82, 15]
+    ];
+
+    // Metres in the controls, millimetres inside the lens.
+    function blurDiameter(z, s, n) {
+      const f = 100;
+      return f * f * Math.abs(s - z) / (n * z * (1000 * s - f));
+    }
+    function distanceAt(u) {
+      const a = 2 * clamp(u) - 1;
+      return 1 / (1 - (2 / 3) * (a - 0.88 * Math.sin(TAU * a) / TAU));
+    }
+
+    // Pack all eight tints into one texture so neighbouring points can share a draw batch.
+    const atlas = document.createElement('canvas');
+    atlas.width = 128 * colours.length;
+    atlas.height = 256;
+    const tiles = atlas.getContext('2d');
+    const DISCS = 0, SPARKS = 128, HAZE = 192;
+    function stamp(tint, row, shade) {
+      const size = row === DISCS ? 128 : 64;
+      const pixels = tiles.createImageData(size, size);
+      for (let y = 0, k = 0; y < size; y++) {
+        for (let x = 0; x < size; x++, k += 4) {
+          const dx = (2 * x + 1) / size - 1, dy = (2 * y + 1) / size - 1;
+          shade(pixels.data, k, Math.sqrt(dx*dx + dy*dy));
+        }
+      }
+      tiles.putImageData(pixels, tint * 128, row);
+    }
+    colours.forEach((rgb, tint) => stamp(tint, SPARKS, (p, k, d) => {
+      const core = 255 * Math.exp(-60 * d*d);
+      const glow = Math.exp(-12 * d*d) + 0.13 * Math.exp(-4 * d*d);
+      for (let i = 0; i < 3; i++) p[k+i] = core + rgb[i] * glow;
+      p[k+3] = 255;
+    }));
+    colours.forEach((rgb, tint) => stamp(tint, HAZE, (p, k, d) => {
+      for (let i = 0; i < 3; i++) p[k+i] = rgb[i];
+      p[k+3] = 255 * Math.max(0, Math.exp(-5*d*d) - 0.007);
+    }));
+
+    let lastBlades = 0, lastRound = -1;
+    function makeAperture() {
+      if (lastBlades === P.blades && lastRound === P.round) return;
+      lastBlades = P.blades;
+      lastRound = P.round;
+      const sector = TAU / P.blades, edge = Math.cos(sector / 2);
+      const size = 128, mask = new Uint8ClampedArray(size * size);
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const dx = (2*x + 1 - size) / size, dy = (2*y + 1 - size) / size;
+          const angle = Math.atan2(dy, dx) + Math.PI / 2 + TAU;
+          const flat = edge / Math.cos(angle % sector - sector / 2);
+          const radius = flat + (1 - flat) * P.round / 100;
+          const d = 1.125 * Math.hypot(dx, dy) / radius;
+          const rim = Math.exp(-Math.pow((d - 0.962) / 0.043, 2));
+          const gain = 0.63 + 0.13*d*d + 0.34*rim;
+          mask[y*size+x] = 255 * gain * smooth((1.06 - d) / 0.12);
+        }
+      }
+      colours.forEach((rgb, tint) => stamp(tint, DISCS, (p, k) => {
+        for (let i = 0; i < 3; i++) p[k+i] = rgb[i];
+        p[k+3] = mask[k / 4];
+      }));
+    }
+
+    let seed = 526;
+    function random() {
+      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    }
+    const lights = [];
+    function add(u, strand, offset, strength, spread) {
+      const tint = Math.round(clamp(u + 0.35 * (random() - 0.5) + 0.09 * Math.cos(strand)) * 7);
+      lights.push({ u, strand, offset, strength, spread, tint, z: distanceAt(u), phase: random()*TAU });
+    }
+    for (let j = 0; j < 9; j++) {
+      for (let i = 0; i < 106; i++) {
+        const u = clamp((i + (random() - 0.5) * 0.24) / 105);
+        add(u, TAU*j/9, 0, 0.31 + random() ** 3 * 0.62, 0);
+      }
+    }
+    for (let i = 0; i < 110; i++) {
+      add((i + random()) / 110, random()*TAU, (random()-0.5)*0.34, 0.25 + random() ** 2 * 1.22, 1);
+    }
+    for (let i = 0; i < 190; i++) {
+      add(random(), random()*TAU, (random()-0.5)*0.5, 0.05 + random() ** 3 * 0.58, 2);
+    }
+
+    // Interpolate two random brightnesses, with zero slope at each join.
+    function flicker(t) {
+      const i = Math.floor(t), w = smooth(t-i);
+      const a = Math.sin(17.71 * i) * 14571.13, b = Math.sin(17.71 * (i+1)) * 14571.13;
+      return (a - Math.floor(a)) * (1-w) + (b - Math.floor(b)) * w;
+    }
+    // Batch the far lights together so an odd-sided pupil needs just one flip.
+    lights.sort((a, b) => a.z - b.z);
+
+    function paint(target, tint, row, x, y, size, alpha) {
+      if (alpha < 0.003) return;
+      const side = row === DISCS ? 128 : 64;
+      target.globalAlpha = Math.min(1, alpha);
+      target.drawImage(atlas, tint * 128, row, side, side, x-size/2, y-size/2, size, size);
+    }
+    function draw() {
+      if (!W || !H) return;
+      makeAperture();
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = '#04060c';
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'lighter';
+      const field = DPR > 1 && enabled ? blur : ctx;
+      if (field === blur) {
+        blur.setTransform(1, 0, 0, 1, 0, 0);
+        blur.clearRect(0, 0, soft.width, soft.height);
+        blur.globalCompositeOperation = 'lighter';
+      }
+      const t = time;
+      const sweep = 0.4 * Math.sin(t*0.71) + 0.2 * Math.sin(t*0.37);
+      const unit = Math.max(0.7, W / 600);
+      let sign = 1;
+      for (const l of lights) {
+        const { u, strand, offset, strength, spread, tint, z, phase } = l;
+        if (sign === 1 && enabled && z > P.focus && P.blades % 2) {
+          sign = -1;
+          ctx.setTransform(-DPR, 0, 0, -DPR, 0, 0);
+          if (field === blur) blur.setTransform(-1, 0, 0, -1, 0, 0);
+        }
+        const a = TAU * u;
+        const twist = 1.7*a - 0.51*t + strand;
+        const drift = Math.sin(phase + 0.46*t + a);
+        const mid = 0.49 + 0.145 * Math.sin(a + 0.025 + sweep);
+        const radius = 0.11 + 0.018 * Math.cos(2*a + 0.39*t);
+        const parallax = 1/z - 0.7;
+        const x = sign * W * (0.079 + 0.842*u + 0.013 * Math.cos(twist) + 0.005*drift*spread + lean*parallax*0.027);
+        const y = sign * H * (mid + radius * Math.sin(twist) + offset + 0.009*spread*drift + lift*parallax*0.05);
+        const age = ((t*0.24 - u*1.4 + 0.08*Math.cos(strand)) % 1 + 1) % 1;
+        const pulse = smooth(age / 0.045) * (1 - smooth((age - 0.045) / 0.24));
+        const light = strength * (0.68 + 0.27*flicker(t*1.15 + phase*100) + 0.38*pulse);
+        const d = enabled ? blurDiameter(z, P.focus, P.stop) * W / 36 : 0;
+        const mix = smooth((d / unit - 0.6) / 5);
+        const width = spread === 1 ? (strength > 1 ? 13 : 33) : (spread === 2 ? 35 : 76);
+        const intensity = light / (1 + (d / W * width) ** 2);
+        const sharp = (8 + 10 * strength) * unit;
+        if (strength > 0.85) paint(field, tint, HAZE, x, y, d*1.6 + W*0.1, 0.19 * intensity);
+        if (mix < 1) paint(ctx, tint, SPARKS, x, y, sharp + d, light * (1 - mix));
+        if (mix > 0) paint(field, tint, DISCS, x, y, d*1.125, intensity * mix);
+      }
+      if (field === blur) {
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        ctx.globalAlpha = 1;
+        ctx.drawImage(soft, 0, 0, W, H);
+      }
+    }
+
+    function resize() {
+      const r = demo.getBoundingClientRect();
+      W = r.width; H = r.height;
+      if (!W || !H) return;
+      DPR = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+      soft.width = Math.round(W); soft.height = Math.round(H);
+      draw();
+    }
+
+    // Scrub along the same depth curve as the strands. The range input is the keyboard equivalent.
+    let aimX = 0, aimY = 0;
+    function point(e) {
+      if (!e.isPrimary || !W || !H) return;
+      const r = demo.getBoundingClientRect();
+      const x = clamp((e.clientX - r.left) / W);
+      aimX = 1 - 2*x;
+      aimY = 1 - 2*clamp((e.clientY - r.top) / H);
+      if (demo.hasPointerCapture(e.pointerId)) {
+        const depth = distanceAt((x - 0.079) / 0.842);
+        setKnob('focus', Math.round(depth * 200) / 200);
+        if (!playing) draw();
+      }
+    }
+    function leave() { aimX = aimY = 0; }
+    if (!embed) {
+      canvas.style.cursor = 'ew-resize';
+      demo.addEventListener('pointerdown', e => {
+        if (!e.isPrimary || e.button !== 0) return;
+        clearPreset();
+        compare(true);
+        demo.setPointerCapture(e.pointerId);
+        point(e);
+      });
+    }
+    demo.addEventListener('pointermove', point);
+    demo.addEventListener('pointerleave', leave);
+    demo.addEventListener('pointercancel', leave);
+    demo.addEventListener('lostpointercapture', e => { if (e.pointerType === 'touch') leave(); });
+
+    // Interpolate in reciprocal metres to give near and far lights similar time in focus.
+    function tour(t) {
+      const u = t % 10;
+      const near = smooth((u - 0.18) / 1.85) - smooth((u - 2.55) / 1.55);
+      const far = smooth((u - 4.7) / 1.7) - smooth((u - 7.1) / 1.95);
+      return 1 / (1 + 0.53*near - 0.53*far);
+    }
+
+    let raf = 0, last = 0;
+    function frame(now) {
+      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
+      last = now;
+      time += dt;
+      if (embed) P.focus = tour(time);
+      const response = 1 - Math.exp(-dt * 9);
+      lean += (aimX - lean) * response;
+      lift += (aimY - lift) * response;
+      if (DPR !== Math.min(2, window.devicePixelRatio || 1)) resize();
+      else draw();
+      raf = requestAnimationFrame(frame);
+    }
+    function sync() {
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed', String(playing));
+      cancelAnimationFrame(raf);
+      if (playing && !document.hidden) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    }
+    playBtn.onclick = () => { playing = !playing; sync(); };
+    document.addEventListener('visibilitychange', sync);
+    reduced.addEventListener('change', () => {
+      if (reduced.matches) { playing = false; sync(); }
+    });
+    if (embed) window.addEventListener('message', e => {
+      if (e.source !== parent) return;
+      if (e.data?.fx === 'pause') playing = false;
+      else if (e.data?.fx === 'play') playing = true;
+      else return;
+      sync();
+    });
+    new ResizeObserver(resize).observe(demo);
+    resize();
+    sync();
+  })();
+  </script>
+</body>
+
+</html>
