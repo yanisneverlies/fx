@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Motion hierarchy – fx – Yanis</title>
+  <meta name="description" content="Choose what moves first and furthest. Open the same music player three ways and drag through the transition." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
+</head>
+
+<body>
+  <main class="fx-shell fx-page">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 34 · Web motion</p>
+    <h1 class="fx-title">Motion hierarchy</h1>
+    <p class="fx-def">You give the eye a&nbsp;path through a&nbsp;screen change by choosing what moves first and what moves furthest. Watch the same cover open into a&nbsp;music player three ways.</p>
+
+    <div class="fx-demo" id="demo">
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <canvas id="cv" tabindex="0" role="slider" aria-label="Scrub the player opening. A ring of blue light moves left to make room for the track name and playback controls." aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></canvas>
+      <p class="fx-demo-note">Drag to scrub. Use ← and → to step.</p>
+    </div>
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" data-mode="flat" aria-pressed="false" title="Motion hierarchy off">All at once</button>
+      <button class="fx-button" type="button" data-mode="cover" aria-pressed="true">Cover first</button>
+      <button class="fx-button" type="button" data-mode="reverse" aria-pressed="false">Controls first</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section" id="cooking">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">4</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Keep the cover in&nbsp;sight.</strong> You picked a&nbsp;record. Follow its cover to the left, read the track name, then find the controls underneath.</p><button class="fx-try" type="button" data-preset="cover">Show me</button></li>
+            <li><p><strong class="lead">Let the moves overlap.</strong> Try a&nbsp;360&nbsp;ms move. Bring the name in after 70&nbsp;ms and the controls after 130. Everything lands within half a&nbsp;second.</p><button class="fx-try" type="button" data-preset="quick">Show me</button></li>
+            <li><p><strong class="lead">Give small targets a&nbsp;short trip.</strong> Try zero travel on the controls. They fade in where your thumb can reach them and stay there.</p><button class="fx-try" type="button" data-preset="still">Show me</button></li>
+            <li><p><strong class="lead">Try distance alone.</strong> Start all three together. Keep the long move for the cover. Can you still pick it out?</p><button class="fx-try" type="button" data-preset="distance">Show me</button></li>
+          </ol>
+        </div>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">4</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Three equal moves.</strong> Turn hierarchy off with All at once. The name and controls sweep in just as far and just as fast as the cover.</p><button class="fx-try" type="button" data-preset="flat">Show me</button></li>
+            <li><p><strong class="lead">Controls first.</strong> The player asks you to skip a&nbsp;track before you can see its name. The cover you chose sits still for 300&nbsp;ms.</p><button class="fx-try" type="button" data-preset="reverse">Show me</button></li>
+            <li><p><strong class="lead">One at a&nbsp;time.</strong> Wait for each move to finish. A&nbsp;300&nbsp;ms transition now takes 900&nbsp;ms, and you spend the last third waiting for buttons.</p><button class="fx-try" type="button" data-preset="queue">Show me</button></li>
+            <li><p><strong class="lead">A&nbsp;late grab for attention.</strong> Keep the order, then make the controls travel further than the cover. Watch what happens just as you start reading.</p><button class="fx-try" type="button" data-preset="grab">Show me</button></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section" id="how">
+      <h2 class="fx-h">What’s going on</h2>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+          <p>Pick one thing you want people to follow. Give it a&nbsp;head start and the longest move. Let the rest settle around it while it slows down.</p>
+          <p>Here the cover is <strong>primary</strong>. It’s the only thing you can see in both views. The name is <strong>secondary</strong>. It tells you what you picked. The controls are <strong>tertiary</strong>. You can find them once you know where you are.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">When should the important bit move?</h3>
+          <p>Material’s advice for a&nbsp;transition like this is to keep one shared element in view and use it to guide the eye. Imagine the cover vanished on tap and a&nbsp;different player slid in. You’d have to check the name to see if you opened the right record.</p>
+          <p>Sometimes you want the eye to <strong>finish</strong> on the important bit. IBM’s Carbon gives the example of a&nbsp;calculation. Put the labels in place first, then reveal the answer.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Staging and stagger</h3>
+          <p>Deciding where to look is <strong>staging</strong>. Starting one item a&nbsp;little after the last is <a href="stagger.html">stagger (fx&nbsp;05)</a>. You could stagger ten tracks down a&nbsp;list and give them all the same weight. Or start everything together and let just the selected cover travel. That gives you hierarchy with no&nbsp;stagger.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">The numbers</h3>
+          <p>Give each part a&nbsp;start time <span class="tex">d</span> and a&nbsp;distance <span class="tex">A</span>. In each group of three, read the numbers in order from cover to name to controls.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">d=(\knob{coverDelay}{d_1},\,\knob{nameDelay}{d_2},\,\knob{keysDelay}{d_3})</div><p>Each delay runs from the start of the opening. With the defaults, the controls start 90&nbsp;ms after the name.</p></div>
+            <div class="fx-eq"><div class="tex-d">A=\frac{W}{100}(\knob{coverTravel}{A_1},\,\knob{nameTravel}{A_2},\,\knob{keysTravel}{A_3})</div><p>Turn percentages of the frame width <span class="tex">W</span> into pixels of travel. Each part starts to the right of its final position.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">T=\max_i d_i + \knob{duration}{D}</div><p>Every move takes the same time. The last start sets the total length of the opening. Double the distance in that same time and you <strong>double the speed</strong> at every point in the move.</p></div>
+          </div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p>This is a&nbsp;timing model. It gives each part the same curve with a&nbsp;small overshoot. The timings are choices for this player. They don’t predict where you’ll look.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">u_i=\operatorname{clamp}\left(\frac{t-d_i}{\knob{duration}{D}},0,1\right)</div><p>Subtract the delay, divide by the move time, then keep the result between 0 and 1.</p></div>
+            <div class="fx-eq"><div class="tex-d">r_i=(1-u_i)^3(1-2.6u_i)</div><p>The fraction left to travel starts at 1. It dips just below zero, so the part goes a&nbsp;little too far, then settles at zero.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">x_i=X_i+A_i\,r_i</div><p>Add the remaining distance to the resting position. Drag across the demo to set <span class="tex">t</span> anywhere from zero to <span class="tex">T</span>.</p></div>
+            <div class="fx-eq"><div class="tex-d">\alpha_i=1-(1-u_i)^5</div><p>The name and controls fade in quickly. The cover stays visible. Its scale is <span class="tex">1-0.16r_1</span>, so it grows from 84% to full size.</p></div>
+            <div class="fx-eq"><div class="tex-d">\Delta t=\knob{speed}{s}\,\Delta t_{\rm frame}</div><p>Multiply each frame’s elapsed time by the playback speed. Cap the frame time at 50&nbsp;ms before multiplying so a&nbsp;slow frame can’t skip a&nbsp;whole move.</p></div>
+          </div>
+          <dl class="fx-where">
+            <div><dt class="tex">i</dt><dd>1 is the cover, 2 the track and artist, 3 the progress bar and buttons.</dd></div>
+            <div><dt class="tex">X_i</dt><dd>Centre of each part in the open player. All three versions land in the same places.</dd></div>
+            <div><dt class="tex">t</dt><dd>Time in milliseconds. Set <button class="fx-var" type="button" data-knob="speed">playback speed</button> to 0.5× to stretch the opening over twice as long.</dd></div>
+            <div><dt>Loop</dt><dd>The open player holds for 1,250&nbsp;ms. All three parts ease back together over 440&nbsp;ms. The name and controls fade early to clear the way. The cover waits 410&nbsp;ms before opening again.</dd></div>
+            <div><dt>Starts</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="coverDelay">Cover</button><button class="fx-var" type="button" data-knob="nameDelay">Name</button><button class="fx-var" type="button" data-knob="keysDelay">Controls</button></dd></div>
+            <div><dt>Travel</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="coverTravel">Cover</button><button class="fx-var" type="button" data-knob="nameTravel">Name</button><button class="fx-var" type="button" data-knob="keysTravel">Controls</button></dd></div>
+          </dl>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fx-section" id="sources">
+      <h2 class="fx-h">Sources</h2>
+      <ol class="fx-refs">
+        <li><a href="https://m1.material.io/motion/choreography.html" target="_blank" rel="noopener">Material Design, Choreography</a><span class="fx-src-host">m1.material.io</span><p>How one shared element can carry focus from a&nbsp;compact view to a&nbsp;detail view.</p></li>
+        <li><a href="https://m1.material.io/motion/material-motion.html" target="_blank" rel="noopener">Material motion</a><span class="fx-src-host">m1.material.io</span><p>How movement shows hierarchy, and how too many delays make people wait.</p></li>
+        <li><a href="https://www.carbondesignsystem.com/building-blocks/foundations/motion/choreography" target="_blank" rel="noopener">IBM Carbon, Motion</a><span class="fx-src-host">carbondesignsystem.com</span><p>Continuity between screens and when to save the most important information for last.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    Anticipation: absent on purpose, the cover responds immediately.
+    Attack and recovery: present, a quick push, a small overshoot and a longer settle.
+    Z axis: present, the cover lifts towards you and its light spreads.
+    Material change: present, the moving threads brighten each other and light the ground.
+    Secondary motion: present, narrow glints form and dissolve as the threads bunch up.
+    Falloff: present, light fades with distance from the cover.
+    Size: absent on purpose, importance determines travel here, not mass.
+    Alive: present, waves drift out of phase and the pointer tilts the weave.
+    Impact: n/a, the player opens without a collision.
+  --> */
+  (() => {
+    const KNOBS = [
+      { id: 'coverDelay', sym: 'd₁', label: 'Cover delay', min: 0, max: 600, step: 10, value: 0, unit: ' ms',
+        does: 'When the cover starts to open.', cause: 'At zero the thing you chose responds straight away.' },
+      { id: 'coverTravel', sym: 'A₁', label: 'Cover travel', min: 0, max: 26, step: 1, value: 20, unit: ' %',
+        does: 'How far the cover moves left.', cause: 'The longer the move, the faster the cover has to go.' },
+      { id: 'nameDelay', sym: 'd₂', label: 'Name delay', min: 0, max: 600, step: 10, value: 100, unit: ' ms',
+        does: 'When the track and artist appear.', cause: 'Give the cover time to clear the space for the name.' },
+      { id: 'nameTravel', sym: 'A₂', label: 'Name travel', min: 0, max: 26, step: 1, value: 7, unit: ' %',
+        does: 'How far the type moves left.', cause: 'A short trip lets you start reading sooner.' },
+      { id: 'keysDelay', sym: 'd₃', label: 'Controls delay', min: 0, max: 600, step: 10, value: 190, unit: ' ms',
+        does: 'When the bar and buttons appear.', cause: 'Move them up in the order if playback is the first task.' },
+      { id: 'keysTravel', sym: 'A₃', label: 'Controls travel', min: 0, max: 26, step: 1, value: 2, unit: ' %',
+        does: 'How far the controls move left.', cause: 'At zero they fade in without shifting the targets.' },
+      { id: 'duration', sym: 'D', label: 'Move time', min: 150, max: 900, step: 10, value: 500, unit: ' ms',
+        does: 'How long each move takes.', cause: 'Shorten it enough and the same delays leave gaps.' },
+      { id: 'speed', sym: 's', label: 'Playback speed', min: 0.1, max: 1.5, step: 0.1, value: 1, unit: '×',
+        does: 'How fast the demo clock runs.', cause: 'Slow it down to see which parts move together.' }
+    ];
+    const PRESETS = {
+      cover:    { good: true, label: 'Cover first', knobs: {} },
+      quick:    { good: true, label: 'Overlapping moves', knobs: { duration: 360, nameDelay: 70, keysDelay: 130 } },
+      still:    { good: true, label: 'Stationary controls', knobs: { keysTravel: 0 } },
+      distance: { good: true, label: 'Distance alone', knobs: { nameDelay: 0, keysDelay: 0 } },
+      flat:     { good: false, label: 'All at once', knobs: { nameDelay: 0, keysDelay: 0, nameTravel: 20, keysTravel: 20 } },
+      reverse:  { good: false, label: 'Controls first', knobs: { coverDelay: 300, nameDelay: 150, keysDelay: 0, coverTravel: 6, keysTravel: 22 } },
+      queue:    { good: false, label: 'One at a time', knobs: { duration: 300, nameDelay: 300, keysDelay: 600 } },
+      grab:     { good: false, label: 'A late grab', knobs: { keysTravel: 26 } }
+    };
+    const demo = document.getElementById('demo');
+    const embed = document.documentElement.classList.contains('fx-embed');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const playBtn = document.getElementById('play');
+    const knobsEl = document.getElementById('knobs');
+    const showing = document.getElementById('showing');
+    const modes = document.querySelectorAll('[data-mode]');
+    const tips = document.querySelectorAll('.fx-try');
+    let playing = !reduced.matches, preset = null;
+    let t = playing ? 0 : 320, phase = 0;
+    const P = {};
+    for (const k of KNOBS) {
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.dataset.knob = k.id;
+      row.innerHTML = '<span>' + k.label + (k.sym ? ' <i class="fx-sym">' + k.sym + '</i>' : '') +
+        '</span><output></output><input type="range" min="' + k.min + '" max="' + k.max +
+        '" step="' + k.step + '" value="' + k.value + '"><small class="fx-knob-why"><b>' +
+        k.does + '</b> ' + k.cause + '</small>';
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      k.input = input;
+      k.show = () => { P[k.id] = +input.value; out.textContent = P[k.id] + k.unit; };
+      input.addEventListener('input', () => {
+        k.show();
+        if (k.id !== 'speed') {
+          mark(null);
+          if (playing && k.id.endsWith('Travel')) {
+            // Show the moving part early enough to see the distance change.
+            t = P[k.id.replace('Travel', 'Delay')] + P.duration * 0.12;
+          }
+        }
+        draw();
+      });
+      input.addEventListener('change', () => {
+        if (playing && k.id !== 'speed') { t = 0; draw(); }
+      });
+      k.show();
+      knobsEl.append(row);
+    }
+    function mark(id, fromTip = false) {
+      preset = fromTip ? id : null;
+      showing.textContent = fromTip ? PRESETS[id].label : '';
+      showing.className = 'fx-showing' + (fromTip ? ' is-on ' + (PRESETS[id].good ? 'is-good' : 'is-bad') : '');
+      for (const b of tips) b.setAttribute('aria-pressed', String(b.dataset.preset === preset));
+      for (const b of modes) b.setAttribute('aria-pressed', String(b.dataset.mode === id));
+    }
+    function select(id, fromTip = false, reset = false) {
+      for (const k of KNOBS) {
+        if (!reset && !fromTip && k.id === 'speed') continue;
+        k.input.value = PRESETS[id].knobs[k.id] ?? k.value;
+        k.show();
+      }
+      mark(id, fromTip);
+      // Give the page time to scroll back. Paused comparisons keep the same instant.
+      if (playing) t = fromTip ? -600 * P.speed : 0;
+      else if (reset) t = 320;
+      else if (fromTip) t = P.keysDelay + P.duration * 0.16;
+      else t = Math.max(0, Math.min(t, end()));
+      draw();
+    }
+    for (const btn of modes) btn.onclick = () => select(btn.dataset.mode);
+    for (const btn of tips) btn.onclick = () => {
+      if (preset === btn.dataset.preset) select('cover', false, true);
+      else select(btn.dataset.preset, true);
+      window.fxReveal && window.fxReveal(demo);
+    };
+    document.getElementById('reset').onclick = () => select('cover', false, true);
+    mark('cover');
+
+    // Canvas 2D keeps the light, type and transport on one clock with no per-pixel work.
+    const canvas = document.getElementById('cv');
+    const ctx = canvas.getContext('2d', { alpha: false });
+    const clamp = v => Math.max(0, Math.min(1, v));
+    const end = () => Math.max(P.coverDelay, P.nameDelay, P.keysDelay) + P.duration;
+    function part(time, delay, travel, rest, close) {
+      const u = clamp((time - delay) / P.duration);
+      const r = close + (1 - close) * (1 - u) ** 3 * (1 - 2.6 * u);
+      return { x: rest + 8 * travel * r, size: 1 - 0.16 * r, alpha: (1 - close) ** 4 * (1 - (1 - u) ** 5) };
+    }
+    function closing(time) {
+      const u = clamp((time - end() - 1250) / 440);
+      return u * u * (3 - 2 * u);
+    }
+
+    let W = 0, H = 0, DPR = 1;
+    let tiltX = 0, tiltY = 0, targetX = 0, targetY = 0;
+    const TAU = 2 * Math.PI;
+    function glow(x, y, radius, rgb, opacity) {
+      const g = ctx.createRadialGradient(x, y, 0, x, y, radius);
+      g.addColorStop(0, 'rgba(' + rgb + ',' + opacity + ')');
+      g.addColorStop(0.5, 'rgba(' + rgb + ',' + 0.32 * opacity + ')');
+      g.addColorStop(1, 'rgba(' + rgb + ',0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+    }
+
+    // Sample a rippling loop once. Each strand winds through that same frame.
+    const N = 144, strips = 52;
+    const ring = Array.from({ length: N }, (_, i) => {
+      const a = TAU * i / N;
+      return { a, x: Math.cos(a), y: Math.sin(a) };
+    });
+    function artwork(art) {
+      ctx.save();
+      // Reserve room for the page hint and any preset label on small screens.
+      const top = preset ? 44 * 500 / H : 0;
+      const bottom = embed ? 500 : 500 - 30 * 500 / H;
+      const radius = Math.max(1, Math.min(220, (bottom - top) / 2));
+      const size = art.size * radius / 220;
+      ctx.translate(art.x, Math.max(top + radius, Math.min(244, bottom - radius)));
+      ctx.scale(size, size);
+      ctx.globalCompositeOperation = 'lighter';
+      const p = phase, twist = 0.73 * p + 0.38 * Math.sin(0.49 * p) + tiltX * 0.38;
+      glow(-35, -40, 322, '58,72,234', 0.19);
+      glow(64, 41, 231, '67,104,255', 0.19);
+      glow(-64, 50, 166, '85,42,235', 0.15);
+      const ink = ctx.createLinearGradient(-93, 147, 94, -143);
+      ink.addColorStop(0, '#7854ff');
+      ink.addColorStop(0.32, '#4a68ff');
+      ink.addColorStop(0.58, '#588cff');
+      ink.addColorStop(0.84, '#7edaff');
+      ink.addColorStop(1, '#dddfff');
+      ctx.strokeStyle = ink;
+      for (const pt of ring) {
+        const a = pt.a, s = 2 * a + twist;
+        pt.r = 132 + 13 * Math.cos(3 * a - 0.81 * p) + 7 * Math.sin(s + 0.43 * p);
+        pt.width = 41 + 10 * Math.sin(3 * a + 0.58 * p);
+        pt.c = Math.cos(s);
+        pt.s = Math.sin(s);
+        pt.fold = Math.sin(3 * a + 0.94 * p) * 11;
+      }
+      const sx = 0.31 + tiltX * 0.32, sy = -0.5 + tiltY * 0.33;
+      for (let j = 0; j < strips; j++) {
+        const f = j / (strips - 1), u = (f - 0.5) * 3.4;
+        const c = Math.cos(u), s = Math.sin(u);
+        ctx.beginPath();
+        for (let i = 0; i < N; i++) {
+          const pt = ring[i];
+          const z = pt.width * (pt.s * c + pt.c * s);
+          const r = pt.r + pt.width * (pt.c * c - pt.s * s) + pt.fold * s;
+          const x = r * pt.x + sx * z, y = r * pt.y + sy * z;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        const edge = j === 0 || j === strips - 1;
+        if (j % 4 === 0 || edge) {
+          ctx.globalAlpha = 0.023;
+          ctx.lineWidth = 16;
+          ctx.stroke();
+          ctx.globalAlpha = 0.07;
+          ctx.lineWidth = 5;
+          ctx.stroke();
+        }
+        ctx.lineWidth = edge ? 1.5 : 1.04;
+        ctx.globalAlpha = edge ? 0.83 : 0.26 + 0.18 * f;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function track(name) {
+      ctx.save();
+      ctx.globalAlpha = name.alpha;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#f5f7ff';
+      ctx.font = '500 48px Inter, system-ui, sans-serif';
+      ctx.fillText('Undertow', name.x, 193);
+      ctx.fillStyle = '#a0aac1';
+      ctx.font = '400 25px Inter, system-ui, sans-serif';
+      ctx.fillText('Mira Vale', name.x, 235);
+      ctx.restore();
+    }
+    function controls(keys) {
+      ctx.save();
+      ctx.globalAlpha = keys.alpha;
+      ctx.translate(keys.x, 338);
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#33394a';
+      ctx.beginPath(); ctx.moveTo(-116, -62); ctx.lineTo(116, -62); ctx.stroke();
+      ctx.strokeStyle = '#ccdcff';
+      ctx.beginPath(); ctx.moveTo(-116, -62); ctx.lineTo(-26, -62); ctx.stroke();
+      ctx.fillStyle = '#ecf3ff';
+      ctx.beginPath(); ctx.arc(-26, -62, 5, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, 33, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#101526';
+      ctx.fillRect(-9, -11, 6, 22);
+      ctx.fillRect(3, -11, 6, 22);
+      ctx.fillStyle = '#ced6ea';
+      for (const dir of [-1, 1]) {
+        ctx.save();
+        ctx.scale(dir, 1);
+        ctx.beginPath(); ctx.moveTo(82, -11); ctx.lineTo(99, 0); ctx.lineTo(82, 11); ctx.fill();
+        ctx.fillRect(99, -11, 4, 22);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+    function draw() {
+      if (!W || !H) return;
+      ctx.setTransform(canvas.width / 800, 0, 0, canvas.height / 500, 0, 0);
+      ctx.fillStyle = '#07080d';
+      ctx.fillRect(0, 0, 800, 500);
+      const close = closing(t);
+      artwork(part(t, P.coverDelay, P.coverTravel, 240, close));
+      track(part(t, P.nameDelay, P.nameTravel, 578, close));
+      controls(part(t, P.keysDelay, P.keysTravel, 578, close));
+      const percent = Math.round(100 * clamp(t / end()) * (1 - close));
+      if (percent !== +canvas.getAttribute('aria-valuenow')) canvas.setAttribute('aria-valuenow', percent);
+    }
+    function resize() {
+      const r = demo.getBoundingClientRect();
+      W = r.width; H = r.height;
+      if (!W || !H) return;
+      DPR = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.round(W * DPR);
+      canvas.height = Math.round(H * DPR);
+      draw();
+    }
+
+    let dragging = false;
+    canvas.style.cursor = 'ew-resize';
+    function point(e) {
+      if (!e.isPrimary) return;
+      const r = demo.getBoundingClientRect();
+      const x = clamp((e.clientX - r.left) / W);
+      targetX = 2 * x - 1;
+      targetY = 2 * clamp((e.clientY - r.top) / H) - 1;
+      if (dragging) {
+        t = x * end();
+        draw();
+      }
+    }
+    function release() {
+      targetX = targetY = 0;
+      dragging = false;
+    }
+    canvas.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0) return;
+      canvas.setPointerCapture(e.pointerId);
+      dragging = true;
+      point(e);
+    });
+    canvas.addEventListener('pointermove', point);
+    canvas.addEventListener('lostpointercapture', release);
+    canvas.addEventListener('pointerleave', () => { if (!dragging) release(); });
+    canvas.addEventListener('keydown', e => {
+      const fraction = +canvas.getAttribute('aria-valuenow') / 100;
+      const keys = { ArrowLeft: fraction - 0.05, ArrowDown: fraction - 0.05,
+        ArrowRight: fraction + 0.05, ArrowUp: fraction + 0.05, Home: 0, End: 1 };
+      if (!(e.key in keys)) return;
+      e.preventDefault();
+      playing = false;
+      t = clamp(keys[e.key]) * end();
+      sync();
+      draw();
+    });
+
+    let last = 0, raf = 0;
+    function frame(now) {
+      const dt = Math.max(0, Math.min(50, now - last));
+      last = now;
+      if (!dragging) {
+        t += dt * P.speed;
+        if (t >= end() + 2100) t -= end() + 2100;
+        phase += dt * P.speed / 1000;
+      }
+      const follow = 1 - Math.exp(-dt / 105);
+      tiltX += (targetX - tiltX) * follow;
+      tiltY += (targetY - tiltY) * follow;
+      if (DPR !== Math.min(2, window.devicePixelRatio || 1)) resize();
+      else draw();
+      raf = requestAnimationFrame(frame);
+    }
+    function sync() {
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed', String(playing));
+      cancelAnimationFrame(raf);
+      if (playing && !document.hidden) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    }
+    playBtn.onclick = () => { playing = !playing; sync(); };
+    document.addEventListener('visibilitychange', sync);
+    reduced.addEventListener('change', () => {
+      if (reduced.matches) { playing = false; sync(); }
+    });
+    if (embed) window.addEventListener('message', e => {
+      if (e.source !== parent) return;
+      if (e.data?.fx === 'pause') playing = false;
+      else if (e.data?.fx === 'play') playing = true;
+      else return;
+      sync();
+    });
+    new ResizeObserver(resize).observe(demo);
+    document.fonts.ready.then(resize);
+    resize();
+    sync();
+  })();
+  </script>
+</body>
+
+</html>

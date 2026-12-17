@@ -1,0 +1,732 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Shared-element transitions – fx – Yanis</title>
+  <meta name="description" content="Follow a thumbnail into its detail view. Compare FLIP, the View Transitions API and a crossfade." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
+  <style>
+    #demo { background: #08090c; touch-action: none; }
+    #studies { position: absolute; inset: 0; }
+    .study {
+      position: absolute;
+      appearance: none;
+      padding: 0;
+      border: 0;
+      border-radius: var(--rim);
+      background: none;
+      cursor: zoom-in;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .study[aria-expanded="true"] { cursor: zoom-out; }
+    .study:focus-visible { outline: 2px solid white; }
+    .plate {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template: 100% / 100%;
+      place-items: center;
+      border-radius: inherit;
+      overflow: hidden;
+      background: linear-gradient(155deg, #16171d, #0e0f14 70%);
+      box-shadow: inset 0 0 0 1px #ffffff0d;
+      pointer-events: none;
+    }
+    .ink { position: relative; }
+    .ink canvas { position: absolute; inset: 0; }
+    .study-caption {
+      position: absolute;
+      display: flex;
+      align-items: baseline;
+      gap: .65em;
+      color: #f4f5fa;
+      font-size: clamp(13px, 2.5vw, 18px);
+      font-weight: 500;
+      letter-spacing: -.025em;
+      text-shadow: 0 1px 5px #000;
+      pointer-events: none;
+      z-index: 1;
+    }
+    .study-caption small {
+      font-size: .68em;
+      color: #b2b4c3;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: .06em;
+    }
+    /* Only the selected plate belongs to the transition layer. */
+    :root { view-transition-name: none; }
+    ::view-transition { pointer-events: none; }
+    :root.hold::view-transition-group(study) { animation-play-state: paused; }
+    ::view-transition-group(study) {
+      animation-duration: var(--trip);
+      animation-timing-function: var(--ease);
+      border-radius: var(--rim);
+      overflow: clip;
+    }
+    ::view-transition-old(study), ::view-transition-new(study) {
+      animation: none;
+      mix-blend-mode: normal;
+      height: 100%;
+      object-fit: var(--fit);
+      object-position: center;
+    }
+    :root.opening::view-transition-old(study),
+    :root.returning::view-transition-new(study) { opacity: 0; }
+  </style>
+</head>
+
+<body>
+  <main class="fx-shell fx-page">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 35 · Web motion</p>
+    <h1 class="fx-title">Shared-element transitions</h1>
+    <p class="fx-def">A&nbsp;thumbnail grows into the full picture as&nbsp;you open it. You can follow the same object between views and see where it belongs when you go&nbsp;back.</p>
+
+    <div class="fx-demo" id="demo">
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <div id="studies" role="group" aria-label="Light studies"></div>
+      <p id="caption" class="study-caption" aria-hidden="true"><small></small><span></span></p>
+      <p class="fx-demo-note" id="note">Tap a&nbsp;study to open it.</p>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="effect" aria-pressed="true">Shared element</button>
+      <button class="fx-button" type="button" id="engine" aria-pressed="true">View Transitions API</button>
+      <button class="fx-button" type="button" id="protect" aria-pressed="true">Keep proportions</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section" id="cooking">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">4</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Give the picture a&nbsp;home.</strong> Open the top right print. Watch where it lands when you go back. You can pick up browsing from the very next&nbsp;print.</p><button class="fx-try" type="button" data-preset="home">Show me</button></li>
+            <li><p><strong class="lead">Let the frame get wider.</strong> Watch the outside of the ring. It stays round as&nbsp;more space opens up on&nbsp;either side.</p><button class="fx-try" type="button" data-preset="round">Show me</button></li>
+            <li><p><strong class="lead">Get the others out of&nbsp;the way.</strong> Fade the neighbours early. Bring them back just before the print slips into its&nbsp;slot.</p><button class="fx-try" type="button" data-preset="quiet">Show me</button></li>
+            <li><p><strong class="lead">Keep the way back short.</strong> Give someone time to follow the first trip. They already know the way home, so try cutting a&nbsp;third off the return.</p><button class="fx-try" type="button" data-preset="quick">Show me</button></li>
+          </ol>
+        </div>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">4</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Two copies at once.</strong> With only a&nbsp;crossfade, the little print fades in one place while a&nbsp;big one appears somewhere else. Try following a&nbsp;single thread between them.</p><button class="fx-try" type="button" data-preset="double">Show me</button></li>
+            <li><p><strong class="lead">Stretching the contents.</strong> Make the picture fill the new width and the ring turns into an&nbsp;oval. Faces and lettering give the trick away even faster.</p><button class="fx-try" type="button" data-preset="stretch">Show me</button></li>
+            <li><p><strong class="lead">Making people wait.</strong> Try opening three prints with a&nbsp;return trip of&nbsp;over a&nbsp;second each. The time adds up every time you change your mind.</p><button class="fx-try" type="button" data-preset="slow">Show me</button></li>
+            <li><p><strong class="lead">Moving the whole page.</strong> A&nbsp;heading, a&nbsp;price and a&nbsp;back button rarely need to grow with the picture. Leave the controls in place and fade the new text in at&nbsp;its final size.</p></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section" id="how">
+      <h2 class="fx-h">What’s going on</h2>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+          <p>Imagine laying the two views on&nbsp;top of each other. Find the same picture in both. Draw a&nbsp;box around each copy, then move and resize one box until it covers the other. You only need to see one picture on&nbsp;the way.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Let the browser match the boxes</h3>
+          <p>Give the picture <code>view-transition-name: study</code> in both views. When you call <code>document.startViewTransition()</code>, the browser captures the old view, runs your function to change the layout, then captures the new view. It pairs up the two pictures by&nbsp;name.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq is-code"><pre>plate.style.viewTransitionName = 'study'
+const trip = document.startViewTransition(changeLayout)
+await trip.finished
+plate.style.viewTransitionName = ''</pre></div>
+          </div>
+          <p>Only one visible element can have that name in each view. Give all six prints the same name and the browser skips the transition. The two ends can even be different elements, as long as&nbsp;the names match.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Do it yourself with FLIP</h3>
+          <p>Paul Lewis gave this trick its name in&nbsp;2015. <strong>First</strong>, measure the original box with <code>getBoundingClientRect()</code>. <strong>Last</strong>, switch layouts and measure again. The print is already in its new place, but the browser hasn’t painted it&nbsp;yet.</p>
+          <p><strong>Invert.</strong> Work out how to make the last box look like the first. Start from the centre of&nbsp;each box.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">\Delta = (x_F-x_L,\,y_F-y_L)</div><p>Move the centre back. If the picture moved 90&nbsp;px right, shift it 90&nbsp;px left.</p></div>
+            <div class="fx-eq"><div class="tex-d">s_x = w_F/w_L,\quad s_y = h_F/h_L</div><p>Undo the resize. If the width tripled, start at a&nbsp;third of the final width.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">(\Delta, s_x, s_y)\to(\vec 0,1,1)</div><p><strong>Play.</strong> Animate the shift back to zero and both scales back to one. The layout stays put.</p></div>
+          </div>
+          <p>That second measurement can force the browser to calculate layout immediately. Do it once per trip. Reading and changing sizes on&nbsp;every frame defeats the point.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Why a&nbsp;circle turns into an&nbsp;oval</h3>
+          <p>Width divided by height is the <strong>aspect ratio</strong>. A&nbsp;square becoming a&nbsp;wide rectangle grows faster sideways than upwards. Scale the whole thing together and every circle inside gets wider too.</p>
+          <p>Here the picture sits in the middle of a&nbsp;wide print. In the native transition, the browser animates the frame with <code>::view-transition-group(study)</code>. We show just the wider snapshot, the new one going in and the old one coming back. With <code>height: 100%</code> and <code>object-fit: cover</code> it fills the moving frame. The narrow frame crops the empty sides. If the important part of your photo is off-centre, adjust <code>object-position</code> to keep it in&nbsp;view.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p>These are real layout changes. The light is drawn for the demo. The timing comes from the site’s easing curve, <code>cubic-bezier(0.32, 0.72, 0, 1)</code>. Switch to FLIP to run the same trip with the Web Animations API. That’s also the fallback if&nbsp;View Transitions are unavailable.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">w_{\rm detail}=\knob{ratio}{r}\,h_{\rm detail}</div><p>The slider sets the width in multiples of the height. The demo caps the width at 94% of&nbsp;the stage.</p></div>
+            <div class="fx-eq"><div class="tex-d">T_{\rm in}=\knob{duration}{D},\qquad T_{\rm back}=\knob{duration}{D}\,\knob{back}{B}/100</div><p>Pick the duration <span class="tex">T</span> for this direction. A&nbsp;400&nbsp;ms trip at 75% takes 300&nbsp;ms on the way back.</p></div>
+            <div class="fx-eq"><div class="tex-d">t_{\rm fade}=T\,\knob{fade}{f}/100</div><p>The other five prints fade out over the first part of the trip and fade in over the last part of&nbsp;the return.</p></div>
+            <div class="fx-eq"><div class="tex-d">a_x=(1-p)s_x+p,\quad a_y=(1-p)s_y+p</div><p>In FLIP, each scale approaches one as the eased progress <span class="tex">p</span> goes from zero to&nbsp;one.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">a_x\cdot\frac{a_y}{a_x}=a_y</div><p>Scale the square artwork inside the frame horizontally by <span class="tex">a_y/a_x</span>. Now both axes grow at the <strong>same rate</strong>. The demo samples that correction at 61 equally spaced values of&nbsp;<span class="tex">p</span> and interpolates between them.</p></div>
+          </div>
+          <p>Switch off Keep proportions and the artwork fills the rectangle. Switch off Shared element and the demo fades a&nbsp;still of the old view over the new one for the whole trip. Neither box moves.</p>
+          <dl class="fx-where">
+            <div><dt class="tex">F,L</dt><dd>First and last box. These swap on the way back.</dd></div>
+            <div><dt class="tex">x,y,w,h</dt><dd>Centre coordinates, width and height in CSS pixels.</dd></div>
+            <div><dt class="tex">p</dt><dd>Fraction of the move completed after easing.</dd></div>
+            <div><dt>Knobs</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="duration">D duration</button><button class="fx-var" type="button" data-knob="back">B return time</button><button class="fx-var" type="button" data-knob="ratio">r aspect ratio</button><button class="fx-var" type="button" data-knob="fade">f fade</button></dd></div>
+          </dl>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fx-section" id="sources">
+      <h2 class="fx-h">Sources</h2>
+      <ol class="fx-refs">
+        <li><a href="https://aerotwist.com/blog/flip-your-animations/" target="_blank" rel="noopener">Paul Lewis, FLIP Your Animations</a><span class="fx-src-host">aerotwist.com</span><p>The four steps, layout reads and the risk of distorting content, February&nbsp;2015.</p></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Document/startViewTransition" target="_blank" rel="noopener">Document.startViewTransition()</a><span class="fx-src-host">MDN</span><p>When to change the DOM and how to check for support.</p></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/view-transition-name" target="_blank" rel="noopener">view-transition-name</a><span class="fx-src-host">MDN</span><p>How the browser pairs snapshots and why duplicate names skip the transition.</p></li>
+        <li><a href="https://developer.chrome.com/docs/web-platform/view-transitions/same-document" target="_blank" rel="noopener">Same-document view transitions for single-page applications</a><span class="fx-src-host">developer.chrome.com</span><p>How the group moves, how the snapshots blend and how to crop them with <code>object-fit</code>.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    Anticipation: absent on purpose, a tap should move the print immediately.
+    Attack and recovery: present, fast take-off, long ease into place and a shorter return.
+    Z axis: present, the print grows towards you while the other lights go out.
+    Material change: present, the neighbours dim and the moving frame reveals more of the print.
+    Secondary motion: present, small glints travel down the threads and fade.
+    Falloff: present, light scatters into two halos and pointer influence fades with distance.
+    Size: absent on purpose, the same print keeps its rhythm when enlarged.
+    Alive: present, damped pointer motion steers the turning strands and glints advance each frame.
+    Impact: n/a, the print comes to rest without hitting anything.
+  --> */
+  (() => {
+    // DOM buttons give us real layout boxes. Canvas 2D caches the filaments and redraws only the glints.
+    const KNOBS = [
+      { id: 'duration', sym: 'D', label: 'Opening time', min: 100, max: 1600, step: 20, value: 500, unit: ' ms',
+        does: 'How long the trip into detail takes.', cause: 'Give a long move more time if your eye loses the picture.' },
+      { id: 'back', sym: 'B', label: 'Return time', min: 30, max: 150, step: 1, value: 72, unit: ' %',
+        does: 'Length of the return as a share of the opening time.', cause: 'A quick return helps when you’re scanning several items.' },
+      { id: 'ratio', sym: 'r', label: 'Detail aspect ratio', min: 1, max: 1.85, step: 0.05, value: 1.7, unit: ' : 1',
+        does: 'How wide the open frame is for its height.', cause: 'Turn off Keep proportions to see the extra width stretch the print.' },
+      { id: 'fade', sym: 'f', label: 'Neighbour fade', min: 5, max: 100, step: 5, value: 45, unit: ' %',
+        does: 'Share of the trip spent fading the rest of the grid.', cause: 'A short fade leaves one thing to follow during the move.' },
+    ];
+    const P = {};
+    const root = document.documentElement;
+    const embed = root.classList.contains('fx-embed');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const supported = typeof document.startViewTransition === 'function' && CSS.supports('view-transition-name: study');
+    const byId = id => document.getElementById(id);
+    const demo = byId('demo'), studies = byId('studies'), caption = byId('caption');
+    const playBtn = byId('play'), effectBtn = byId('effect'), engineBtn = byId('engine'), protectBtn = byId('protect');
+    const showing = byId('showing'), knobsEl = byId('knobs');
+    const ease = getComputedStyle(root).getPropertyValue('--ease').trim();
+    let playing = !reduced.matches, enabled = true, native = supported, protect = true;
+    let preset = null, selected = -1, lastChoice = 0;
+    for (const k of KNOBS) {
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.dataset.knob = k.id;
+      row.innerHTML = `<span>${k.label} <i class="fx-sym">${k.sym}</i></span><output></output><input aria-label="${k.label}" type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}"><small class="fx-knob-why"><b>${k.does}</b> ${k.cause}</small>`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      const show = () => {
+        P[k.id] = +input.value;
+        out.textContent = P[k.id] + k.unit;
+        input.setAttribute('aria-valuetext', out.textContent);
+      };
+      input.addEventListener('input', () => {
+        finishTrip();
+        clearPreset();
+        show();
+        layout(selected);
+        preview(260);
+      });
+      show();
+      k.input = input; k.show = show;
+      knobsEl.append(row);
+    }
+    const K = Object.fromEntries(KNOBS.map(k => [k.id, k]));
+    const setKnob = (id, v) => { K[id].input.value = v; K[id].show(); };
+    const PRESETS = {
+      home:    { good: true, label: 'Back to the same slot', item: 2, knobs: { duration: 600 } },
+      round:   { good: true, label: 'Room at the sides', item: 0, knobs: { ratio: 1.85, duration: 720 } },
+      quiet:   { good: true, label: 'Early fade', item: 5, knobs: { fade: 25, duration: 720 } },
+      quick:   { good: true, label: 'Short return', item: 3, knobs: { duration: 540, back: 67 } },
+      double:  { good: false, label: 'Crossfade only', item: 2, knobs: { duration: 980 }, enabled: false },
+      stretch: { good: false, label: 'Stretched contents', item: 0, knobs: { ratio: 1.85, duration: 720 }, protect: false },
+      slow:    { good: false, label: 'Slow return', item: 4, knobs: { duration: 1200, back: 125 } },
+    };
+    function controls() {
+      effectBtn.setAttribute('aria-pressed', String(enabled));
+      effectBtn.textContent = enabled ? 'Shared element' : 'Crossfade only';
+      engineBtn.setAttribute('aria-pressed', String(native && enabled));
+      engineBtn.textContent = native ? 'View Transitions API' : supported ? 'FLIP' : 'FLIP (API unavailable)';
+      engineBtn.disabled = !supported || !enabled;
+      engineBtn.title = !supported ? 'This browser uses FLIP' : native ? 'Switch to FLIP' : 'Switch to the View Transitions API';
+      protectBtn.setAttribute('aria-pressed', String(protect));
+      protectBtn.textContent = protect ? 'Keep proportions' : 'Stretch to fit';
+      K.fade.input.disabled = !enabled;
+    }
+    function clearPreset() {
+      preset = null;
+      showing.textContent = '';
+      showing.className = 'fx-showing';
+      document.querySelectorAll('.fx-try[aria-pressed="true"]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    }
+    function reset(id = null) {
+      finishTrip();
+      clearPreset();
+      const pr = PRESETS[id];
+      for (const k of KNOBS) setKnob(k.id, pr?.knobs[k.id] ?? k.value);
+      enabled = pr?.enabled ?? true;
+      native = supported;
+      protect = pr?.protect ?? true;
+      lastChoice = pr?.item ?? 0;
+      preset = id;
+      controls();
+      layout(pr && !playing ? lastChoice : -1);
+      preview(pr ? 700 : 1400);
+    }
+    document.querySelectorAll('.fx-try').forEach(btn => btn.addEventListener('click', () => {
+      const id = btn.dataset.preset;
+      reset(id === preset ? null : id);
+      if (preset) {
+        const pr = PRESETS[preset];
+        btn.setAttribute('aria-pressed', 'true');
+        showing.textContent = pr.label;
+        showing.className = 'fx-showing is-on ' + (pr.good ? 'is-good' : 'is-bad');
+      }
+      window.fxReveal?.(demo);
+    }));
+    byId('reset').onclick = () => reset();
+    function toggle(button, change) {
+      button.onclick = () => {
+        finishTrip();
+        clearPreset();
+        change();
+        controls();
+        layout(selected);
+        preview(100);
+      };
+    }
+    toggle(effectBtn, () => enabled = !enabled);
+    toggle(engineBtn, () => native = !native);
+    toggle(protectBtn, () => protect = !protect);
+
+    const TAU = 2 * Math.PI;
+    const names = ['Halo', 'Trefoil', 'Tide', 'Orbit', 'Iris', 'Aster'];
+    // A family of closed strands per print. u runs across the ribbon, a along it.
+    function point(i, a, u) {
+      const c = Math.cos(a), s = Math.sin(a);
+      const x = Math.cos(2*a), y = Math.sin(2*a);
+      let r;
+      switch (i) {
+        case 0:
+          r = .69 - .23 * u * (.54 + .46*x);
+          return [r*c, r*s];
+        case 1:
+          r = .54 + .2 * Math.sin(3*a + 1.24*u) - .2*u;
+          return [r*c, r*s];
+        case 2:
+          return [.82*c, .3*y + .07*s + .46*(u-.5)*s];
+        case 3:
+          return [.49*x + .27*Math.cos(a + u*1.7), .49*y + .27*Math.sin(a + u*1.7)];
+        case 4:
+          r = .34 + .4*u;
+          const b = u*2.8, h = r*c, v = r*s*(.34 + .66*u);
+          return [h*Math.cos(b)-v*Math.sin(b), h*Math.sin(b)+v*Math.cos(b)];
+        default:
+          return [.55*x + .24*Math.cos(3*a + u*1.5), .55*y - .24*Math.sin(3*a + u*1.5)];
+      }
+    }
+
+    // Deposit light along the strands once at output resolution. Two soft
+    // passes on a smaller buffer give a narrow bloom and a wider halo.
+    function glow(field, n, radius) {
+      const tmp = new Float32Array(n*n), out = new Float32Array(n*n);
+      for (let pass = 0; pass < 4; pass++) {
+        const src = pass % 2 ? tmp : pass ? out : field;
+        const dest = pass % 2 ? out : tmp;
+        for (let row = 0; row < n; row++) {
+          let sum = 0;
+          for (let j = -radius; j < n; j++) {
+            if (j+radius < n) sum += src[row*n+j+radius];
+            if (j > radius) sum -= src[row*n+j-radius-1];
+            if (j >= 0) dest[j*n+row] = sum / (2*radius+1);
+          }
+        }
+      }
+      return out;
+    }
+
+    function printLight(i, n) {
+      const light = new Float32Array(n*n);
+      const steps = n*4, strands = 54;
+      for (let k = 0; k < strands; k++) {
+        const u = .5 - .5*Math.cos(Math.PI*k/(strands-1));
+        for (let j = 0; j < steps; j++) {
+          const a = TAU*j/steps;
+          const [x,y] = point(i,a,u);
+          const px = (1+x)*n/2, py = (1+y)*n/2;
+          const ix = px|0, iy = py|0, t = iy*n+ix;
+          const f = px-ix, g = py-iy;
+          const shine = .5 + .5*Math.cos(3*a+u*3+i);
+          const l = n/430 * (.09 + .47*shine*shine) * (k%4 ? .48 : 1.65);
+          light[t] += l*(1-f)*(1-g);
+          light[t+1] += l*f*(1-g);
+          light[t+n] += l*(1-f)*g;
+          light[t+n+1] += l*f*g;
+        }
+      }
+      const m = n/4, small = new Float32Array(m*m);
+      for (let j=0; j<n*n; j++) small[((j/n|0)>>2)*m+((j%n)>>2)] += light[j]/16;
+      const near = glow(small,m,Math.max(1,Math.round(m*.014)));
+      const far = glow(near,m,Math.round(m*.067));
+      function sample(data, x, y) {
+        const col = x|0, row = y|0, f = x-col, g = y-row;
+        const p = col + m*row;
+        return (data[p]*(1-f)+data[p+1]*f)*(1-g) + (data[p+m]*(1-f)+data[p+m+1]*f)*g;
+      }
+      const rgba = new Uint8ClampedArray(n*n*4);
+      for (let j=0; j<n*n; j++) {
+        const x = Math.min(m-1.001,Math.max(0,((j%n)-1.5)/4));
+        const y = Math.min(m-1.001,Math.max(0,((j/n|0)-1.5)/4));
+        const v = light[j] + .64*sample(near,x,y) + .42*sample(far,x,y);
+        const hot = 1 - 1/(1+v*v*1.5);
+        const a = 1 - 1/(1+v*2.5);
+        const t = j*4;
+        rgba[t] = i%2 ? 74+181*hot : 255;
+        rgba[t+1] = i%2 ? 122+133*hot : 82+173*hot;
+        rgba[t+2] = i%2 ? 255 : 21+234*hot;
+        rgba[t+3] = 255*a;
+      }
+      return rgba;
+    }
+
+    const prints = names.map((name, i) => {
+      const button = document.createElement('button');
+      button.className = 'study';
+      button.type = 'button';
+      button.innerHTML = '<span class="plate" aria-hidden="true"><span class="ink"><canvas></canvas><canvas></canvas></span></span>';
+      studies.append(button);
+      const [art, sparks] = button.querySelectorAll('canvas');
+      return { i, name, button, plate: button.firstElementChild, ink: art.parentElement,
+        art, sparks, ctx: sparks.getContext('2d'), tilt: 0, heat: 0, phase: i*.87 };
+    });
+    let W = 0, H = 0, DPR = 1, pointer = null;
+    const pixelRatio = () => Math.min(2, window.devicePixelRatio || 1);
+    function geometry(w, h, ratio, cardMode) {
+      const gap = Math.min(w*.016, h*.026);
+      const side = Math.min((w*.92-2*gap)/3, h*(cardMode ? .423 : .387), cardMode ? h : (h-44-gap)/2);
+      const height = 2*side + gap;
+      const centre = cardMode ? h/2 : Math.min(h*.463, h-32-height/2);
+      const detail = { x: w/2, y: centre, w: Math.min(.94*w, ratio*height), h: height };
+      const grid = names.map((_, i) => ({
+        x: w/2 + (i%3-1)*(side+gap), y: centre + ((i<3 ? -.5 : .5)*(side+gap)),
+        w: side, h: side
+      }));
+      return { detail, grid };
+    }
+    function layout(index) {
+      selected = index;
+      const { detail, grid } = geometry(W,H,P.ratio,embed);
+      for (const card of prints) {
+        const open = card.i === index, visible = index < 0 || open;
+        const box = open ? detail : grid[card.i];
+        const { button, ink, name } = card;
+        card.box = box;
+        Object.assign(button.style, {
+          left: (box.x-box.w/2)+'px', top: (box.y-box.h/2)+'px',
+          width: box.w+'px', height: box.h+'px', opacity: visible ? '1' : '0',
+          pointerEvents: visible ? 'auto' : 'none', zIndex: open ? '1' : '0'
+        });
+        button.inert = !visible;
+        button.setAttribute('aria-expanded', String(open));
+        button.setAttribute('aria-label', open ? name + ', return to grid' : 'Open ' + name);
+        ink.style.width = ink.style.height = box.h+'px';
+        ink.style.transform = protect ? 'none' : 'scaleX(' + box.w/box.h + ')';
+      }
+      caption.style.opacity = index < 0 ? '0' : '1';
+      if (index >= 0) {
+        caption.firstElementChild.textContent = '0' + (index+1);
+        caption.lastElementChild.textContent = names[index];
+        caption.style.left = (detail.x-detail.w/2 + detail.h*.06)+'px';
+        caption.style.bottom = (H-detail.y-detail.h/2 + detail.h*.04)+'px';
+      }
+      byId('note').textContent = !playing && preset ? 'Press Play to see the transition.' :
+        index < 0 ? 'Tap a study to open it.' : 'Tap to return to the grid.';
+    }
+
+    function resize() {
+      const rect = demo.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      if (rect.width === W && rect.height === H && DPR === pixelRatio()) return;
+      finishTrip();
+      W = rect.width; H = rect.height; DPR = pixelRatio();
+      root.style.setProperty('--rim', Math.min(14,H*.038)+'px');
+      layout(selected);
+      // Quantise the texture size so a small resize can reuse all six prints.
+      const n = Math.min(768, Math.max(256, Math.ceil(geometry(W,H,P.ratio,embed).detail.h*DPR/64)*64));
+      for (const card of prints) {
+        if (card.art.width === n) continue;
+        card.art.width = card.art.height = n;
+        card.art.getContext('2d').putImageData(new ImageData(printLight(card.i,n),n,n),0,0);
+        card.sparks.width = card.sparks.height = Math.min(384,n);
+      }
+      draw(0);
+    }
+
+    function draw(dt) {
+      for (const card of prints) {
+        const { i, box, ctx, sparks, art } = card;
+        if (selected >= 0 && selected !== i && !trip) continue;
+        // The old native snapshot is static. Keep the live print in phase at hand-off.
+        if (trip?.vt && !trip.opening && trip.card === card) continue;
+        const dx = pointer ? (pointer.x-box.x)/box.w : 0;
+        const dy = pointer ? (pointer.y-box.y)/box.h : 0;
+        const target = pointer ? Math.exp(-3*(dx*dx+dy*dy)) : 0;
+        card.heat += (target-card.heat)*(1-Math.exp(-dt*(target>card.heat ? 15 : 4)));
+        card.tilt += (target*(dx-dy*.5)-card.tilt)*(1-Math.exp(-dt*7));
+        card.phase += dt*(.38 + .035*i + .64*card.heat);
+        const a = card.phase;
+        const spin = [-.55,.26,-.24,.62,-.37,.13][i] + .23*Math.sin(a) + card.tilt*1.5;
+        const motion = 'rotate('+spin+'rad) scale('+(1+.016*Math.sin(a*1.7)+.058*card.heat)+')';
+        art.style.transform = sparks.style.transform = motion;
+        const m = sparks.width;
+        ctx.setTransform(m/2,0,0,m/2,m/2,m/2);
+        ctx.clearRect(-1,-1,2,2);
+        for (let j=0; j<3; j++) {
+          const t = a*(1.65+j*.42) + j*2.13;
+          const [x,y] = point(i,t,[.02,.34,.95][j]);
+          const strength = (.5 + .5*Math.cos(3*t+j)) ** 2;
+          const flare = ctx.createRadialGradient(x,y,0,x,y,.16);
+          flare.addColorStop(0,'#fff');
+          flare.addColorStop(.14, i%2 ? '#c5deffab' : '#ffddbaab');
+          flare.addColorStop(1, i%2 ? '#599eff00' : '#ff6f2200');
+          ctx.fillStyle = flare;
+          ctx.globalAlpha = strength*(.48+.48*card.heat);
+          ctx.fillRect(x-.16,y-.16,.32,.32);
+        }
+      }
+    }
+
+    // First and Last are measured in viewport coordinates, with a centred origin.
+    function invert(first, last) {
+      return {
+        dx: first.left-last.left + (first.width-last.width)/2,
+        dy: first.top-last.top + (first.height-last.height)/2,
+        sx: first.width/last.width, sy: first.height/last.height
+      };
+    }
+    function correction(sx, sy, p) {
+      return ((1-p)*sy+p) / ((1-p)*sx+p);
+    }
+    function animate(run, element, frames, duration, easing = 'linear', delay = 0) {
+      const animation = element.animate(frames, { duration, easing, delay, fill: 'both' });
+      if (!playing || document.hidden) animation.pause();
+      run.animations.push(animation);
+      return animation;
+    }
+    function changeLayout(run) {
+      if (trip !== run || run.changed) return;
+      run.changed = true;
+      layout(run.to);
+      run.card.button.style.zIndex = '1';
+      if (run.fadeOnly) return;
+      const { opening, duration } = run;
+      const fade = duration * P.fade/100;
+      for (const other of prints) {
+        if (other === run.card) continue;
+        animate(run,other.button,{ opacity: opening ? [1,0] : [0,1] },fade,'linear',opening ? 0 : duration-fade);
+      }
+      caption.style.opacity = '0';
+    }
+    function flip(run) {
+      const { plate, ink } = run.card;
+      const first = plate.getBoundingClientRect();
+      changeLayout(run);
+      const last = plate.getBoundingClientRect();
+      const { dx, dy, sx, sy } = invert(first,last);
+      const from = `translate(${dx}px,${dy}px) scale(${sx},${sy})`;
+      if (protect) {
+        const frames = Array.from({ length: 61 }, (_, j) => ({
+          transform: 'scaleX(' + correction(sx,sy,j/60) + ')'
+        }));
+        animate(run,ink,frames,run.duration,ease);
+      }
+      const move = animate(run,plate,{ transform: [from,'translate(0px,0px) scale(1,1)'] },run.duration,ease);
+      move.onfinish = () => finishTrip(run);
+    }
+    function viewTransition(run) {
+      const { plate } = run.card;
+      plate.style.viewTransitionName = 'study';
+      root.classList.add(run.opening ? 'opening' : 'returning');
+      root.style.setProperty('--trip', run.duration+'ms');
+      root.style.setProperty('--fit', protect ? 'cover' : 'fill');
+      const vt = run.vt = document.startViewTransition(() => changeLayout(run));
+      vt.ready.catch(() => { /* A resize or a hidden document can skip a capture. */ });
+      vt.finished.then(() => finishTrip(run), () => finishTrip(run));
+    }
+    function crossfade(run) {
+      // Clone the whole old view, including canvas pixels, onto an opaque backing.
+      const old = studies.cloneNode(true);
+      old.removeAttribute('id');
+      old.inert = true;
+      Object.assign(old.style, { position: 'absolute', inset: '0', background: '#08090c', zIndex: '1', pointerEvents: 'none' });
+      const originals = studies.querySelectorAll('canvas');
+      old.querySelectorAll('canvas').forEach((c,i) => c.getContext('2d').drawImage(originals[i],0,0));
+      const label = caption.cloneNode(true);
+      label.removeAttribute('id');
+      old.append(label);
+      demo.append(old);
+      run.old = old;
+      changeLayout(run);
+      const fade = animate(run,old,{ opacity: [1,0] },run.duration);
+      fade.onfinish = () => finishTrip(run);
+    }
+
+    let trip = null, queued = null, raf = 0, last = 0;
+    let auto = true, wait = embed ? 320 : 1650;
+    const order = [0,5,2,3,1,4];
+    function preview(delay) {
+      auto = true;
+      wait = delay;
+    }
+    function finishTrip(run = trip) {
+      // Controls and resize supersede any tap queued during an unfinished trip.
+      if (arguments.length === 0) queued = null;
+      if (!run || trip !== run) return;
+      trip = null;
+      run.vt?.skipTransition();
+      root.classList.remove('opening','returning');
+      run.card.plate.style.viewTransitionName = '';
+      for (const animation of run.animations) animation.cancel();
+      run.old?.remove();
+      layout(run.to);
+      if (run.opening && !run.fadeOnly && playing && !document.hidden && queued === null) {
+        caption.animate({ opacity: [0,1] }, { duration: 140, easing: ease });
+      }
+      wait = selected < 0 ? (embed ? 920 : 1650) : (embed ? 1380 : 2200);
+      if (selected < 0 && !preset && auto) lastChoice = order[(order.indexOf(lastChoice)+1)%order.length];
+      if (queued !== null) {
+        const target = queued;
+        queued = null;
+        if (target !== selected) travel(target);
+      }
+    }
+    function travel(to) {
+      if (trip) {
+        queued = to;
+        return;
+      }
+      if (to === selected) return;
+      const opening = to >= 0;
+      if (opening) lastChoice = to;
+      if (!playing || document.hidden) {
+        layout(to);
+        draw(0);
+        return;
+      }
+      const run = trip = {
+        to, opening, card: prints[opening ? to : selected],
+        duration: P.duration * (opening ? 1 : P.back/100),
+        animations: [], fadeOnly: !enabled, changed: false
+      };
+      if (!enabled) crossfade(run);
+      else if (native) viewTransition(run);
+      else flip(run);
+    }
+    function choose(index) {
+      auto = false;
+      if (!playing) finishTrip();
+      const current = trip ? trip.to : selected;
+      travel(current >= 0 ? -1 : index);
+    }
+    for (const card of prints) {
+      card.button.addEventListener('click', () => choose(card.i));
+    }
+    demo.addEventListener('click', e => {
+      if (!e.target.closest('.study') && (trip ? trip.to : selected) >= 0) choose(-1);
+    });
+    demo.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && (trip ? trip.to : selected) >= 0) choose(-1);
+    });
+    function follow(e) {
+      if (!e.isPrimary) return;
+      const r = demo.getBoundingClientRect();
+      pointer = { x: e.clientX-r.left, y: e.clientY-r.top };
+    }
+    demo.addEventListener('pointermove', follow);
+    demo.addEventListener('pointerdown', follow);
+    demo.addEventListener('pointerleave', () => { pointer = null; });
+    demo.addEventListener('pointercancel', () => { pointer = null; });
+    demo.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') pointer = null; });
+    // A native snapshot uses viewport coordinates. End it if the page moves underneath.
+    window.addEventListener('scroll', () => { if (trip?.vt) finishTrip(); }, { passive: true });
+    function frame(now) {
+      const dt = Math.min(.05, Math.max(0,(now-last)/1000));
+      last = now;
+      if (DPR !== pixelRatio()) resize();
+      if (auto && !trip && (embed || ((preset || !pointer) && !studies.contains(document.activeElement)))) {
+        wait -= dt*1000;
+        if (wait <= 0) travel(selected < 0 ? lastChoice : -1);
+      }
+      draw(dt);
+      raf = requestAnimationFrame(frame);
+    }
+    function sync() {
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed', String(playing));
+      cancelAnimationFrame(raf);
+      const active = playing && !document.hidden;
+      root.classList.toggle('hold', !active);
+      if (trip) {
+        for (const animation of trip.animations) {
+          if (animation.playState === 'finished') continue;
+          active ? animation.play() : animation.pause();
+        }
+      }
+      if (active) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    }
+    playBtn.onclick = () => {
+      playing = !playing;
+      if (playing && !auto) preview(900);
+      sync();
+    };
+    document.addEventListener('visibilitychange', sync);
+    reduced.addEventListener('change', () => {
+      if (reduced.matches) { playing = false; sync(); }
+    });
+    if (embed) window.addEventListener('message', e => {
+      if (e.source !== parent) return;
+      if (e.data?.fx === 'pause') playing = false;
+      else if (e.data?.fx === 'play') playing = true;
+      else return;
+      sync();
+    });
+    controls();
+    new ResizeObserver(resize).observe(demo);
+    resize();
+    sync();
+  })();
+  </script>
+</body>
+
+</html>
