@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Interruptible animation – fx – Yanis</title>
+  <meta name="description" content="Tap a moving switch to reverse it. See what a CSS transition, fixed keyframes and a spring each remember." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
+</head>
+
+<body>
+  <main class="fx-shell fx-page">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 32 · Web motion</p>
+    <h1 class="fx-title">Interruptible animation</h1>
+    <p class="fx-def">Motion you can redirect halfway through without jumping back to the start. Tap a&nbsp;moving switch and it turns back from where it&nbsp;is.</p>
+
+    <div class="fx-demo" id="demo">
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <canvas id="cv" role="button" tabindex="0" aria-pressed="true" aria-label="Toggle all three switches. The CSS transition keeps its position, fixed keyframes jump and the spring can keep its velocity." style="cursor:pointer; touch-action:none; outline-offset:-4px"></canvas>
+      <p class="fx-demo-note" id="note">Tap anywhere twice to catch them in&nbsp;flight.</p>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="effect" aria-pressed="true">Effect on</button>
+      <button class="fx-button" type="button" id="auto" aria-pressed="true">Auto taps</button>
+      <button class="fx-button" type="button" id="carry" aria-pressed="true">Keep velocity</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section" id="cooking">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Let a&nbsp;short trip take less time.</strong> Watch the left switch. Tap again after 150&nbsp;ms of a&nbsp;300&nbsp;ms transition. It’s halfway up, so the way back takes just 150&nbsp;ms.</p><button class="fx-try" type="button" data-preset="short">Show me</button></li>
+            <li><p><strong class="lead">Give a&nbsp;moving switch room to&nbsp;turn.</strong> Watch the right switch when the bottom ring lights up. It keeps going up for a&nbsp;moment, slows to a&nbsp;stop, then comes back.</p><button class="fx-try" type="button" data-preset="turn">Show me</button></li>
+            <li><p><strong class="lead">Land once.</strong> Try this on a&nbsp;settings switch. Set damping to&nbsp;1 and watch the spring settle without crossing the ring on its final approach.</p><button class="fx-try" type="button" data-preset="land">Show me</button></li>
+          </ol>
+        </div>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Starting the return at the far end.</strong> Look for a&nbsp;gap in the middle trail. The switch jumps through the last part of the trip you just cancelled.</p><button class="fx-try" type="button" data-preset="jump">Show me</button></li>
+            <li><p><strong class="lead">Throwing away speed.</strong> Take the same turn with <strong>Keep velocity</strong> off. The right switch stops dead the instant the ring changes ends.</p><button class="fx-try" type="button" data-preset="stop">Show me</button></li>
+            <li><p><strong class="lead">A&nbsp;switch that won’t sit still.</strong> With too little damping, the spring sails past the ring and has to come back. That extra turn can look like another tap.</p><button class="fx-try" type="button" data-preset="bounce">Show me</button></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section" id="how">
+      <h2 class="fx-h">What’s going on</h2>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+          <p>The ring tells you which end you picked. The ball tells you how far it’s got. Tap once to change the ring, then tap again before the ball gets there. All three get the same instruction. Watch what each one remembers.</p>
+          <p>In <strong>Designing Fluid Interfaces</strong> at WWDC 2018, Apple showed someone opening the wrong app and swiping it back home while it was still opening. That’s why interruption matters. When you move something with your hand, having to wait for the last gesture to finish breaks the feeling that you’re holding&nbsp;it.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What survives the second tap?</h3>
+          <p><strong>CSS transition.</strong> Change the target style. The browser starts a&nbsp;new curve at the current value. On this two-way switch it also shortens the return. The ball stays in place at the turn, but <code>ease-in-out</code> starts each trip at zero speed.</p>
+          <p><strong>CSS keyframes.</strong> Suppose <code>up</code> starts at the bottom and <code>down</code> starts at the top. Swapping animation names starts the new one at its own first frame. That’s the jump. You can avoid it by reading the current position and using that as the first frame of the new move.</p>
+          <p><strong>Spring.</strong> Change only the destination. The ball keeps its position and velocity. The pull changes immediately, so the ball starts braking even while it’s still going the old way. See <a href="spring-vs-ease.html">fx 04 · Spring vs ease</a> for the paths plotted over&nbsp;time.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">How to read the current value</h3>
+          <p>For a&nbsp;switch moved with <code>transform: translateY(…)</code>, read the rendered translation before you cancel the old animation. The inline style can already say where you’re going. <code>getComputedStyle</code> gives you the value along the&nbsp;way.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq is-code"><pre>function readY(ball) {
+  const t = getComputedStyle(ball).transform;
+  return t === 'none' ? 0 : new DOMMatrixReadOnly(t).m42;
+}</pre></div>
+            <div class="fx-eq"><div class="tex-d">v_y \approx \frac{y_2-y_1}{t_2-t_1}</div><p>Sample on two successive animation frames before the turn. Divide the change in pixels by the elapsed seconds. Positive means down in&nbsp;CSS.</p></div>
+          </div>
+          <p>If you already run the spring, keep its velocity in memory. Two samples give you an&nbsp;average, and a&nbsp;pair that spans a&nbsp;jump gives you a&nbsp;speed the ball never had.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">The numbers</h3>
+          <p>Call the bottom 0 and the top 1. Pick a&nbsp;destination <span class="tex">g</span>. The first two switches travel from a&nbsp;start <span class="tex">s</span> to <span class="tex">g</span> over a&nbsp;time <span class="tex">d</span>.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">x=s+(g-s)\,E(t/d)</div><p>Read the fraction of time spent on this trip through the <a href="easing-curves.html">easing curve</a> <span class="tex">E</span>. Stop at the destination when time runs out.</p></div>
+            <div class="fx-eq"><div class="tex-d">s=x_{\rm now},\quad d=\knob{duration}{D}\,|g-s|</div><p>Transition. With just two ends, no delay and a&nbsp;curve that stays between them, the CSS reversal rule reduces to the remaining distance times the full duration.</p></div>
+            <div class="fx-eq"><div class="tex-d">s=1-g,\quad d=\knob{duration}{D}</div><p>Fixed keyframes. The start always sits at the other end, even if the ball never reached it.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">a=\knob{stiffness}{k}(g-x)-2\knob{damping}{\zeta}\sqrt{\knob{stiffness}{k}}\,v</div><p>Spring with unit mass. Distance from the ring gives the pull. Drag opposes the current velocity. A&nbsp;tap changes <strong>acceleration</strong> without having to change velocity.</p></div>
+          </div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p>One canvas models all three switches so you can slow them down together. The first two reproduce the CSS rules above in JavaScript. Both read the duration on each tap and use <code>ease-in-out</code>. The demo finds the point on the cubic Bézier with handles (0.42, 0) and (0.58, 1) at the given fraction of time and reads its height.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">\Delta t=\knob{rate}{r}\,\min(\Delta t_{\rm frame},0.05)</div><p>Cap each frame at 50&nbsp;ms, then apply the playback speed. Auto taps reverse the first move after <span class="tex">\knob{delay}{T}</span> milliseconds on this clock, tap a&nbsp;third time and let the switches settle.</p></div>
+            <div class="fx-eq"><div class="tex-d">v'=v+ah,\qquad x'=x+v'h</div><p>Split the time into steps of at most 1/240&nbsp;s. Update the spring’s velocity, then use that new velocity to move it. Turn off <strong>Keep velocity</strong> to set <span class="tex">v=0</span> on each tap.</p></div>
+            <div class="fx-eq"><div class="tex-d">w=\max(0,1-u/\knob{trail}{L})^2</div><p>Each visit lights nearby ridges. A&nbsp;sample <span class="tex">u</span> milliseconds old fades with this weight. Keep the brightest contribution at each ridge so a&nbsp;jump leaves a&nbsp;gap.</p></div>
+          </div>
+          <dl class="fx-where">
+            <div><dt class="tex">x,v,a</dt><dd>Position, velocity and acceleration. One unit of distance is a&nbsp;full trip. The drawing allows 20% extra at each end for overshoot. The spring itself has no stop.</dd></div>
+            <div><dt class="tex">g</dt><dd>The lit ring. <strong>Effect off</strong> puts every ball there instantly. Tap the demo to take over from <strong>Auto taps</strong>.</dd></div>
+            <div><dt>Knobs</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="rate">r playback</button><button class="fx-var" type="button" data-knob="delay">T second tap</button><button class="fx-var" type="button" data-knob="duration">D duration</button><button class="fx-var" type="button" data-knob="stiffness">k stiffness</button><button class="fx-var" type="button" data-knob="damping">ζ damping</button><button class="fx-var" type="button" data-knob="trail">L trail</button></dd></div>
+          </dl>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fx-section" id="sources">
+      <h2 class="fx-h">Sources</h2>
+      <ol class="fx-refs">
+        <li><a href="https://developer.apple.com/videos/play/wwdc2018/803/" target="_blank" rel="noopener">Designing Fluid Interfaces</a><span class="fx-src-host">Apple, WWDC 2018</span><p>How a&nbsp;second gesture can take over an&nbsp;app launch while it’s still in&nbsp;progress.</p></li>
+        <li><a href="https://www.w3.org/TR/css-transitions/" target="_blank" rel="noopener">CSS Transitions, Level 1, §3</a><span class="fx-src-host">W3C</span><p>The current value at interruption and the rule for shortening a&nbsp;reversal.</p></li>
+        <li><a href="https://www.w3.org/TR/css-animations-1/" target="_blank" rel="noopener">CSS Animations, Level 1, §§2–3</a><span class="fx-src-host">W3C</span><p>How animation names match existing animations and what an&nbsp;explicit first keyframe sets.</p></li>
+        <li><a href="https://developer.apple.com/videos/play/wwdc2023/10158/" target="_blank" rel="noopener">Animate with springs</a><span class="fx-src-host">Apple, WWDC 2023</span><p>Preserving velocity when a&nbsp;gesture ends or a&nbsp;spring takes a&nbsp;new target.</p></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Window/getComputedStyle" target="_blank" rel="noopener">getComputedStyle()</a><span class="fx-src-host">MDN</span><p>Reading a&nbsp;property at its current point in an&nbsp;animation.</p></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/DOMMatrixReadOnly" target="_blank" rel="noopener">DOMMatrixReadOnly</a><span class="fx-src-host">MDN</span><p>The matrix entries, including the vertical translation <code>m42</code>, also called <code>f</code>.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    Anticipation: absent on purpose, a switch needs to answer the tap immediately.
+    Attack and recovery: present, a tap lights the destination instantly and the spring settles over time.
+    Z axis: present, speed lifts the ball towards you and separates it from its shadow.
+    Material change: present, each ball lights the ridges and inner walls of its channel.
+    Secondary motion: present, the light left in individual ridges dies away behind the ball.
+    Falloff: present, the nearest ridges catch most of the light and distant ones stay dark.
+    Size: n/a, all three balls are identical to isolate the motion.
+    Alive: present, the spring runs every frame and the third tap varies in time.
+    Impact: present, each tap briefly flares the target ring. No camera shake.
+  --> */
+  (() => {
+    const KNOBS = [
+      { id: 'rate', sym: 'r', label: 'Playback speed', min: 0.1, max: 1, step: 0.05, value: 0.55, unit: '×',
+        does: 'Slows all three switches and the automatic taps together.', cause: 'At 1× you feel the timing someone using the switch would get.' },
+      { id: 'delay', sym: 'T', label: 'Second tap', min: 50, max: 700, step: 10, value: 210, unit: ' ms',
+        does: 'Sets the gap between the first two auto taps.', cause: 'Tap early to catch the balls as they pick up speed. Tap late to let them land.' },
+      { id: 'duration', sym: 'D', label: 'CSS duration', min: 160, max: 900, step: 10, value: 520, unit: ' ms',
+        does: 'Times a full trip on the left and middle switches.', cause: 'Longer trips leave more time for a second tap to interrupt the first.' },
+      { id: 'trail', sym: 'L', label: 'Trail life', min: 60, max: 500, step: 10, value: 280, unit: ' ms',
+        does: 'Sets how long the ridges remember a passing ball.', cause: 'A longer trail makes the last position easier to spot after a jump.' },
+      { id: 'stiffness', sym: 'k', label: 'Spring stiffness', min: 50, max: 450, step: 10, value: 100, unit: '',
+        does: 'A stiffer spring pulls harder over the same distance.', cause: 'Raise it to get a quicker response on the right without changing the amount of bounce from rest.' },
+      { id: 'damping', sym: 'ζ', label: 'Damping ratio', min: 0.5, max: 1.4, step: 0.05, value: 0.75, unit: '',
+        does: 'Controls how quickly the spring loses speed.', cause: 'Below 1 it can overshoot. At 1 it settles from rest without bouncing. Above 1 it takes longer.' },
+    ];
+    const P = {};
+    const demo = document.getElementById('demo');
+    const embed = document.documentElement.classList.contains('fx-embed');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const playBtn = document.getElementById('play');
+    const effectBtn = document.getElementById('effect');
+    const autoBtn = document.getElementById('auto');
+    const carryBtn = document.getElementById('carry');
+    const showing = document.getElementById('showing');
+    const knobsEl = document.getElementById('knobs');
+    const note = document.getElementById('note');
+    let playing = !reduced.matches, enabled = true, auto = true, carry = true, preset = null;
+    for (const k of KNOBS) {
+      P[k.id] = k.value;
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.dataset.knob = k.id;
+      row.innerHTML = `<span>${k.label} <i class="fx-sym">${k.sym}</i></span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}"><small class="fx-knob-why"><b>${k.does}</b> ${k.cause}</small>`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      const show = () => { P[k.id] = +input.value; out.textContent = P[k.id] + k.unit; };
+      input.addEventListener('input', () => {
+        show();
+        clearPreset();
+        enabled = true;
+        if (k.id === 'delay') auto = true;
+        if (auto && (k.id === 'delay' || !playing)) preview();
+        controls();
+        draw();
+      });
+      show();
+      k.input = input; k.show = show;
+      knobsEl.append(row);
+    }
+    const K = Object.fromEntries(KNOBS.map(k => [k.id, k]));
+    const setKnob = (id, v) => { K[id].input.value = v; K[id].show(); };
+    const turn = { rate: 0.25, delay: 120, stiffness: 100, damping: 0.65, trail: 340 };
+    const PRESETS = {
+      short:  { good: true, label: 'Half the time back', knobs: { duration: 300, delay: 150, rate: 0.35 } },
+      turn:   { good: true, label: 'Room to turn', knobs: turn },
+      land:   { good: true, label: 'Land once', knobs: { stiffness: 320, damping: 1, duration: 300, delay: 140, rate: 0.7 } },
+      jump:   { good: false, label: 'Missing frames', knobs: { duration: 720, delay: 260, trail: 480, rate: 0.4 } },
+      stop:   { good: false, label: 'Lost velocity', knobs: turn, carry: false },
+      bounce: { good: false, label: 'Past the ring', knobs: { damping: 0.5, stiffness: 150, rate: 0.45, delay: 330 } }
+    };
+    function controls() {
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed', String(playing));
+      effectBtn.textContent = enabled ? 'Effect on' : 'Effect off';
+      effectBtn.setAttribute('aria-pressed', String(enabled));
+      autoBtn.setAttribute('aria-pressed', String(auto));
+      carryBtn.setAttribute('aria-pressed', String(carry));
+      note.textContent = !playing ? 'Paused. Press Play to watch the turn.' :
+        auto ? 'Tap anywhere twice to catch them in flight.' : 'Tap again to reverse all three.';
+    }
+    function clearPreset() {
+      preset = null;
+      showing.textContent = '';
+      showing.className = 'fx-showing';
+      document.querySelectorAll('.fx-try[aria-pressed="true"]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    }
+    function reset() {
+      clearPreset();
+      enabled = auto = carry = true;
+      for (const k of KNOBS) setKnob(k.id, k.value);
+    }
+    document.querySelectorAll('.fx-try').forEach(btn => btn.addEventListener('click', () => {
+      const id = btn.dataset.preset, pr = PRESETS[id];
+      const active = preset === id;
+      reset();
+      if (!active) {
+        for (const [kid, v] of Object.entries(pr.knobs)) setKnob(kid, v);
+        carry = pr.carry !== false;
+        preset = id;
+        btn.setAttribute('aria-pressed', 'true');
+        showing.textContent = pr.label;
+        showing.className = 'fx-showing is-on ' + (pr.good ? 'is-good' : 'is-bad');
+      }
+      preview();
+      controls();
+      draw();
+      window.fxReveal && window.fxReveal(demo);
+    }));
+    document.getElementById('reset').onclick = () => { reset(); preview(); controls(); draw(); };
+    effectBtn.onclick = () => {
+      clearPreset();
+      enabled = !enabled;
+      if (!enabled) snap();
+      else if (auto) preview();
+      controls(); draw();
+    };
+    autoBtn.onclick = () => {
+      clearPreset(); auto = !auto;
+      if (auto) preview();
+      controls(); draw();
+    };
+    carryBtn.onclick = () => {
+      clearPreset(); carry = !carry; enabled = true;
+      if (auto) preview();
+      controls(); draw();
+    };
+
+    // One clock for the two CSS models and the unit-mass spring. Times in seconds.
+    const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+    function ease(p) {
+      // CSS ease-in-out. Solve the horizontal cubic for u, then evaluate y(u).
+      if (p <= 0 || p >= 1) return clamp(p, 0, 1);
+      let lo = 0, hi = 1;
+      for (let i = 0; i < 22; i++) {
+        const u = (lo + hi) / 2;
+        if (u * (1.26 + u * (-0.78 + 0.52 * u)) < p) lo = u;
+        else hi = u;
+      }
+      const u = (lo + hi) / 2;
+      return u * u * (3 - 2 * u);
+    }
+    const transition = { x: 0 }, keyframes = { x: 0 }, spring = { x: 0, v: 0 };
+    const balls = [transition, keyframes, spring];
+    let goal = 0, time = 0, tapped = 0, stage = 0, next = 0, idle = 0;
+    const history = [];
+    function snap() {
+      for (const b of balls) b.x = b.from = goal;
+      transition.span = keyframes.span = spring.v = transition.v = keyframes.v = 0;
+      history.length = 0;
+    }
+    function tap() {
+      goal = 1 - goal;
+      tapped = time;
+      if (!enabled) { snap(); return; }
+      // With two endpoints and monotone easing the CSS shortening factor
+      // equals distance to the new endpoint, including repeated reversals.
+      transition.from = transition.x;
+      transition.span = P.duration * Math.abs(goal - transition.from) / 1000;
+      keyframes.from = keyframes.x = 1 - goal;
+      keyframes.span = P.duration / 1000;
+      transition.v = keyframes.v = 0;
+      if (!carry) spring.v = 0;
+    }
+    function step(h) {
+      time += h;
+      if (!enabled) return;
+      for (const b of [transition, keyframes]) {
+        const t = time - tapped;
+        const previous = b.x;
+        b.x = t >= b.span ? goal : b.from + (goal - b.from) * ease(t / b.span);
+        b.v = (b.x - previous) / h;
+      }
+      const a = P.stiffness * (goal - spring.x) - 2 * P.damping * Math.sqrt(P.stiffness) * spring.v;
+      spring.v += a * h;
+      spring.x += spring.v * h;
+      if (time - (history.at(-1)?.time ?? -1) >= 1 / 180) {
+        history.push({ time, x: balls.map(b => b.x) });
+        while (history[0].time < time - 0.5) history.shift();
+      }
+    }
+    function automaticTap() {
+      tap();
+      if (stage === 0) next = time + P.delay / 1000;
+      if (stage === 1) next = time + 0.34 + 0.055 * Math.sin(2.1 * time);
+      if (stage === 2) next = time + Math.max(P.duration / 1000, 5 / Math.sqrt(P.stiffness)) + 0.36;
+      stage = (stage + 1) % 3;
+    }
+    function advance(dt) {
+      const end = time + dt;
+      // Split exactly at each automatic tap, even between display frames.
+      while (time < end) {
+        if (auto && time >= next) automaticTap();
+        const until = auto ? Math.min(next, end) : end;
+        const h = Math.min(1 / 240, until - time);
+        step(h);
+      }
+    }
+    function preview() {
+      goal = tapped = time = stage = next = idle = 0;
+      snap();
+      // Open on the first reversal. Let a preset show its full lead-in on play.
+      if (playing && preset) next = 0.22;
+      else advance(P.delay / 1000 + 0.042);
+    }
+
+    // Canvas 2D can light three small channels with gradients and sampled ridges, without a shader.
+    const canvas = document.getElementById('cv');
+    const ctx = canvas.getContext('2d', { alpha: false });
+    let W = 0, H = 0, DPR = 1;
+    const tau = Math.PI * 2;
+    const blue = a => `rgba(38,130,255,${a})`;
+    const ice = a => `rgba(151,226,255,${a})`;
+    const white = a => `rgba(255,255,255,${a})`;
+    function stops(g, colours) {
+      for (let i = 0; i < colours.length; i++) g.addColorStop(i / (colours.length - 1), colours[i]);
+      return g;
+    }
+    function well(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, r);
+    }
+    function disc(x, y, r) {
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, tau);
+    }
+    function stroke(colour, width) {
+      ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.stroke();
+    }
+    function fill(colour) { ctx.fillStyle = colour; ctx.fill(); }
+    function glow(x, y, rx, ry, colour) {
+      ctx.save();
+      ctx.translate(x, y); ctx.scale(rx, ry);
+      ctx.fillStyle = stops(ctx.createRadialGradient(0, 0, 0, 0, 0, 1),
+        [colour(1), colour(0.53), colour(0.18), colour(0.045), colour(0)]);
+      ctx.fillRect(-1, -1, 2, 2);
+      ctx.restore();
+    }
+    function pearl(x, y, r, lift, hover) {
+      ctx.save();
+      ctx.translate(x, y);
+      glow(0, r * (0.44 + lift * 0.32), r * 1.75, r * 1.32, a => `rgba(0,3,12,${0.93 * a})`);
+      r *= 1 + 0.065 * lift + 0.024 * hover;
+      glow(0, 0, r * 2.4, r * 2.4, a => blue(a * 0.6));
+      disc(0, 0, r);
+      const lens = ctx.createRadialGradient(-0.19*r, -0.36*r, 0.04*r, 0, 0, r);
+      lens.addColorStop(0, '#ffffff');
+      lens.addColorStop(0.34, '#effdff');
+      lens.addColorStop(0.64, '#b4e7ff');
+      lens.addColorStop(0.85, '#5fadff');
+      lens.addColorStop(0.955, '#297dfa');
+      lens.addColorStop(1, '#a3eaff');
+      fill(lens);
+      stroke(stops(ctx.createLinearGradient(0, -r, 0, r), ['#ffffff', '#62a9ff', '#ceffff']), r * 0.039);
+      // A narrow white reflection on top, with a second, lower caustic.
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.88, 3.56, 5.71);
+      stroke(stops(ctx.createLinearGradient(-r, 0, r, 0), [white(0), white(0.98), white(0)]), r * 0.062);
+      glow(0, r * 0.77, r * 0.82, r * 0.21, a => ice(a * 0.88));
+      glow(-r * 0.12, -r * 0.26, r * 1.05, r, a => white(a * (0.36 + lift * 0.55)));
+      ctx.restore();
+    }
+
+    let pointer = null;
+    const labels = ['CSS transition', 'Keyframes', 'Spring'];
+    function channel(i, x, y, size) {
+      const r = size * 0.12, half = size * 0.337, travel = size * 0.34;
+      const at = u => travel * (0.5 - clamp(u, -0.2, 1.2));
+      const ball = balls[i], by = at(ball.x), target = at(goal);
+      const flash = Math.exp(-Math.max(0, time - tapped) * 15);
+      const lift = 1 - Math.exp(-Math.abs(ball.v) * 0.32);
+      const hover = pointer ? Math.max(0, 1 - Math.abs(pointer.x - x) / (2 * r)) : 0;
+      const hot = 0.65 + 0.35 * lift;
+      ctx.save();
+      ctx.translate(x, y);
+      glow(0, by, r * 2.75, r * 2.8, a => blue(a * (hot * 0.31 + hover * 0.12)));
+
+      // The outside lip catches light below, the recessed wall catches it above.
+      const pad = r * 0.052;
+      well(-r-pad, -half-pad, 2*r+2*pad, 2*half+2*pad, r+pad);
+      fill(stops(ctx.createLinearGradient(0, -half, 0, half), ['#020306', '#10141e', '#202838']));
+      stroke(stops(ctx.createLinearGradient(0, -half, 0, half), [white(0.035), white(0.06), white(0.22)]), 0.95);
+      well(-r, -half, 2*r, 2*half, r);
+      fill(stops(ctx.createLinearGradient(-r, 0, r, 0), ['#030610', '#0f1520', '#111825', '#0d121d', '#030610']));
+      ctx.save();
+      ctx.clip();
+      glow(0, target, r * 1.9, r * 1.9, a => blue(a * (0.22 + flash * 0.38)));
+      glow(0, by, r * 2.3, r * 2.6, a => blue(a * (0.67 + 0.18 * lift)));
+      if (hover) glow(pointer.x - x, pointer.y - y, r * 1.85, r * 2.2, a => ice(a * hover * 0.27));
+
+      // Each ridge remembers actual samples. Never draw a segment across a teleport.
+      const pitch = Math.max(2.3, size * 0.008);
+      const ribs = stops(ctx.createLinearGradient(-r, 0, r, 0),
+        [ice(0.05), ice(0.64), white(0.87), ice(0.64), ice(0.05)]);
+      const past = [];
+      for (let j = history.length - 1; j >= 0; j--) {
+        const age = (time - history[j].time) * 1000 / P.trail;
+        if (age >= 1) break;
+        past.push({ y: at(history[j].x[i]), w: (1 - age) ** 2 });
+      }
+      for (let n = -Math.floor(half / pitch); n <= half / pitch; n++) {
+        const row = n * pitch;
+        let light = 0;
+        for (const sample of past) {
+          if (sample.w <= light) break;
+          const d = (row - sample.y) / (r * 0.84);
+          if (Math.abs(d) < 1) light = Math.max(light, sample.w * (1 - d*d) ** 2);
+        }
+        ctx.fillStyle = blue(0.56 * light);
+        ctx.fillRect(-r, row - pitch * 0.5, 2*r, pitch);
+        ctx.globalAlpha = 0.075 + 0.82 * light;
+        ctx.fillStyle = ribs;
+        ctx.fillRect(-r, row - pitch * 0.18, 2*r, pitch * 0.36);
+      }
+      ctx.globalAlpha = 1;
+      ctx.restore();
+      const edge = ctx.createRadialGradient(0, by, r, 0, by, r * 2.1);
+      edge.addColorStop(0, ice(hot)); edge.addColorStop(0.42, blue(0.48)); edge.addColorStop(1, white(0.09));
+      well(-r, -half, 2*r, 2*half, r);
+      stroke(edge, Math.max(0.9, r * 0.025));
+
+      disc(0, target, r * (0.81 + 0.085 * flash));
+      stroke(blue(0.26 + flash * 0.3), r * 0.16);
+      stroke(ice(0.7 + 0.3 * flash), Math.max(1.2, r * 0.039));
+      disc(0, target, r * 0.071);
+      fill(ice(0.9));
+      pearl(0, by, r * 0.72, lift, hover);
+      ctx.fillStyle = 'rgba(236,242,255,0.86)';
+      ctx.font = `500 ${clamp(size * 0.033, 10, 16)}px Inter, system-ui, sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(labels[i], 0, size * 0.414, size * 0.39);
+      ctx.restore();
+    }
+    function draw() {
+      if (!W || !H) return;
+      if (canvas.getAttribute('aria-pressed') !== String(!!goal)) canvas.setAttribute('aria-pressed', String(!!goal));
+      ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+      ctx.fillStyle = '#08090d'; ctx.fillRect(0, 0, W, H);
+      const span = Math.min(W / 1.48, H);
+      // Leave room for the preset badge without shifting the switches on a tap.
+      const size = embed ? span : clamp((H * 0.82 - 42) / 0.71, span * 0.81, span);
+      const centre = embed ? H * 0.5 - size * 0.049 : H * 0.82 - size * 0.414;
+      glow(W / 2, centre, size * 0.98, size * 0.78, a => `rgba(56,78,112,${a * 0.17})`);
+      for (let i = 0; i < 3; i++) channel(i, W / 2 + (i-1) * span * 0.438, centre, size);
+    }
+    function resize() {
+      const rect = demo.getBoundingClientRect();
+      W = rect.width; H = rect.height;
+      if (!W || !H) return;
+      DPR = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+      draw();
+    }
+
+    // One press reverses all three, including while a previous press is in flight.
+    function manualTap() {
+      clearPreset();
+      auto = false;
+      idle = 0;
+      tap();
+      if (!playing) snap();
+      controls();
+      draw();
+    }
+    canvas.addEventListener('pointerdown', e => {
+      if (e.isPrimary && e.button === 0) manualTap();
+    });
+    canvas.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        if (!e.repeat) manualTap();
+      }
+    });
+    canvas.addEventListener('click', e => { if (e.detail === 0) manualTap(); });
+    canvas.addEventListener('pointermove', e => {
+      if (!e.isPrimary || !playing) return;
+      const rect = canvas.getBoundingClientRect();
+      pointer = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    });
+    const leave = () => { pointer = null; };
+    canvas.addEventListener('pointerleave', leave);
+    canvas.addEventListener('pointercancel', leave);
+
+    let raf = 0, last = 0;
+    function frame(now) {
+      const dt = clamp((now - last) / 1000, 0, 0.05);
+      last = now;
+      if (embed && !auto && (idle += dt) > 3) {
+        auto = true; stage = 0; next = time;
+      }
+      advance(dt * P.rate);
+      if (DPR !== Math.min(2, window.devicePixelRatio || 1)) resize();
+      else draw();
+      raf = requestAnimationFrame(frame);
+    }
+    function sync() {
+      controls();
+      cancelAnimationFrame(raf);
+      if (playing && !document.hidden) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    }
+    playBtn.onclick = () => { playing = !playing; sync(); };
+    document.addEventListener('visibilitychange', sync);
+    reduced.addEventListener('change', () => {
+      if (reduced.matches) { playing = false; sync(); }
+    });
+    if (embed) window.addEventListener('message', e => {
+      if (e.source !== parent) return;
+      if (e.data?.fx === 'pause') playing = false;
+      else if (e.data?.fx === 'play') playing = true;
+      else return;
+      sync();
+    });
+    preview();
+    new ResizeObserver(resize).observe(demo);
+    resize();
+    sync();
+  })();
+  </script>
+</body>
+
+</html>
