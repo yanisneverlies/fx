@@ -28,7 +28,7 @@
 
     <div class="fx-demo" id="demo">
       <p class="fx-showing" id="showing" aria-live="polite"></p>
-      <div id="scrub" role="slider" tabindex="0" aria-label="On air, reveal progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="height:100%; cursor:ew-resize; outline-offset:-4px">
+      <div id="scrub" role="slider" tabindex="0" aria-label="On air, reveal progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-describedby="note" style="height:100%; cursor:ew-resize; outline-offset:-4px">
         <canvas id="cv" aria-hidden="true"></canvas>
       </div>
       <p class="fx-demo-note" id="note">Drag across the type to scrub the reveal.</p>
@@ -78,7 +78,7 @@
         <li class="fx-step">
           <h3 class="fx-step-h">Simplest version</h3>
           <p>Set the line as you want it to look at rest. Now decide which bits get their own clock. Pick <strong>Per glyph</strong> and drag slowly to the right. Five letters start in turn. Pick <strong>Per word</strong> and there are just two starts. The space keeps its width and takes no&nbsp;time.</p>
-          <p>For a&nbsp;<strong>Mask wipe</strong>, leave the type in place and slide the edge of a&nbsp;window over it. <strong>Scramble</strong> changes the shape in each space until the right letter sticks. An&nbsp;<strong>Odometer</strong> gives each column a&nbsp;wheel with the digits 0 to&nbsp;9.</p>
+          <p>For a&nbsp;<strong>Mask wipe</strong>, leave the type in place and slide the edge of a&nbsp;window over it. <strong>Scramble</strong> changes the shape in each space until the right letter sticks. An&nbsp;<strong>Odometer</strong> gives each digit a&nbsp;wheel with the digits 0 to&nbsp;9.</p>
           <p>Pick a&nbsp;mode to repeat it. Turn <strong>Cycle modes</strong> back on to see all five. Pause and drag across the demo to compare a&nbsp;half-finished reveal with <strong>Effect off</strong>.</p>
         </li>
         <li class="fx-step">
@@ -109,19 +109,20 @@ count.formatToParts(20013)  // integer, group, integer</pre></div>
           <div class="fx-eqs">
             <div class="fx-eq"><div class="tex-d">u_i=\operatorname{clamp}\left(\frac{t-i\knob{stagger}{S}}{\knob{duration}{D}},0,1\right)</div><p>Count from <span class="tex">i=0</span>. Subtract the wait, then divide by the duration. Before the start you get 0. After the finish you get&nbsp;1.</p></div>
             <div class="fx-eq"><div class="tex-d">T=\knob{duration}{D}+(n-1)\knob{stagger}{S}</div><p>Five letters, four gaps. At the defaults that’s 600 + 4 × 75 = 900&nbsp;ms. The same line takes 675&nbsp;ms by word and 600&nbsp;ms as a&nbsp;wipe.</p></div>
-            <div class="fx-eq is-result"><div class="tex-d">T_{\rm cycle}=T+\knob{hold}{H}+0.4\knob{duration}{D}</div><p>Leave the finished line still for <span class="tex">\knob{hold}{H}</span> milliseconds. Take 40% of one piece’s duration to fade it away.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">T_{\rm cycle}=T+\knob{hold}{H}</div><p>Leave the finished line still for <span class="tex">\knob{hold}{H}</span> milliseconds. As the next reveal starts, the old line fades over the first 40% of one piece’s duration.</p></div>
           </div>
         </li>
         <li class="fx-step">
           <h3 class="fx-step-h">What the demo actually computes</h3>
-          <p>This is an&nbsp;art model. The letters come towards you and slow down as they sharpen. The drums fade in over the first quarter of a&nbsp;turn’s duration. Drag all the way left to see the starting count. Each wheel takes its own route to the next digit, so halfway through you might see a&nbsp;number outside the range of the count.</p>
+          <p>This is an&nbsp;art model. Each letter starts gently, speeds up for about a&nbsp;third of its time, then slows as it reaches full size and focus. A&nbsp;soft light follows the reveal, then drifts across the line. Move the pointer or use W, A, S and D to steer it. Press Escape to let it drift again.</p>
+          <p>The drums fade in over the first quarter of a&nbsp;turn’s duration. Drag all the way left to see the starting count. Each wheel takes its own route to the next digit, so halfway through you might see a&nbsp;number outside the range of the count.</p>
           <div class="fx-eqs">
-            <div class="fx-eq"><div class="tex-d">q=1-E(u_i),\quad y=\frac{\knob{travel}{Y}}{100}q</div><p>Read progress through the site’s ease-out curve, with handles (0.23, 1) and (0.32, 1). The fraction left, <span class="tex">q</span>, sets the distance below the final line in&nbsp;em.</p></div>
-            <div class="fx-eq"><div class="tex-d">s=1-\frac{\knob{depth}{Z}}{100}q,\quad b=\frac{\knob{blur}{B}}{100}q</div><p>Scale the piece by <span class="tex">s</span> and blur it by <span class="tex">b</span> em. Each word scales around its own centre. The wipe uses one moving edge instead.</p></div>
+            <div class="fx-eq"><div class="tex-d">q=1-E(u_i^2),\quad y=\frac{\knob{travel}{Y}}{100}q</div><p>Square the progress to spend longer out of focus. Pass that through the site’s ease-out curve, with handles (0.23, 1) and (0.32, 1). The fraction left, <span class="tex">q</span>, sets the distance below the final line in&nbsp;em.</p></div>
+            <div class="fx-eq"><div class="tex-d">s=1-\frac{\knob{depth}{Z}}{100}q,\quad b=\frac{\knob{blur}{B}}{100}q</div><p>Scale the piece by <span class="tex">s</span> and blur it by <span class="tex">b</span> em. Each letter or word scales around its own centre. The wipe uses one moving edge instead.</p></div>
             <div class="fx-eq"><div class="tex-d">j=\left\lfloor\frac{u_i\knob{duration}{D}}{\knob{swap}{C}}\right\rfloor</div><p>Scramble picks a&nbsp;temporary character for each tick <span class="tex">j</span>. Lock in the real letter at 65% of its trip. Drag back and you see the same guesses.</p></div>
             <div class="fx-eq"><div class="tex-d">d=(b_1-b_0+10)\bmod 10</div><p>Count forward from the old digit to the new one, wrapping at&nbsp;10. The units go from 6 through 0 to 3, seven steps. Start with the units and work left.</p></div>
             <div class="fx-eq"><div class="tex-d">a=b_0+d\,u_i^2(3-2u_i)</div><p>Turn through <span class="tex">d</span> steps, starting and ending at rest. A&nbsp;point at position <span class="tex">k</span> around the drum sits at angle <span class="tex">\theta=2\pi(k-a)/10</span>.</p></div>
-            <div class="fx-eq"><div class="tex-d">p=\frac{3}{4-\cos\theta},\quad y=R\,p\sin\theta</div><p>Put the eye three radii in front of the nearest surface. Project each strip at height <span class="tex">y</span> from the centre and scale its width by <span class="tex">p</span>. Hide the far side.</p></div>
+            <div class="fx-eq"><div class="tex-d">p=\frac{3}{4-\cos\theta},\quad y=R\,p\sin\theta</div><p>Put the eye three radii in front of the nearest surface. Project each strip at height <span class="tex">y</span> from the centre and scale its width in proportion to <span class="tex">p</span>. Hide the far side.</p></div>
             <div class="fx-eq"><div class="tex-d">L=\min\left(1,\frac{6d\,u_i(1-u_i)}{\knob{duration}{D}}\,\knob{shutter}{A}\right)</div><p>Multiply speed in steps per millisecond by the exposure. Blend shifted copies of each moving column over <span class="tex">L</span> steps, capped at one digit pitch.</p></div>
           </div>
           <dl class="fx-where">
@@ -148,10 +149,10 @@ count.formatToParts(20013)  // integer, group, integer</pre></div>
   <script>
   /* <!--
     Anticipation: absent on purpose, the first letter answers immediately.
-    Attack and recovery: present, letters rise quickly, then come slowly into focus.
+    Attack and recovery: present, the light builds as the letters sharpen and ebbs as they settle.
     Z axis: present, type scales forward and the rims of the drums recede in perspective.
-    Material change: present, the moving light brightens the face and edges of the type.
-    Secondary motion: present, a soft reflection follows the last letter to settle.
+    Material change: present, the moving light brightens the type itself.
+    Secondary motion: absent on purpose, extra moving marks would compete with the dot of the i.
     Falloff: present, the pointer lights nearby strokes most and the back of each wheel fades away.
     Size: n/a, the same type size and timing apply to every piece of the line.
     Alive: present, the light follows a damped pointer and each scramble gets a new seed.
@@ -160,21 +161,21 @@ count.formatToParts(20013)  // integer, group, integer</pre></div>
   (() => {
     const KNOBS = [
       { id: 'duration', sym: 'D', label: 'Piece duration', min: 160, max: 1600, step: 20, value: 600, unit: ' ms',
-        does: 'Times one glyph, word, drum or the whole wipe.', cause: 'Give a fast wheel more time and the digits smear less.' },
+        does: 'Times one glyph, word, drum or the whole wipe.', cause: 'More time means less smear, once the smear is shorter than one digit.' },
       { id: 'stagger', sym: 'S', label: 'Stagger', min: 0, max: 400, step: 5, value: 75, unit: ' ms',
         does: 'Spaces the starts of consecutive pieces.', cause: 'At zero everything moves together. The wipe has only one start.' },
       { id: 'travel', sym: 'Y', label: 'Travel', min: 0, max: 120, step: 2, value: 36, unit: '%',
         does: 'Starts letters below the line by a share of the font size.', cause: 'A short rise lets you spot the word early. Try it on Per glyph, Per word or Scramble.' },
-      { id: 'depth', sym: 'Z', label: 'Depth', min: 0, max: 50, step: 1, value: 18, unit: '%',
+      { id: 'depth', sym: 'Z', label: 'Depth', min: 0, max: 50, step: 1, value: 38, unit: '%',
         does: 'Shrinks incoming letters or words at the start.', cause: 'Turn it up to see the type come towards you as it rises.' },
-      { id: 'blur', sym: 'B', label: 'Focus blur', min: 0, max: 30, step: 1, value: 6, unit: '%',
+      { id: 'blur', sym: 'B', label: 'Focus blur', min: 0, max: 30, step: 1, value: 13, unit: '%',
         does: 'Softens incoming type by a share of the font size.', cause: 'Too much blur closes the hole in the O. The drums have their own exposure.' },
       { id: 'hold', sym: 'H', label: 'Hold', min: 1000, max: 3500, step: 50, value: 1650, unit: ' ms',
         does: 'Keeps the finished line still before it leaves.', cause: 'Each extra beat gives you time to read the whole line again.' },
       { id: 'swap', sym: 'C', label: 'Scramble interval', min: 30, max: 250, step: 5, value: 85, unit: ' ms',
         does: 'Sets the time between guesses in Scramble.', cause: 'Short gaps fit more wrong letters into the same reveal.' },
       { id: 'shutter', sym: 'A', label: 'Drum exposure', min: 0, max: 40, step: 1, value: 9, unit: ' ms',
-        does: 'Sets how much movement the odometer records in one frame.', cause: 'A fast digit leaves a longer streak. At zero each digit stays sharp.' }
+        does: 'Sets the odometer’s exposure, like a camera shutter.', cause: 'A fast digit leaves a longer streak. At zero each digit stays sharp.' }
     ];
     const PRESETS = {
       overlap: { good: true, label: 'Overlapping starts', mode: 'glyph', knobs: { stagger: 75 } },
@@ -193,9 +194,25 @@ count.formatToParts(20013)  // integer, group, integer</pre></div>
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const P = {};
     let playing = !reduced.matches, enabled = true, auto = true, preset = null;
-    let mode = 'glyph', time = 0, seed = 0, dragging = false, scrubbed = false;
+    let mode = 'glyph', time = 0, seed = 0, dragging = false, scrubbed = false, waiting = false;
     const clamp = x => Math.max(0, Math.min(1, x));
     const smooth = u => u*u*(3-2*u);
+    // The card has its own edit. Keep the reading time and slider values on the page.
+    const tourModes = ['glyph', 'roll', 'word', 'wipe', 'mix'];
+    const cardTiming = {
+      glyph: [540, 110], roll: [740, 65], word: [560, 260], wipe: [800, 0], mix: [760, 50]
+    };
+    function setMode(next) {
+      mode = next;
+      if (embed) {
+        [P.duration, P.stagger] = cardTiming[mode];
+        // Keep the guesses legible before they lock. Let both words travel as groups.
+        P.blur = mode === 'mix' ? 2 : 13;
+        P.depth = mode === 'mix' ? 14 : 38;
+        P.travel = mode === 'mix' ? 10 : mode === 'word' ? 48 : 36;
+      }
+    }
+    const hold = () => embed ? 500 : P.hold;
     const span = () => P.duration + (mode === 'wipe' ? 0 : mode === 'word' ? 1 : 4) * P.stagger;
     const progress = i => clamp((time - i * P.stagger) / P.duration);
     const count = new Intl.NumberFormat('en-GB');
@@ -217,7 +234,7 @@ count.formatToParts(20013)  // integer, group, integer</pre></div>
       scrub.setAttribute('aria-label', (mode === 'roll' ? count.format(to) : line) + ', reveal progress');
       scrub.setAttribute('aria-disabled', String(!enabled));
       byId('note').textContent = !enabled ? 'Effect off. Final type.' :
-        (playing ? '' : 'Paused. ') + 'Drag or use the arrow keys to scrub.';
+        (playing ? '' : 'Paused. ') + 'Drag or use arrows to scrub. WASD moves the light.';
     }
     for (const k of KNOBS) {
       const row = document.createElement('label');
@@ -243,10 +260,19 @@ count.formatToParts(20013)  // integer, group, integer</pre></div>
       k.set(k.value);
       byId('knobs').append(row);
     }
-    function select(next, tour, id, preview = false) {
-      enabled = true; auto = tour; mode = next; preset = id;
+    function startReveal() {
+      previous.drawImage(cv,0,0);
+      outgoing = true;
       scrubbed = false;
-      time = span() * (preview || !playing ? 0.44 : 0);
+      time = 0;
+    }
+    function select(next, tour, id, preview = false) {
+      waiting = !!id;
+      enabled = true; auto = tour; setMode(next); preset = id;
+      if (preview || !playing) {
+        outgoing = scrubbed = false;
+        time = span()*0.44;
+      } else startReveal();
       controls(); draw(); sync();
     }
     function reset(id = null) {
@@ -256,22 +282,25 @@ count.formatToParts(20013)  // integer, group, integer</pre></div>
     }
     modes.forEach(b => b.onclick = () => select(b.dataset.mode, false, null));
     tries.forEach(b => b.onclick = () => {
-      reset(preset === b.dataset.preset ? null : b.dataset.preset);
-      window.fxReveal && window.fxReveal(demo);
+      const id = preset === b.dataset.preset ? null : b.dataset.preset;
+      if (id) playing = true;
+      reset(id);
+      window.fxReveal?.(demo);
     });
     byId('reset').onclick = () => reset();
     play.onclick = () => {
-      if (!enabled) { enabled = true; playing = true; time = 0; }
+      waiting = false;
+      if (!enabled) { enabled = true; playing = true; startReveal(); }
       else playing = !playing;
       controls(); sync();
     };
     cycle.onclick = () => {
-      auto = !auto; preset = null; enabled = true;
+      waiting = false; auto = !auto; preset = null; enabled = true;
       controls(); draw(); sync();
     };
     effect.onclick = () => {
-      enabled = !enabled;
-      if (enabled && playing) time = 0;
+      waiting = false; outgoing = false; enabled = !enabled;
+      if (enabled && playing) startReveal();
       controls(); draw(); sync();
     };
 
@@ -280,7 +309,9 @@ count.formatToParts(20013)  // integer, group, integer</pre></div>
     const buffer = () => document.createElement('canvas').getContext('2d');
     const type = buffer(), film = buffer(), ink = buffer(), small = buffer(), bloom = buffer();
     let W = 0, H = 0, DPR = 1, em = 0, bounds = [], centre = 0;
-    let pointer = null, light = 0.52, lightY = 0.46, heat = 0, age = 0;
+    const previous = buffer();
+    let outgoing = false, settledDrums = false;
+    let pointer = null, light = 0.31, lightY = 0.48, age = 0;
     const sprites = new Map();
     const scaleBuffer = (g, w, h) => {
       g.canvas.width = Math.max(1, Math.ceil(w));
@@ -295,33 +326,14 @@ count.formatToParts(20013)  // integer, group, integer</pre></div>
       g.fontKerning = 'normal';
       g.letterSpacing = (tight ? -0.055 * size : 0) + 'px';
     }
-    // A silver face, a narrow reflected band along the base, and two different lips.
+    // Cache only coverage. All five modes get the same light after shaping and projection.
     function print(g, text, size, tight) {
       font(g, size, tight);
       const m = g.measureText(text);
       const x = Math.round((g.canvas.width + m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2);
       const y = Math.round((g.canvas.height + size * 0.72) / 2);
-      const top = y - size * 0.75;
-      const face = g.createLinearGradient(0, top, 0, y);
-      stops(face, [[0,'#adffec'],[0.08,'#f8fffc'],[0.38,'#e9fff9'],[0.63,'#c3f6ec'],
-        [0.82,'#80d7c9'],[0.92,'#54b9aa'],[0.976,'#9bffea'],[1,'#d6fff8']]);
-      g.lineJoin = 'round';
-      g.lineWidth = size * 0.018;
-      g.strokeStyle = '#248e82';
-      g.strokeText(text, x, y + size * 0.008);
-      g.lineWidth = size * 0.012;
-      g.strokeStyle = '#eafffc';
-      g.strokeText(text, x, y);
-      g.fillStyle = face;
+      g.fillStyle = '#fff';
       g.fillText(text, x, y);
-      // Fine horizontal reflections stay inside the lower part of the letters.
-      g.globalCompositeOperation = 'source-atop';
-      const pitch = Math.max(3, Math.round(size * 0.012));
-      for (let row = 0; row < size * 0.38; row += pitch) {
-        g.fillStyle = 'rgba(6,82,77,' + 0.18*(1-row/(size*0.38)) + ')';
-        g.fillRect(0, y-row-2, g.canvas.width, Math.max(1, pitch / 3));
-      }
-      g.globalCompositeOperation = 'source-over';
       return x;
     }
     function layout() {
@@ -341,6 +353,7 @@ count.formatToParts(20013)  // integer, group, integer</pre></div>
       bounds.push(W);
       centre = Math.round((H-type.canvas.height)/2);
       sprites.clear();
+      settledDrums = false;
     }
     function sprite(char, size) {
       const key = char + size;
@@ -348,7 +361,8 @@ count.formatToParts(20013)  // integer, group, integer</pre></div>
         const g = buffer();
         scaleBuffer(g, size * 0.93, size * 1.16);
         print(g, char, size, false);
-        sprites.set(key, g.canvas);
+        const m = g.measureText(char);
+        sprites.set(key, { canvas: g.canvas, width: m.actualBoundingBoxLeft + m.actualBoundingBoxRight });
       }
       return sprites.get(key);
     }
@@ -383,6 +397,9 @@ count.formatToParts(20013)  // integer, group, integer</pre></div>
         g.restore();
       }
     }
+    function wipeEdge(u) {
+      return 1.18 * (0.65*u + 0.35*smooth(u)) - 0.12;
+    }
     function letters() {
       const wipe = mode === 'wipe', words = mode === 'word';
       const edges = words ? [0, 2, 5] : [0,1,2,3,4,5];
@@ -393,30 +410,31 @@ count.formatToParts(20013)  // integer, group, integer</pre></div>
         for (let i = 0; i < edges.length-1; i++) {
           const u = progress(i);
           if (u <= 0) continue;
-          const q = remaining(u), s = 1 - q*P.depth/100;
+          const q = remaining(u*u), s = 1 - q*P.depth/100;
           let src = type.canvas, sx = bounds[edges[i]], sw = bounds[edges[i+1]]-sx;
           const middle = (Math.max(sx, 0.07*W) + Math.min(sx+sw, 0.93*W))/2;
           let w = sw*s, h = height*s;
           if (mode === 'mix' && u < 0.65) {
             const tick = Math.floor(u*P.duration/P.swap);
-            const pool = ['CQ08G','xuhvo','eousc','l!j1','tfsz'][i];
+            const pool = ['CQ08G','X72K9','6S3R5','Il1!','ftzs'][i];
             const offset = Math.floor(10000 * Math.abs(Math.sin(seed * 17 + i * 43)));
-            src = sprite(pool[(offset+tick) % pool.length], em);
+            const guess = sprite(pool[(offset+tick) % pool.length], em);
+            src = guess.canvas;
             sx = 0; sw = src.width;
             h = src.height*s;
-            w = Math.min(sw, (bounds[i+1]-bounds[i]) * 1.35)*s;
+            const room = Math.min(middle-bounds[i], bounds[i+1]-middle);
+            w = sw*s*Math.min(1, 1.77*room/guess.width);
           }
           const x = src === type.canvas ? sx + (middle-sx)*(1-s) : middle-w/2;
           const y = centre + (height-h)/2 + q*em*P.travel/100;
-          ink.globalAlpha = 1-q;
+          ink.globalAlpha = smooth(clamp(u / 0.32));
           softCopy(ink, src, sx, sw, x, y, w, h, q*em*P.blur/100);
         }
         ink.globalAlpha = 1;
       }
       if (wipe && time < P.duration) {
-        const u = progress(0);
-        const edge = W * (1.24*smooth(u)-0.12);
-        const mask = ink.createLinearGradient(edge, H*0.5, edge+W*0.055, H*0.5+W*0.012);
+        const edge = W * wipeEdge(progress(0));
+        const mask = ink.createLinearGradient(edge, H*0.5, edge+W*0.046, H*0.5+W*0.032);
         mask.addColorStop(0, '#fff'); mask.addColorStop(1, '#fff0');
         ink.globalCompositeOperation = 'destination-in';
         ink.fillStyle = mask; ink.fillRect(0,0,W,H);
@@ -436,7 +454,7 @@ count.formatToParts(20013)  // integer, group, integer</pre></div>
       const strips = 14;
       for (let k = Math.floor(a)-2; k <= Math.floor(a)+3; k++) {
         if (Math.abs(k-a) > horizon/pitch+0.5) continue;
-        const src = sprite(String((k+10)%10), size);
+        const src = sprite(String((k+10)%10), size).canvas;
         let top = project(k-a-0.5, radius);
         for (let j = 0; j < strips; j++) {
           const bottom = project(k-a-0.5+(j+1)/strips, radius);
@@ -457,17 +475,19 @@ count.formatToParts(20013)  // integer, group, integer</pre></div>
       const width = Math.round(radius*0.47);
       const gap = Math.round(width*0.38);
       let left = Math.round((W-width*5-gap)/2), order = 4;
-      film.clearRect(0,0,W,H);
+      // During a hold, relight the finished mask without projecting all the strips again.
+      const reuse = settledDrums && time >= span();
+      if (!reuse) film.clearRect(0,0,W,H);
       const top = project(-3,radius).y, bottom = H-top;
       const shade = stops(ctx.createLinearGradient(0,top,0,bottom),
-        [[0,'#0b191800'],[0.12,'#10201fff'],[0.35,'#102826ff'],[0.52,'#193631ff'],
-         [0.66,'#102422ff'],[0.88,'#0c1b1bff'],[1,'#0b191800']]);
+        [[0,'#10172900'],[0.22,'#101729'],[0.48,'#27334c'],
+         [0.68,'#151c2d'],[1,'#10172900']]);
       const rim = stops(ctx.createLinearGradient(0,top,0,bottom),
-        [[0,'#9affee00'],[0.27,'#91ffe917'],[0.5,'#b0fff739'],[0.78,'#71ffe212'],[1,'#91ffef00']]);
+        [[0,'#a1bcff00'],[0.5,'#a1bcff29'],[1,'#a1bcff00']]);
       for (let i = 0; i < end.length; i++) {
         if (typeof end[i] !== 'number') {
-          const src = sprite(end[i], size);
-          ink.drawImage(src, left+(gap-src.width)/2, Math.round((H-src.height)/2));
+          const src = sprite(end[i], size).canvas;
+          if (!reuse) ink.drawImage(src, left+(gap-src.width)/2, Math.round((H-src.height)/2));
           left += gap;
           continue;
         }
@@ -479,6 +499,7 @@ count.formatToParts(20013)  // integer, group, integer</pre></div>
         ctx.fillRect(left+2, top, 1, bottom-top);
         ctx.fillRect(left+width-3, top, 1, bottom-top);
         ctx.globalAlpha = 1;
+        if (reuse) { left += width; continue; }
         const u = progress(order--);
         const d = (end[i]-start[i]+10)%10;
         const a = start[i]+d*smooth(u);
@@ -495,70 +516,100 @@ count.formatToParts(20013)  // integer, group, integer</pre></div>
         ink.globalCompositeOperation = 'source-over';
         left += width;
       }
+      if (reuse) {
+        ink.drawImage(film.canvas,0,0);
+        return;
+      }
       const fade = stops(ink.createLinearGradient(0,top,0,bottom),
         [[0,'#fff0'],[0.12,'#ffffff13'],[0.24,'#ffffff45'],[0.35,'#fff'],[0.65,'#fff'],
          [0.76,'#ffffff45'],[0.88,'#ffffff13'],[1,'#fff0']]);
       ink.globalCompositeOperation = 'destination-in';
       ink.fillStyle = fade; ink.fillRect(0,0,W,H);
       ink.globalCompositeOperation = 'source-over';
-    }
-    function illuminate(out) {
-      const u = clamp(time/span());
-      const strength = Math.sin(Math.PI * u);
-      const spot = (mode === 'roll' ? 1-u : mode === 'wipe' ? smooth(u) : u);
-      const x = W*((1-heat)*spot + heat*light);
-      const y = H*(0.5 + heat*(lightY-0.5));
-      const power = clamp(strength+heat);
-      if (power > 0.001) {
-        ink.globalCompositeOperation = 'source-atop';
-        const shine = stops(ink.createLinearGradient(x-W*0.2,y-H*0.08,x+W*0.2,y+H*0.08),
-          [[0,'#dcfff900'],[0.35,'#cdfff766'],[0.48,'#ffffffdd'],[0.52,'#fffffffd'],
-           [0.55,'#cdfff765'],[0.74,'#dcfff928'],[1,'#dcfff900']]);
-        ink.globalAlpha = power;
-        ink.fillStyle = shine; ink.fillRect(0,0,W,H);
-        ink.globalAlpha = 1;
-        ink.globalCompositeOperation = 'source-over';
+      settledDrums = time >= span();
+      if (settledDrums) {
+        film.clearRect(0,0,W,H);
+        film.drawImage(ink.canvas,0,0);
       }
-      // Diffuse the actual silhouette at low resolution. The full-size face stays crisp.
+    }
+    // Follow the part coming into focus, then let the light wander during the hold.
+    // The home card's edit lasts 7.06 s. Round the drift there so the light loops with it.
+    const lap = 2*Math.PI/7.06, rate = w => embed ? Math.round(w/lap)*lap : w;
+    function lamp() {
+      if (pointer) return pointer;
+      const idle = 0.5 + 0.23*Math.sin(rate(1.67)*age) + 0.08*Math.sin(rate(2.51)*age);
+      const u = clamp(time/span());
+      const focus = (time - 0.43*P.duration) / Math.max(1, span()-0.54*P.duration);
+      let x = 0.16 + 0.73*clamp(focus);
+      if (mode === 'wipe') x = wipeEdge(u);
+      if (mode === 'roll') x = 0.87 - 0.74*u;
+      const drive = smooth(clamp((1-u)/0.18));
+      return { x: idle + (x-idle)*drive, y: 0.48 + 0.1*Math.sin(rate(2.2)*age) };
+    }
+    function illuminate(alpha) {
+      const x = light*W, y = lightY*H;
+      const rise = smooth(clamp(time/(0.38*P.duration)));
+      const cool = smooth(clamp((span()-time)/(0.55*P.duration)));
+      const peak = rise*cool;
+      // A single broad pool of light. Only the lit part of the silhouette scatters.
       const w = small.canvas.width, h = small.canvas.height;
       small.clearRect(0,0,w,h);
       small.drawImage(ink.canvas,0,0,w,h);
       small.globalCompositeOperation = 'source-in';
-      small.fillStyle = '#28ffda'; small.fillRect(0,0,w,h);
+      const sx = light*w, sy = lightY*h;
+      small.fillStyle = stops(small.createRadialGradient(sx,sy,0,sx,sy,w*0.365),
+        [[0,'#78aaff'],[0.4,'#78aaffcf'],[0.72,'#78aaff37'],[1,'#78aaff00']]);
+      small.fillRect(0,0,w,h);
       small.globalCompositeOperation = 'source-over';
       bloom.clearRect(0,0,w,h);
-      bloom.globalAlpha = 0.62;
-      softCopy(bloom, small.canvas, 0,w,0,0,w,h, w*0.009);
-      bloom.globalAlpha = 0.64;
-      softCopy(bloom, small.canvas, 0,w,0,0,w,h, w*0.037);
-      ctx.save();
-      ctx.translate(0, mode === 'roll' ? 0 : -em*out*0.14);
-      ctx.globalAlpha = (1-out) * (0.55+strength*0.3);
+      softCopy(bloom,small.canvas,0,w,0,0,w,h,w*0.055);
+      bloom.globalAlpha = 0.5;
+      softCopy(bloom,small.canvas,0,w,0,0,w,h,w*0.026);
+      bloom.globalAlpha = 1;
+      bloom.globalCompositeOperation = 'destination-in';
+      for (const edge of [bloom.createLinearGradient(0,0,w,0), bloom.createLinearGradient(0,0,0,h)]) {
+        bloom.fillStyle = stops(edge, [[0,'#fff0'],[0.03,'#fff0'],[0.14,'#fff'],[0.86,'#fff'],[0.97,'#fff0'],[1,'#fff0']]);
+        bloom.fillRect(0,0,w,h);
+      }
+      bloom.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = alpha * (0.39 + 0.56*peak);
       ctx.globalCompositeOperation = 'lighter';
       ctx.drawImage(bloom.canvas,0,0,W,H);
       ctx.globalCompositeOperation = 'source-over';
-      ctx.globalAlpha = 1-out;
-      softCopy(ctx, ink.canvas, 0,W,0,0,W,H, out*W*0.012);
-      ctx.restore();
+
+      ink.globalCompositeOperation = 'source-in';
+      ink.fillStyle = stops(ink.createRadialGradient(x,y,0,x,y,W*(0.72+0.09*peak)),
+        [[0,'#ffffff'],[0.17,'#f6faff'],[0.42,'#d7e2f5'],[0.72,'#9aaace'],[1,'#68789c']]);
+      ink.fillRect(0,0,W,H);
+      ink.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(ink.canvas,0,0);
+      ctx.globalAlpha = 1;
     }
     function draw() {
       if (!W || !H) return;
       const elapsed = time;
       if (!enabled) time = span();
-      const exit = smooth(clamp((time-span()-P.hold)/(0.4*P.duration)));
-      // Bring up the whole row gently between titles. Scrubbing to zero shows the start count.
-      const out = mode === 'roll' && !scrubbed ? Math.max(exit, remaining(time/(0.25*P.duration))) : exit;
       const value = String(Math.round(100*clamp(time/span())));
       if (scrub.getAttribute('aria-valuenow') !== value) scrub.setAttribute('aria-valuenow', value);
-      ctx.fillStyle = '#04090a'; ctx.fillRect(0,0,W,H);
-      const haze = ctx.createRadialGradient(W*light,H*lightY,0,W*light,H*lightY,H*0.88);
-      haze.addColorStop(0,'rgba(23,117,103,' + (0.18+0.21*heat) + ')');
-      haze.addColorStop(1,'#04201d00');
-      ctx.fillStyle = haze; ctx.fillRect(0,0,W,H);
+      ctx.fillStyle = '#06080e'; ctx.fillRect(0,0,W,H);
+      // The previous title leaves as the next one arrives. Its backdrop matches the canvas.
+      if (outgoing) {
+        const exit = smooth(clamp(time/(0.4*P.duration)));
+        if (exit === 1) outgoing = false;
+        else {
+          ctx.globalAlpha = (1-exit)**(mode === 'roll' ? 2 : 1);
+          ctx.globalCompositeOperation = 'lighten';
+          softCopy(ctx,previous.canvas,0,W,0,-exit*H*0.14,W,H,exit*W*0.068);
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.globalAlpha = 1;
+        }
+      }
       ink.clearRect(0,0,W,H);
-      if (mode === 'roll') drums(out);
+      const fade = mode === 'roll' && !scrubbed ? 1-smooth(clamp(time/(0.25*P.duration))) : 0;
+      if (mode === 'roll') drums(fade);
       else letters();
-      illuminate(out);
+      illuminate(1-fade);
       time = elapsed;
     }
     function resize() {
@@ -566,7 +617,9 @@ count.formatToParts(20013)  // integer, group, integer</pre></div>
       DPR = Math.min(2, window.devicePixelRatio || 1);
       W = Math.round(box.width * DPR); H = Math.round(box.height * DPR);
       if (!W || !H) return;
-      for (const g of [ctx, ink, film]) scaleBuffer(g,W,H);
+      if (cv.width === W && cv.height === H && em) { draw(); return; }
+      outgoing = false;
+      for (const g of [ctx, ink, film, previous]) scaleBuffer(g,W,H);
       for (const g of [small,bloom]) scaleBuffer(g,W/6,H/6);
       layout();
       draw();
@@ -574,7 +627,7 @@ count.formatToParts(20013)  // integer, group, integer</pre></div>
 
     function seek(fraction) {
       if (!enabled) return;
-      scrubbed = true;
+      waiting = false; outgoing = false; scrubbed = true;
       time = span()*clamp(fraction);
       if (!dragging || !playing) draw();
     }
@@ -582,6 +635,10 @@ count.formatToParts(20013)  // integer, group, integer</pre></div>
       if (!e.isPrimary || !enabled) return;
       const rect = scrub.getBoundingClientRect();
       pointer = { x: clamp((e.clientX-rect.left)/rect.width), y: clamp((e.clientY-rect.top)/rect.height) };
+      if (!playing) {
+        light = pointer.x; lightY = pointer.y;
+        if (!dragging) draw();
+      }
       if (dragging) seek(pointer.x);
     }
     scrub.addEventListener('pointerdown', e => {
@@ -594,6 +651,24 @@ count.formatToParts(20013)  // integer, group, integer</pre></div>
     scrub.addEventListener('lostpointercapture', () => { dragging = false; pointer = null; draw(); });
     scrub.addEventListener('keydown', e => {
       if (!enabled) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      const key = e.key.toLowerCase();
+      if (key === ' ') {
+        e.preventDefault(); play.click(); return;
+      }
+      if (['w','a','s','d','escape'].includes(key)) {
+        e.preventDefault();
+        const { x, y } = pointer ?? { x: light, y: lightY };
+        pointer = key === 'escape' ? null : {
+          x: clamp(x + (Number(key === 'd') - Number(key === 'a'))*0.06),
+          y: clamp(y + (Number(key === 's') - Number(key === 'w'))*0.06)
+        };
+        if (!playing) {
+          const target = lamp();
+          light = target.x; lightY = target.y; draw();
+        }
+        return;
+      }
       const p = clamp(time/span());
       const keys = { Home: 0, End: 1, ArrowLeft: p-0.05, ArrowDown: p-0.05, ArrowRight: p+0.05, ArrowUp: p+0.05 };
       if (!Object.hasOwn(keys,e.key)) return;
@@ -605,29 +680,36 @@ count.formatToParts(20013)  // integer, group, integer</pre></div>
     function frame(now) {
       const dt = Math.max(0, Math.min(50, now-last));
       last = now;
+      if (waiting) {
+        const box = demo.getBoundingClientRect();
+        const visible = Math.min(innerHeight,box.bottom) - Math.max(0,box.top);
+        if (visible < Math.min(innerHeight,box.height)-1) {
+          raf = requestAnimationFrame(frame);
+          return;
+        }
+        waiting = false;
+        time = 0;
+      }
       age += dt/1000;
-      const previous = time;
       if (!dragging) time += dt;
-      const total = span()+P.hold+0.4*P.duration;
+      const total = span()+hold();
       if (time >= total) {
-        time -= total;
-        scrubbed = false;
+        const remainder = time - total;
+        startReveal();
+        time = remainder;
         seed++;
         if (auto) {
-          const index = modes.findIndex(b => b.dataset.mode === mode);
-          mode = modes[(index+1)%modes.length].dataset.mode;
+          const order = embed ? tourModes : modes.map(b => b.dataset.mode);
+          setMode(order[(order.indexOf(mode)+1)%order.length]);
           controls();
         }
       }
-      // Reuse the settled frame, including all drum strips, until the light or type changes.
-      const rest = time >= span() && time < span()+P.hold;
-      const still = rest && previous >= span() && !pointer && heat < 0.001;
-      const follow = still ? 0 : 1-Math.exp(-dt/(pointer ? 65 : 350));
-      heat += ((pointer ? 1 : 0)-heat)*follow;
-      light += ((pointer?.x ?? (0.5+0.14*Math.sin(age*1.34)+0.07*Math.sin(age*2.13)))-light)*follow;
-      lightY += ((pointer?.y ?? (0.5+0.07*Math.sin(age*1.78)))-lightY)*follow;
+      const target = lamp();
+      const follow = 1-Math.exp(-dt/(pointer ? 65 : 95));
+      light += (target.x-light)*follow;
+      lightY += (target.y-lightY)*follow;
       if (DPR !== Math.min(2, window.devicePixelRatio || 1)) resize();
-      else if (!still) draw();
+      draw();
       raf = requestAnimationFrame(frame);
     }
     function sync() {
@@ -640,7 +722,7 @@ count.formatToParts(20013)  // integer, group, integer</pre></div>
     document.addEventListener('visibilitychange', sync);
     reduced.addEventListener('change', () => {
       if (reduced.matches) {
-        playing = false; time = span(); heat = 0;
+        playing = false; waiting = false; time = span();
         controls(); draw(); sync();
       }
     });
@@ -651,11 +733,12 @@ count.formatToParts(20013)  // integer, group, integer</pre></div>
       else return;
       controls(); sync();
     });
-    time = playing ? 365 : span();
+    setMode(mode);
+    time = playing ? (embed ? 400 : 330) : span();
     controls();
     new ResizeObserver(resize).observe(demo);
     resize();
-    document.fonts.load('500 100px Inter', line).then(resize);
+    document.fonts.load('500 100px Inter', line).then(() => { if (W && H) { layout(); draw(); } });
     sync();
   })();
   </script>
