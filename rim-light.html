@@ -1,0 +1,665 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Rim light – fx – Yanis</title>
+  <meta name="description" content="Move a light behind a dark knot, then try drawing the same edge with a shader." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
+</head>
+
+<body>
+  <main class="fx-shell fx-page">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 26 · Light</p>
+    <h1 class="fx-title">Rim light</h1>
+    <p class="fx-def">Light from behind catches the edge of a&nbsp;subject. That narrow strip of light lets you pick out a&nbsp;dark shape against a&nbsp;dark background.</p>
+
+    <div class="fx-demo" id="demo">
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <canvas id="gl" tabindex="0" role="group" aria-label="Backlight on a dark trefoil knot. Left and right move the lamp around the knot. Up and down change its tilt." style="cursor:grab; touch-action:none; outline-offset:-4px"></canvas>
+      <p class="fx-demo-note">Drag or use the arrow keys to move the&nbsp;lamp.</p>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="lamp" aria-pressed="true">Rim lamp on</button>
+      <button class="fx-button" type="button" id="shader" aria-pressed="false">Shader rim off</button>
+      <button class="fx-button" type="button" id="auto" aria-pressed="true">Auto orbit on</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section" id="cooking">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Leave some of the outline dark.</strong> Tilt the lamp 32° away from dead centre behind the knot. Follow the gold edge as it slips from one loop to the&nbsp;next.</p><button class="fx-try" type="button" data-preset="orbit">Show me</button></li>
+            <li><p><strong class="lead">Keep the crossings legible.</strong> Put the key 45° to the left and the fill 45° to the right at half power. Switch the rim lamp off. You can still tell which strand passes in&nbsp;front.</p><button class="fx-try" type="button" data-preset="crossings">Show me</button></li>
+            <li><p><strong class="lead">Trace a&nbsp;selected object.</strong> If you need to see every edge, turn off all three lamps and use the shader at power&nbsp;3. Look inside the loops. Even the far side lights&nbsp;up.</p><button class="fx-try" type="button" data-preset="trace">Show me</button></li>
+          </ol>
+        </div>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Hiding the lamp dead centre.</strong> At 0° tilt the matte surface catches no backlight on the camera side. Drag upwards to bring the edge back.</p><button class="fx-try" type="button" data-preset="axial">Show me</button></li>
+            <li><p><strong class="lead">Letting the rim take over.</strong> At 70° the lamp is almost at the side. Watch the band spread across the strand and wash out the cool shading.</p><button class="fx-try" type="button" data-preset="wide">Show me</button></li>
+            <li><p><strong class="lead">Filling in the outline.</strong> At power&nbsp;1 the shader still gives half strength 30° in from the edge. The narrow thread turns into a&nbsp;thick sleeve.</p><button class="fx-try" type="button" data-preset="sleeve">Show me</button></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section" id="how">
+      <h2 class="fx-h">What’s going on</h2>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+          <p>Pause the knot. Drag sideways. The lamp is behind the knot, so the middle of each strand faces away from it. Only the bit curving away from you can catch the light. Move the lamp and a&nbsp;different bit lights&nbsp;up.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Three lamps, three jobs</h3>
+          <p>The <strong>key</strong> lights the front from one side so you can see the curve. The <strong>fill</strong> lets you see into the shadow on the other side. Try a&nbsp;key a&nbsp;little above the camera, 45° to one side, with the fill opposite at half power. That’s a&nbsp;2:1 ratio of lamp powers. A&nbsp;patch facing both lamps gets light from both, so you won’t see that ratio everywhere.</p>
+          <p>The <strong>backlight</strong> separates the shape from the background. A&nbsp;common starting point is directly behind the subject and higher up. You’ll also hear it called a&nbsp;hair light or rim light. Swing it round to one side and it’s a&nbsp;kicker. Together the three make up <strong>three-point lighting</strong>.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">How far the light wraps</h3>
+          <p>Imagine a&nbsp;tiny flat patch on the knot. The direction straight out of it is the normal <span class="tex">N</span>. Call the direction towards the lamp <span class="tex">L</span> and the direction towards you <span class="tex">V</span>. Give each a&nbsp;length of&nbsp;1. The dot product of two of these arrows gives the cosine of the angle between them.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">w(L)=\max(0,N\cdot L)</div><p>Lambert’s cosine rule for a&nbsp;matte surface. A&nbsp;patch facing the lamp gets full weight. A&nbsp;patch turned away gets zero.</p></div>
+            <div class="fx-eq"><div class="tex-d">N\cdot L=-\cos(\phi+\knob{tilt}{\beta})</div><p>Take a&nbsp;round cross-section towards the lamp. Measure <span class="tex">\phi</span> from the front and <span class="tex">\knob{tilt}{\beta}</span> from directly behind. Assume a&nbsp;distant lamp and parallel viewing rays.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">\phi &gt; 90^\circ-\knob{tilt}{\beta}</div><p>At 32° tilt, the matte patch starts catching light just past <strong>58°</strong> from the front. On the outline it gets <span class="tex">\sin 32^\circ\approx 0.53</span>. The opposite edge gets none.</p></div>
+          </div>
+          <p>That only explains the matte part. A&nbsp;glossy surface can also reflect the lamp straight into your eye. At a&nbsp;grazing angle that reflection can supply most of the bright edge. Turn <strong>Rim gloss</strong> down to zero and watch the hot spots go&nbsp;away.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">An edge without a&nbsp;lamp</h3>
+          <p>Pause the knot. Turn the rim lamp off and the shader rim on. Drag again. The bright edge stays put because this trick only asks how far the patch turns away from you.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">c=\operatorname{clamp}(N\cdot V,0,1)</div><p>One face-on, zero at the outline. Clamping keeps a&nbsp;rounding error from giving <code>pow</code> a&nbsp;negative base.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">r=(1-c)^{\knob{power}{p}}</div><p>Raising the power <strong>narrows</strong> the strip. Half strength falls 11.9° in from the outline at power&nbsp;3 and 7.4° in at power&nbsp;5. The outline itself stays at&nbsp;1.</p></div>
+          </div>
+          <p>Unity calls this its Fresnel Effect node. <a href="fresnel.html">fx 07 · Fresnel</a> shows what an&nbsp;actual reflection does. It returns a&nbsp;fraction of the light that reaches the surface. The shader rim adds brightness even in the dark.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq is-long"><div class="tex-d">F=f_0+(1-f_0)(1-V\cdot H)^5</div><p>Schlick’s approximation. <span class="tex">H</span> points halfway between the viewer and the lamp. For a&nbsp;smooth mirror reflecting the lamp into your eye, <span class="tex">H=N</span>. On a&nbsp;rough surface they can differ.</p></div>
+          </div>
+          <p>For glass in air with index 1.5, the face-on fraction <span class="tex">f_0</span> is 0.04. At 60° on a&nbsp;smooth reflecting patch, Schlick gives 0.07. The shader at power&nbsp;5 gives just <span class="tex">0.5^5=0.03125</span> before gain.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p>This is an&nbsp;art model. Sweep a&nbsp;twisting oval along a&nbsp;trefoil knot, then light it with three distant lamps. The camera looks straight down the z&nbsp;axis. All three lamps light the matte surface. The key and backlight also give a&nbsp;glossy highlight where the normal points roughly halfway between the lamp and the camera.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq is-long"><div class="tex-d">H_L=\frac{V+L}{\|V+L\|},\quad h_L=\max(0,N\cdot H_L)</div><p>When the lamp is exactly behind the knot, the sum vanishes. The demo sets that lamp’s highlight to&nbsp;zero.</p></div>
+            <div class="fx-eq"><div class="tex-d">A=\knob{key}{K}\,w(L_k)(0.73+1.34h_k^{22}) + 0.73\,\knob{fill}{F}\,w(L_f)</div><p>The cool light across the front. The key gets a&nbsp;soft highlight. The fill is matte only.</p></div>
+            <div class="fx-eq is-long"><div class="tex-d">L_b=(\sin\knob{tilt}{\beta}\sin\knob{orbit}{\theta},\ \sin\knob{tilt}{\beta}\cos\knob{orbit}{\theta},\ -\cos\knob{tilt}{\beta})</div><p>Tilt the backlight away from the rear axis, then move it clockwise around the knot from the top. Auto orbit makes one lap in 12&nbsp;seconds.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">B=\knob{rim}{I}\,w(L_b)(1+\knob{gloss}{s}\,h_b^{16})+\knob{gain}{g}\,r</div><p><strong>Two independent sources of gold.</strong> The rim lamp supplies the first term. The shader rim supplies the second. Switch either off to drop its term.</p></div>
+          </div>
+          <dl class="fx-where">
+            <div><dt class="tex">L_k,L_f</dt><dd>Turn the <button class="fx-var" type="button" data-knob="keyAngle">key</button> and <button class="fx-var" type="button" data-knob="fillAngle">fill</button> left or right from the camera. The key sits 25° above horizontal, the fill stays level.</dd></div>
+            <div><dt class="tex">h_k,h_b</dt><dd>Halfway weights for the key and backlight. The exponents 22 and 16 set how quickly each highlight fades.</dd></div>
+            <div><dt>Knobs</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="rim">I rim lamp</button><button class="fx-var" type="button" data-knob="gloss">s gloss</button><button class="fx-var" type="button" data-knob="power">p shader power</button><button class="fx-var" type="button" data-knob="gain">g shader gain</button></dd></div>
+          </dl>
+          <p>The demo dims the cool light on the deeper folds, adds a&nbsp;little black-blue base colour and compresses the warm light towards white. Two blurred copies of the warm light give it a&nbsp;soft glow. It skips cast shadows and doesn’t calculate Fresnel reflectance.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fx-section" id="sources">
+      <h2 class="fx-h">Sources</h2>
+      <ol class="fx-refs">
+        <li><a href="https://milnepublishing.geneseo.edu/lighting-for-digital-film/chapter/chapter-12-three-point-lighting/" target="_blank" rel="noopener">Roslin Smith, Three-Point Lighting</a><span class="fx-src-host">Milne Publishing</span><p>Where to put the three lamps, what each does and how to set the fill.</p></li>
+        <li><a href="https://docs.unity3d.com/Packages/com.unity.shadergraph@17.0/manual/Fresnel-Effect-Node.html" target="_blank" rel="noopener">Fresnel Effect Node</a><span class="fx-src-host">Unity Shader Graph 17.0.4</span><p>The view-based power function used for the shader rim.</p></li>
+        <li><a href="https://google.github.io/filament/main/filament.html" target="_blank" rel="noopener">Filament, Material system</a><span class="fx-src-host">Google</span><p>Diffuse light, Schlick’s approximation and face-on reflectance for glass.</p></li>
+        <li><a href="https://registry.khronos.org/OpenGL-Refpages/es3.0/html/pow.xhtml" target="_blank" rel="noopener">GLSL ES, pow</a><span class="fx-src-host">Khronos</span><p>Why the base of the power must stay non-negative.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    Anticipation: absent on purpose, the lamp follows your hand without a windup.
+    Attack and recovery: present, a drag acts immediately and a flick coasts to a stop.
+    Z axis: present, the turning strands pass in front of one another in depth.
+    Material change: present, the light changes the diffuse and specular shading of each patch.
+    Secondary motion: present, smaller glints slip along the inside curves and fade.
+    Falloff: present, highlights soften with angle and bloom fades away from the edge.
+    Size: n/a, one rigid sculpture.
+    Alive: present, live lighting and a simulated lamp velocity driven by each gesture.
+    Impact: n/a, nothing collides.
+  --> */
+  (() => {
+    const KNOBS = [
+      { id: 'orbit', sym: 'θ', label: 'Orbit position', min: 0, max: 360, step: 1, value: 346, unit: '°',
+        does: 'Moves the lamp clockwise from the top. Drag sideways to take over.', cause: 'Walk a lamp around the outline while keeping it behind the knot.' },
+      { id: 'tilt', sym: 'β', label: 'Rim tilt', min: 0, max: 80, step: 1, value: 32, unit: '°',
+        does: 'Drag up to widen the strip, down to narrow it.', cause: 'Move the lamp away from the line through the camera and the knot.' },
+      { id: 'rim', sym: 'I', label: 'Rim lamp power', min: 0, max: 3, step: 0.05, value: 1, unit: '',
+        does: 'Brightens the gold edge and its reflection together.', cause: 'Turn up the backlight.' },
+      { id: 'gloss', sym: 's', label: 'Rim gloss', min: 0, max: 6, step: 0.1, value: 3.5, unit: '',
+        does: 'Adds a highlight to the matte strip. Zero leaves just the matte part.', cause: 'A shinier surface sends more of the lamp your way. A real polish would sharpen the spot too.' },
+      { id: 'key', sym: 'K', label: 'Key power', min: 0, max: 4, step: 0.05, value: 1, unit: '',
+        does: 'Picks out the front of each fold in blue.', cause: 'The main lamp shapes the subject.' },
+      { id: 'fill', sym: 'F', label: 'Fill power', min: 0, max: 4, step: 0.05, value: 0.5, unit: '',
+        does: 'Lifts the dark side. Try half the key power.', cause: 'A second lamp softens the contrast, until it starts to outshine the key.' },
+      { id: 'keyAngle', sym: 'α', label: 'Key angle', min: -90, max: 90, step: 1, value: -45, unit: '°',
+        does: 'Moves the broad blue highlight. Negative is left.', cause: 'Move the key across the front, above the camera.' },
+      { id: 'fillAngle', sym: 'δ', label: 'Fill angle', min: -90, max: 90, step: 1, value: 45, unit: '°',
+        does: 'Chooses which shadows to open up. Positive is right.', cause: 'Move the fill across the front at camera height.' },
+      { id: 'power', sym: 'p', label: 'Shader power', min: 1, max: 8, step: 0.1, value: 3, unit: '',
+        does: 'Turns on the shader rim. Higher powers pull it closer to the outline.', cause: 'This curve only depends on the viewing angle.' },
+      { id: 'gain', sym: 'g', label: 'Shader gain', min: 0, max: 2, step: 0.05, value: 0.45, unit: '',
+        does: 'Turns on the shader rim and sets its brightness.', cause: 'This extra light has no physical source.' },
+    ];
+    const $ = id => document.getElementById(id);
+    const demo = $('demo'), canvas = $('gl'), showing = $('showing');
+    const embed = document.documentElement.classList.contains('fx-embed');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    // WebGL2 rasterises an analytic parametric surface and shades its smooth normals per pixel.
+    const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false });
+    if (!gl) {
+      demo.querySelector('.fx-demo-note').textContent = 'This demo needs WebGL2.';
+      document.querySelectorAll('.fx-button, .fx-try').forEach(el => { el.disabled = true; });
+      return;
+    }
+
+    const P = {}, K = Object.fromEntries(KNOBS.map(k => [k.id,k]));
+    const PRESETS = {
+      orbit:     { good: true, label: 'A moving crescent', knobs: { tilt: 32 } },
+      crossings: { good: true, label: 'Key and fill', knobs: { key: 1, fill: 0.5 }, lamp: false },
+      trace:     { good: true, label: 'Shader alone', knobs: { key: 0, fill: 0, power: 3 }, lamp: false, shader: true },
+      axial:     { good: false, label: 'Dead centre', knobs: { tilt: 0, gloss: 0 } },
+      wide:      { good: false, label: 'Side light', knobs: { tilt: 70 } },
+      sleeve:    { good: false, label: 'Power of one', knobs: { key: 0, fill: 0, power: 1 }, lamp: false, shader: true },
+    };
+    let playing = !reduced.matches, lamp = true, shader = false, auto = true;
+    let preset = null, waiting = false, observer = null;
+    let turn = 0, velocity = 0, drag = null, idle = 0;
+    const clamp = (x,lo,hi) => Math.max(lo,Math.min(hi,x));
+    const wrap = a => (a % 360 + 360) % 360;
+
+    for (const k of KNOBS) {
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.dataset.knob = k.id;
+      row.innerHTML = `<span>${k.label} <i class="fx-sym">${k.sym}</i></span><output aria-live="off"></output><input type="range" aria-label="${k.label}" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}"><small class="fx-knob-why"><b>${k.does}</b> ${k.cause}</small>`;
+      k.input = row.querySelector('input');
+      k.out = row.querySelector('output');
+      k.input.addEventListener('input', () => {
+        clearPreset();
+        setKnob(k.id, +k.input.value);
+        if (k.id === 'orbit') { auto = false; velocity = 0; }
+        if (k.id === 'power' || k.id === 'gain') shader = true;
+        if (k.id === 'gloss' || k.id === 'rim') lamp = true;
+        controls();
+        draw();
+      });
+      $('knobs').append(row);
+      setKnob(k.id, k.value);
+    }
+    function setKnob(id, value) {
+      const k = K[id];
+      P[id] = value;
+      if (embed) return;
+      const display = Math.round(value / k.step) * k.step;
+      const str = String(+display.toFixed(2));
+      if (k.out.textContent === str + k.unit) return;
+      k.input.value = str;
+      k.out.textContent = str + k.unit;
+    }
+    function controls() {
+      function button(id, state, label) {
+        $(id).setAttribute('aria-pressed', String(state));
+        $(id).textContent = label + (id === 'play' ? '' : state ? ' on' : ' off');
+      }
+      button('play', playing, playing ? 'Pause' : 'Play');
+      button('lamp', lamp, 'Rim lamp');
+      button('shader', shader, 'Shader rim');
+      button('auto', auto, 'Auto orbit');
+    }
+    function clearPreset() {
+      if (!preset) return;
+      preset = null;
+      observer?.disconnect();
+      showing.textContent = '';
+      showing.className = 'fx-showing';
+      document.querySelectorAll('.fx-try[aria-pressed="true"]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+      if (waiting) { waiting = false; sync(); }
+    }
+    function reset() {
+      clearPreset();
+      lamp = auto = true; shader = false;
+      velocity = turn = idle = 0;
+      for (const k of KNOBS) setKnob(k.id, k.value);
+    }
+    document.querySelectorAll('.fx-try').forEach(btn => btn.addEventListener('click', () => {
+      const id = btn.dataset.preset, pr = PRESETS[id];
+      const active = preset === id;
+      reset();
+      if (!active) {
+        preset = id;
+        lamp = pr.lamp !== false;
+        shader = !!pr.shader;
+        for (const [kid, value] of Object.entries(pr.knobs)) setKnob(kid, value);
+        showing.textContent = pr.label;
+        showing.className = 'fx-showing is-on ' + (pr.good ? 'is-good' : 'is-bad');
+        btn.setAttribute('aria-pressed', 'true');
+        playing = !reduced.matches;
+        waiting = true;
+        const threshold = Math.min(0.98, 0.95 * innerHeight / demo.getBoundingClientRect().height);
+        observer = new IntersectionObserver(([entry], self) => {
+          if (self !== observer || !preset || entry.intersectionRatio < threshold) return;
+          self.disconnect();
+          waiting = false;
+          sync();
+        }, { threshold });
+        observer.observe(demo);
+      }
+      sync();
+      draw();
+      window.fxReveal?.(demo);
+    }));
+    $('reset').onclick = () => { reset(); sync(); draw(); };
+    $('lamp').onclick = () => { clearPreset(); lamp = !lamp; controls(); draw(); };
+    $('shader').onclick = () => { clearPreset(); shader = !shader; controls(); draw(); };
+    $('auto').onclick = () => { clearPreset(); auto = !auto; velocity = 0; controls(); };
+
+
+    // A trefoil with an oval cross-section. Sample the surface just once.
+    const { sin, cos, hypot, PI } = Math, tau = 2 * PI, rad = PI / 180;
+    const unit = a => { const d = hypot(...a); return a.map(x => x / d); };
+    const cross = (a,b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+    const diff = (a,b) => a.map((x,i) => x-b[i]);
+
+    function path(t) {
+      return [1.27*(1.25*sin(t)+2*sin(2*t)), 1.25*cos(t)-2*cos(2*t), -1.28*sin(3*t)];
+    }
+    function section(t) {
+      const c = path(t);
+      const tangent = unit(diff(path(t+0.0001), path(t-0.0001)));
+      const across = unit(cross(tangent,[0,0,1]));
+      const up = cross(tangent,across);
+      const twist = -.48*cos(3*t+.8)+.58;
+      const a = .80, b = .52;
+      const u = across.map((x,i) => a*(x*cos(twist)+up[i]*sin(twist)));
+      const v = up.map((x,i) => b*(x*cos(twist)-across[i]*sin(twist)));
+      return { c, u, v };
+    }
+    function sculpture(rows = 360, cols = 88) {
+      const vertices = new Float32Array(rows * cols * 6);
+      const indices = new Uint16Array(rows * cols * 6);
+      const ring = Array.from({length: cols}, (_,j) => [cos(j*tau/cols), sin(j*tau/cols)]);
+      for (let i = 0; i < rows; i++) {
+        const { c, u, v } = section(i * tau / rows);
+        for (let j = 0; j < cols; j++) {
+          const k = 6 * (i * cols + j);
+          for (let n = 0; n < 3; n++) vertices[k+n] = c[n] + u[n]*ring[j][0] + v[n]*ring[j][1];
+        }
+      }
+      // Tangents across and along the ribbon, wrapping at both seams.
+      for (let i = 0; i < rows; i++) {
+        const prev = (i + rows - 1) % rows * cols, next = (i + 1) % rows * cols;
+        for (let j = 0; j < cols; j++) {
+          const k = i * cols + j, right = (j + 1) % cols;
+          const a = 6 * (i * cols + right), b = 6 * (i * cols + (j + cols - 1) % cols);
+          const c = 6 * (next + j), d = 6 * (prev + j);
+          const x = vertices[a]-vertices[b], y = vertices[a+1]-vertices[b+1], z = vertices[a+2]-vertices[b+2];
+          const u = vertices[c]-vertices[d], v = vertices[c+1]-vertices[d+1], w = vertices[c+2]-vertices[d+2];
+          const nx = y*w-z*v, ny = z*u-x*w, nz = x*v-y*u;
+          const length = Math.sqrt(nx*nx + ny*ny + nz*nz);
+          const p = k * 6;
+          vertices[p+3] = nx/length;
+          vertices[p+4] = ny/length;
+          vertices[p+5] = nz/length;
+          indices[p] = k;
+          indices[p+1] = indices[p+4] = i*cols+right;
+          indices[p+2] = indices[p+3] = next+j;
+          indices[p+5] = next+right;
+        }
+      }
+      return { vertices, indices };
+    }
+
+    function program(vs, fs, names) {
+      const p = gl.createProgram();
+      function attach(type, source) {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, source);
+        gl.compileShader(s);
+        gl.attachShader(p, s);
+        gl.deleteShader(s);
+      }
+      attach(gl.VERTEX_SHADER, vs);
+      attach(gl.FRAGMENT_SHADER, fs);
+      gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+        throw new Error(gl.getProgramInfoLog(p) + gl.getAttachedShaders(p).map(s => gl.getShaderInfoLog(s)).join('\n'));
+      }
+      const u = { program: p };
+      for (const name of names.split(' ')) u[name] = gl.getUniformLocation(p, name);
+      return u;
+    }
+    const surface = program(`#version 300 es
+    layout(location=0) in vec3 position;
+    layout(location=1) in vec3 normal;
+    uniform mat3 rotation;
+    uniform vec2 scale;
+    centroid out vec3 direction;
+    out float depth;
+    void main() {
+      vec3 p = rotation * position;
+      direction = rotation * normal;
+      depth = p.z;
+      gl_Position = vec4((p.xy + vec2(0., .16))*scale, -.16*p.z, 1.);
+    }`, `#version 300 es
+    precision highp float;
+    centroid in vec3 direction;
+    in float depth;
+    uniform vec3 keyLight, fillLight, backLight;
+    uniform vec4 strengths;
+    uniform vec2 art;
+    out vec4 colour;
+    float matte(vec3 n, vec3 l) { return max(0., dot(n,l)); }
+    float shine(vec3 n, vec3 l, float power) {
+      vec3 h = l + vec3(0.,0.,1.);
+      return pow(clamp(dot(n,h) / max(length(h), .00001), 0., 1.), power);
+    }
+    void main() {
+      vec3 n = normalize(direction);
+      float front = strengths.x * matte(n,keyLight) * (.73 + 1.34*shine(n,keyLight,22.))
+                  + strengths.y * matte(n,fillLight) * .73;
+      float lamp = strengths.z * matte(n,backLight) * (1. + strengths.w*shine(n,backLight,16.));
+      float rim = art.x * pow(1. - clamp(n.z, 0., 1.), art.y);
+      float warm = 4. * (lamp + rim);
+      vec3 slate = vec3(.009,.012,.019) + vec3(.072,.098,.151) * front * (.8 + .19*depth);
+      vec3 gold = pow(max(vec3(0.), 1. - exp(-warm*vec3(1.,.33,.114))), vec3(.7));
+      // The alpha channel carries only warm light into the bloom passes.
+      colour = vec4(slate + gold, min(1., .78*pow(warm,.7)));
+    }`, 'rotation scale keyLight fillLight backLight strengths art');
+
+    const screen = `#version 300 es
+    out vec2 uv;
+    void main() {
+      uv = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+      gl_Position = vec4(2.*uv - 1., 0., 1.);
+    }`;
+    const down = program(screen, `#version 300 es
+    precision highp float;
+    in vec2 uv;
+    uniform sampler2D src;
+    out vec4 colour;
+    void main() {
+      vec2 d = 1./vec2(textureSize(src,0));
+      float a = texture(src,uv+d).a + texture(src,uv-d).a
+              + texture(src,uv+vec2(d.x,-d.y)).a + texture(src,uv-vec2(d.x,-d.y)).a;
+      colour = vec4(a*.25);
+    }`, 'src');
+    const blur = program(screen, `#version 300 es
+    precision highp float;
+    in vec2 uv;
+    uniform sampler2D src;
+    uniform vec2 axis;
+    out vec4 colour;
+    void main() {
+      vec2 d = axis/vec2(textureSize(src,0));
+      float a = texture(src,uv).a * .227027;
+      a += .316216 * (texture(src,uv+1.384615*d).a + texture(src,uv-1.384615*d).a);
+      a += .070270 * (texture(src,uv+3.230769*d).a + texture(src,uv-3.230769*d).a);
+      colour = vec4(a);
+    }`, 'src axis');
+    const finish = program(screen, `#version 300 es
+    precision highp float;
+    in vec2 uv;
+    uniform sampler2D scene, soft, halo;
+    out vec4 colour;
+    void main() {
+      vec3 base = texture(scene,uv).rgb;
+      vec2 edge = min(uv,1.-uv);
+      float fade = smoothstep(0.,.067,min(edge.x,edge.y));
+      float light = .65*texture(soft,uv).a + 1.95*texture(halo,uv).a;
+      vec3 spill = light * fade * vec3(1.,.35,.1);
+      float grain = fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+      colour = vec4(base + spill + (grain-.5)*.012,1.);
+    }`, 'scene soft halo');
+
+    const mesh = embed ? sculpture(288, 72) : sculpture(), vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, mesh.vertices, gl.STATIC_DRAW);
+    for (let i = 0; i < 2; i++) {
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 24, i*12);
+    }
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+
+    // Resolve multisample coverage before blurring, so even a subpixel sliver emits light.
+    const target = gl.createFramebuffer(), colour = gl.createRenderbuffer(), depth = gl.createRenderbuffer();
+    const counts = format => gl.getInternalformatParameter(gl.RENDERBUFFER, format, gl.SAMPLES);
+    const depths = counts(gl.DEPTH_COMPONENT16);
+    const samples = Math.max(0, ...counts(gl.RGBA8).filter(n => n <= 4 && depths.includes(n)));
+    function buffer(rb, slot, format) {
+      gl.bindRenderbuffer(gl.RENDERBUFFER, rb);
+      gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, format, canvas.width, canvas.height);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, slot, gl.RENDERBUFFER, rb);
+    }
+    function layer() {
+      const texture = gl.createTexture(), fb = gl.createFramebuffer();
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+      return { texture, fb };
+    }
+    const scene = layer(), soft = layer(), tmp = layer(), halo = layer(), small = layer();
+    function allocate(surface, divisor) {
+      surface.w = Math.ceil(canvas.width/divisor);
+      surface.h = Math.ceil(canvas.height/divisor);
+      gl.bindTexture(gl.TEXTURE_2D, surface.texture);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, surface.w, surface.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    }
+    let DPR = 0;
+    const pixelRatio = () => Math.min(2, window.devicePixelRatio || 1);
+    function resize() {
+      const r = demo.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      DPR = pixelRatio();
+      const scale = Math.min(DPR, 1280/r.width, 880/r.height);
+      const w = Math.max(1, Math.round(r.width*scale)), h = Math.max(1, Math.round(r.height*scale));
+      if (scene.w === w && scene.h === h) return;
+      canvas.width = w;
+      canvas.height = h;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+      buffer(colour, gl.COLOR_ATTACHMENT0, gl.RGBA8);
+      buffer(depth, gl.DEPTH_ATTACHMENT, gl.DEPTH_COMPONENT16);
+      gl.activeTexture(gl.TEXTURE0);
+      allocate(scene, 1);
+      const step = h < 360 ? 2 : 4;
+      allocate(soft, step); allocate(tmp, step);
+      allocate(halo, step*4); allocate(small, step*4);
+      draw();
+    }
+    function bind(layer, slot) {
+      gl.activeTexture(gl.TEXTURE0 + slot);
+      gl.bindTexture(gl.TEXTURE_2D, layer.texture);
+    }
+    function pass(p, src, dest, x, y) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, dest.fb);
+      gl.viewport(0,0,dest.w,dest.h);
+      gl.useProgram(p.program);
+      bind(src, 0);
+      gl.uniform1i(p.src, 0);
+      if (p === blur) gl.uniform2f(p.axis, x, y);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    function bloom(src, result, scratch) {
+      pass(down, src, result);
+      pass(blur, result, scratch, 1,0);
+      pass(blur, scratch, result, 0,1);
+    }
+    function rotation(t) {
+      const a = -.31-.17*cos(t), b = .26*sin(t+.5), c = .18+.07*sin(t);
+      const x = cos(a), y = cos(b), z = cos(c), i = sin(a), j = sin(b), k = sin(c);
+      // Column-major Rz Ry Rx.
+      return [y*z, y*k, -j, i*j*z-x*k, i*j*k+x*z, i*y, x*j*z+i*k, x*j*k-i*z, x*y];
+    }
+    function aim(angle, height) {
+      return [sin(angle*rad)*cos(height*rad), sin(height*rad), cos(angle*rad)*cos(height*rad)];
+    }
+    function backlight(orbit, tilt) {
+      const t = orbit*rad, b = tilt*rad;
+      return [sin(b)*sin(t), sin(b)*cos(t), -cos(b)];
+    }
+    function draw() {
+      if (!scene.w) return;
+      const {w,h} = scene;
+      const span = Math.min(h, w/1.2);
+      const size = 2 * span / (embed ? 8.76 : 9.2);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+      gl.viewport(0,0,w,h);
+      gl.enable(gl.DEPTH_TEST);
+      gl.enable(gl.CULL_FACE);
+      gl.clearColor(.023,.027,.043,0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.useProgram(surface.program);
+      gl.bindVertexArray(vao);
+      gl.uniformMatrix3fv(surface.rotation, false, rotation(turn));
+      gl.uniform2f(surface.scale, size/w, size/h);
+      gl.uniform3fv(surface.keyLight, aim(P.keyAngle,25));
+      gl.uniform3fv(surface.fillLight, aim(P.fillAngle,0));
+      gl.uniform3fv(surface.backLight, backlight(P.orbit,P.tilt));
+      gl.uniform4f(surface.strengths, P.key, P.fill, lamp ? P.rim : 0, P.gloss);
+      gl.uniform2f(surface.art, shader ? P.gain : 0, P.power);
+      gl.drawElements(gl.TRIANGLES, mesh.indices.length, gl.UNSIGNED_SHORT, 0);
+      gl.bindVertexArray(null);
+      gl.disable(gl.CULL_FACE);
+      gl.disable(gl.DEPTH_TEST);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, scene.fb);
+      gl.blitFramebuffer(0,0,w,h, 0,0,w,h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      bloom(scene, soft, tmp);
+      bloom(soft, halo, small);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0,0,w,h);
+      gl.useProgram(finish.program);
+      bind(scene, 0); bind(soft, 1); bind(halo, 2);
+      gl.uniform1i(finish.scene, 0); gl.uniform1i(finish.soft, 1); gl.uniform1i(finish.halo, 2);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+
+    function move(orbit, tilt) {
+      setKnob('orbit', wrap(orbit));
+      setKnob('tilt', clamp(tilt, 0, 80));
+      idle = 0;
+      if (!playing || document.hidden) draw();
+    }
+    function takeOver() {
+      clearPreset();
+      auto = false;
+      velocity = idle = 0;
+      controls();
+    }
+    canvas.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0) return;
+      takeOver();
+      canvas.setPointerCapture(e.pointerId);
+      canvas.style.cursor = 'grabbing';
+      const {width,height} = canvas.getBoundingClientRect();
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, time: e.timeStamp, width, height };
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = (e.clientX-drag.x)*360/drag.width, dy = (drag.y-e.clientY)*90/drag.height;
+      const dt = clamp((e.timeStamp-drag.time)/1000, .004, .1);
+      const speed = clamp(dx/dt, -420, 420);
+      velocity += (speed-velocity)*(1-Math.exp(-dt*34));
+      move(P.orbit+dx, P.tilt+dy);
+      drag.x = e.clientX; drag.y = e.clientY; drag.time = e.timeStamp;
+    });
+    function release(e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      if (!playing || e.type !== 'pointerup') velocity = 0;
+      else velocity *= Math.exp(-Math.max(0,e.timeStamp-drag.time)/45);
+      drag = null;
+      canvas.style.cursor = 'grab';
+    }
+    canvas.addEventListener('pointerup', release);
+    canvas.addEventListener('pointercancel', release);
+    canvas.addEventListener('lostpointercapture', release);
+    canvas.addEventListener('keydown', e => {
+      const dx = Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft');
+      const dy = Number(e.key === 'ArrowUp') - Number(e.key === 'ArrowDown');
+      if (!dx && !dy) return;
+      e.preventDefault();
+      takeOver();
+      move(P.orbit+dx*5, P.tilt+dy*2);
+    });
+
+    let raf = 0, last = 0;
+    function frame(now) {
+      const dt = clamp((now-last)/1000, 0, .05);
+      last = now;
+      turn = (turn + tau*dt/12) % tau;
+      if (!drag) {
+        if (embed && !auto && (idle += dt) > 2) {
+          auto = true;
+          velocity = 0;
+        }
+        if (auto) {
+          setKnob('orbit', wrap(P.orbit + 30*dt));
+          if (embed) P.tilt += (K.tilt.value - P.tilt)*(1 - Math.exp(-dt*4));
+        }
+        else if (Math.abs(velocity) > .1) {
+          const decay = Math.exp(-dt*6);
+          setKnob('orbit', wrap(P.orbit + velocity*(1-decay)/6));
+          velocity *= decay;
+        }
+      }
+      if (DPR !== pixelRatio()) resize();
+      draw();
+      raf = requestAnimationFrame(frame);
+    }
+    function sync() {
+      controls();
+      cancelAnimationFrame(raf);
+      if (playing && !document.hidden && !waiting) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    }
+    $('play').onclick = () => { playing = !playing; velocity = 0; sync(); };
+    document.addEventListener('visibilitychange', sync);
+    reduced.addEventListener('change', () => {
+      if (reduced.matches) { playing = false; sync(); }
+    });
+    if (embed) window.addEventListener('message', e => {
+      if (e.source !== parent) return;
+      if (e.data?.fx === 'pause') playing = false;
+      else if (e.data?.fx === 'play') playing = !reduced.matches;
+      else return;
+      sync();
+    });
+    new ResizeObserver(resize).observe(demo);
+    resize();
+    sync();
+  })();
+  </script>
+</body>
+
+</html>
