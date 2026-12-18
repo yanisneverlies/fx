@@ -62,10 +62,10 @@
       { g: 'web', sym: 'Sl', name: 'Scroll-linked parallax', n: 15, slug: 'parallax', line: 'Near layers slide faster than far ones as you scroll, so a flat page gets depth.' },
       { g: 'web', sym: 'Ee', name: 'Enter and exit' },
       { g: 'web', sym: 'Tm', name: 'Text motion' },
-      { g: 'web', sym: 'Rm', name: 'Reduced motion' },
-      { g: 'web', sym: 'Tb', name: 'Timing budgets' },
-      { g: 'web', sym: 'Co', name: 'Compositor-only properties' },
-      { g: 'web', sym: 'Lt', name: 'Layout thrash' },
+      { g: 'web', sym: 'Rm', name: 'Reduced motion', n: 38, slug: 'reduced-motion', line: 'Swap big moves for quiet fades, so people who get dizzy still see what changed.' },
+      { g: 'web', sym: 'Tb', name: 'Timing budgets', n: 39, slug: 'timing-budgets', line: 'How long a move should take: quick for a button, longer for a trip across the screen.' },
+      { g: 'web', sym: 'Co', name: 'Compositor-only properties', n: 40, slug: 'compositor-only-properties', line: 'Move things with transform and they keep gliding while the rest of the page is stuck.' },
+      { g: 'web', sym: 'Lt', name: 'Layout thrash', n: 41, slug: 'layout-thrash', line: 'Measure after every change and the browser redoes its layout hundreds of times a frame.' },
       // game feel
       { g: 'game', sym: 'Ss', name: 'Squash and stretch', n: 9, slug: 'squash-and-stretch', line: 'Stretch along the motion, flatten on impact, and keep the volume the same.' },
       { g: 'game', sym: 'An', name: 'Anticipation', n: 17, slug: 'anticipation', line: 'A small move the opposite way before the action, so the eye is ready for it.' },
@@ -90,7 +90,7 @@
       { g: 'post', sym: 'Bl', name: 'Bloom', n: 3, slug: 'bloom', line: 'Very bright things glow past their edges, because some of their light scatters.' },
       { g: 'post', sym: 'Fg', name: 'Film grain', n: 6, slug: 'film-grain', line: 'The fine speckle of film. It lives in the midtones and changes every frame.' },
       { g: 'post', sym: 'Vi', name: 'Vignette', n: 11, slug: 'vignette', line: 'The frame darkens toward its corners, from the lens or on purpose to steer the eye.' },
-      { g: 'post', sym: 'Rf', name: 'Refraction' },
+      { g: 'post', sym: 'Rf', name: 'Refraction', n: 24, slug: 'refraction', line: 'Light bends as it enters and leaves glass, so what’s behind it shifts, swells or flips.' },
       { g: 'post', sym: 'Mb', name: 'Motion blur', n: 22, slug: 'motion-blur', line: 'Smearing along the direction of travel, like a camera shutter open while things move.' },
       { g: 'post', sym: 'Df', name: 'Depth of field', n: 23, slug: 'depth-of-field', line: 'Only one distance is sharp; everything nearer or farther melts into soft discs of light.' },
       // vfx
