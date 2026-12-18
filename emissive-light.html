@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Emissive light – fx – Yanis</title>
+  <meta name="description" content="Drag a glowing ring over stone to see how a surface can shine and how its light reaches the floor." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
+</head>
+
+<body>
+  <main class="fx-shell fx-page">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 25 · Light</p>
+    <h1 class="fx-title">Emissive light</h1>
+    <p class="fx-def">An&nbsp;emissive surface gives off its own light. A&nbsp;neon tube stays bright in a&nbsp;dark room, and the wall beside it lights up wherever that light lands.</p>
+
+    <div class="fx-demo" id="demo">
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <canvas id="gl" tabindex="0" role="group" aria-label="A hot ring above rough stone. Use the arrow keys to move it sideways, up or down." style="cursor:grab; touch-action:none; outline-offset:-4px"></canvas>
+      <p class="fx-demo-note">Drag or use the arrow keys to move the&nbsp;ring.</p>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="casts" aria-pressed="true">Casts light</button>
+      <button class="fx-button" type="button" id="bloom" aria-pressed="true">Bloom</button>
+      <button class="fx-button" type="button" id="auto" aria-pressed="true">Auto drift</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section" id="cooking">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Bring one edge close.</strong> Hold the low side 6&nbsp;cm above the stone. Watch the hot part travel round the ring. It lights up much more of the grain as it passes the low side.</p><button class="fx-try" type="button" data-preset="low">Show me</button></li>
+            <li><p><strong class="lead">Leave room for the light to fade.</strong> Give each part of the ring 120&nbsp;cm of reach. Watch the pool spread and dim as the ring lifts away.</p><button class="fx-try" type="button" data-preset="lift">Show me</button></li>
+            <li><p><strong class="lead">Pick the colour on the floor.</strong> Try a&nbsp;blue ring at strength&nbsp;32 with Bloom off. The hottest part looks almost white. You can still read the blue in the stone.</p><button class="fx-try" type="button" data-preset="blue">Show me</button></li>
+          </ol>
+        </div>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">A&nbsp;halo doing all the work.</strong> Leave Bloom on and switch off Casts light. The ring still glows, but you’ve lost the floor. Try judging how high the ring&nbsp;is.</p><button class="fx-try" type="button" data-preset="paint">Show me</button></li>
+            <li><p><strong class="lead">Cutting the light off too soon.</strong> At&nbsp;17&nbsp;cm of reach, the stone goes completely dark at the top of each lift. The ring is still right there.</p><button class="fx-try" type="button" data-preset="short">Show me</button></li>
+            <li><p><strong class="lead">Turning up everything to get a&nbsp;whiter core.</strong> Try strength&nbsp;160. The core was already white in places at&nbsp;32. Now the bright strands merge and the pool competes with the ring.</p><button class="fx-try" type="button" data-preset="hot">Show me</button></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section" id="how">
+      <h2 class="fx-h">What’s going on</h2>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+          <p>White paint needs light to bounce back at you. A&nbsp;screen can send light straight to your eyes. In a&nbsp;renderer you can make the screen shine by adding colour to its pixels.</p>
+          <p>Now look at the desk under the screen. To light it, you have to work out how much light gets there. Switch <strong>Casts light</strong> off and on to see just that step.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">How bright can a&nbsp;pixel get?</h3>
+          <p>Add the light a&nbsp;surface reflects to the light it makes. Do the addition in linear colour, where twice the number means twice the light.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">C=C_{\rm reflected}+c\,\knob{strength}{s}</div><p>Take the surface’s own colour <span class="tex">c</span> and multiply by its emission strength. That part survives even when the reflected light is&nbsp;zero.</p></div>
+          </div>
+          <p>For example, multiply <span class="tex">(1,0.5,0.2)</span> by 5 and you get <span class="tex">(5,2.5,1)</span>. Clip each channel at 1 and you’ve already lost the orange. Keeping those extra values gives you <strong>high dynamic range</strong> (HDR). At the end, you squeeze the result into the range the display can show. That’s tone mapping.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What reaches the stone?</h3>
+          <p>Think of a&nbsp;tiny lamp. Double the distance and the same light spreads over four times the area. A&nbsp;patch facing the lamp gets a&nbsp;quarter as much light per square metre. Turn the patch away and it catches even less.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq is-result"><div class="tex-d">E=\frac{I}{d^2}\max(0,n\cdot l)</div><p>For a&nbsp;point light in clear air, intensity <span class="tex">I</span> in candela and distance <span class="tex">d&gt;0</span> in metres give illuminance <span class="tex">E</span> in lux. The dot product is 1 face-on, ½ at 60° and zero edge-on.</p></div>
+          </div>
+          <p><strong>The ring has length.</strong> Stand close to the middle of a&nbsp;long, straight tube. As you step back, more of the tube shines on you at useful angles. That partly offsets the loss with distance, so the light falls roughly as <span class="tex">1/d</span>. Beside a&nbsp;large glowing panel it barely changes. Several source lengths away, either looks small enough for the inverse-square rule.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">How games light the room</h3>
+          <p>For a&nbsp;moving lamp, a&nbsp;cheap trick is to put a&nbsp;small invisible light inside the bright model and move them together. On a&nbsp;long sign, one light gives the game away. The middle lights the wall and the ends don’t. Spread lights along the letters, or calculate the lighting in advance and save it with the wall if nothing moves.</p>
+          <p>A&nbsp;renderer can also trace where light goes from the glowing surface itself. Small, bright sources can leave speckles when too few samples find them.</p>
+          <p><a href="bloom.html">fx 03 · Bloom</a> spreads light across the picture. It can soften the sign’s outline without lighting a&nbsp;single brick.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p>This is an&nbsp;art model. Take 32 equally spaced points round a&nbsp;tilted circle. A&nbsp;hot patch travels round it as the whole ring pulses. Draw the fine strands around the projected circle, but use just the centre line to light the stone.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">w_i=\max\!\left(0,1-(d_i/\knob{reach}{R})^4\right)^2</div><p>Fade each point’s contribution to zero at its reach. This lets a&nbsp;game skip distant lights. Here it’s a&nbsp;way to see what a&nbsp;short cut-off costs you.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">E_i=\frac{\knob{strength}{s}\,b_i\,w_i}{32(d_i^2+0.05^2)}\max(0,n\cdot l_i)</div><p>Share the strength across the points, then weight each by its current brightness <span class="tex">b_i</span>. Adding the square of 5&nbsp;cm softens the peak. These are relative values, so you can compare them but you can’t read off lux.</p></div>
+            <div class="fx-eq"><div class="tex-d">L_i=E_i(0.0035+0.144\,\knob{sheen}{g}\,m_i^{32})</div><p>Give the stone a&nbsp;dull reflection and a&nbsp;glint. Trace your view back off the stone like a&nbsp;mirror. The closer that direction is to the light, the closer their dot product <span class="tex">m_i</span> is to&nbsp;1. Clamp negative values to zero. The high power keeps the glint narrow.</p></div>
+          </div>
+          <dl class="fx-where">
+            <div><dt class="tex">d_i,l_i</dt><dd>Distance and unit direction from the stone to point <span class="tex">i</span>. Convert <button class="fx-var" type="button" data-knob="gap">gap</button> and reach from centimetres to metres. Auto drift lifts the lowest point from the selected gap most of the way to 25&nbsp;cm, then lets it down again. Drag to set the gap yourself.</dd></div>
+            <div><dt class="tex">n</dt><dd>The direction the stone faces at this pixel. Four scales of noise tilt it by an&nbsp;amount set by <button class="fx-var" type="button" data-knob="relief">relief</button>. The floor stays geometrically flat.</dd></div>
+            <div><dt>Stone</dt><dd>Add the 32 reflections, vary the brightness with the grain and fade the floor towards the edges. There are no shadows or further bounces.</dd></div>
+            <div><dt>Ring</dt><dd>Interpolate the same brightness samples along the ring. Bloom adds a&nbsp;soft halo based on distance to the strands, a&nbsp;shortcut for blurring the picture. Both the ring and the floor take their colour from <button class="fx-var" type="button" data-knob="hue">hue</button>.</dd></div>
+            <div><dt>Display</dt><dd>Keep values above 1 inside the shader. Add a&nbsp;faint background, then map each channel <span class="tex">x</span> to <span class="tex">x/\sqrt{0.68+x^2}</span>. When all three channels approach 1, the core looks white.</dd></div>
+          </dl>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fx-section" id="sources">
+      <h2 class="fx-h">Sources</h2>
+      <ol class="fx-refs">
+        <li><a href="https://pbr-book.org/4ed/Light_Transport_I_Surface_Reflection/The_Light_Transport_Equation" target="_blank" rel="noopener">Pharr, Jakob &amp; Humphreys, The Light Transport Equation</a><span class="fx-src-host">pbrt, 4th ed., §13.1</span><p>How emitted and reflected light add up, and where the incoming light comes from.</p></li>
+        <li><a href="https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html" target="_blank" rel="noopener">glTF 2.0 Specification</a><span class="fx-src-host">Khronos</span><p>How a&nbsp;material stores its base colour and its emissive colour separately.</p></li>
+        <li><a href="https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_materials_emissive_strength/README.md" target="_blank" rel="noopener">KHR_materials_emissive_strength</a><span class="fx-src-host">Khronos</span><p>Scaling emissive colour past 1 before tone mapping.</p></li>
+        <li><a href="https://google.github.io/filament/main/filament.html" target="_blank" rel="noopener">Guy &amp; Agopian, Physically Based Rendering in Filament</a><span class="fx-src-host">Google</span><p>Point lights, inverse-square falloff and the smooth cut-off at a&nbsp;chosen radius.</p></li>
+        <li><a href="https://dev.epicgames.com/documentation/en-us/unreal-engine/using-the-emissive-material-input-in-unreal-engine" target="_blank" rel="noopener">Using the Emissive Material Input</a><span class="fx-src-host">Epic Games</span><p>Bloom, precomputed lighting and noise from small emissive surfaces in Lumen.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    Anticipation: absent on purpose, the ring follows a drag without pulling away first.
+    Attack and recovery: present, fast pickup and a softer spring on release, uneven heat pulses.
+    Z axis: present, the ring tips and drifts towards the viewer over the stone.
+    Material change: present, the moving light picks out the grain beneath it.
+    Secondary motion: present, fine strands flare and subside along the main filament.
+    Falloff: present, each part of the ring lights nearby slopes most strongly.
+    Size: n/a, only one rigid light moves.
+    Alive: present, moving noise and drifting phases reshape the strands every frame.
+    Impact: n/a, the ring never strikes the stone.
+  --> */
+  (() => {
+    const KNOBS = [
+      { id: 'strength', sym: 's', label: 'Strength', min: 1, max: 160, step: 1, value: 32, unit: '×',
+        does: 'Brightens the ring and the stone together.', cause: 'A hotter filament sends out more light.' },
+      { id: 'gap', sym: 'h', label: 'Gap', min: 5, max: 25, step: 1, value: 6, unit: ' cm',
+        does: 'Sets the clearance under the low side. Auto drift lifts it from here.', cause: 'The same light spreads out as it travels.' },
+      { id: 'hue', sym: 'H', label: 'Hue', min: 0, max: 359, step: 1, value: 10, unit: '°',
+        does: 'Tints the strands, halo and pool.', cause: 'The wavelengths a lamp emits determine its colour.' },
+      { id: 'reach', sym: 'R', label: 'Reach', min: 10, max: 200, step: 1, value: 120, unit: ' cm',
+        does: 'Fades each point to zero at this distance.', cause: 'Light keeps travelling. The cut-off is a rendering shortcut.' },
+      { id: 'relief', sym: 'a', label: 'Relief', min: 0, max: 2, step: 0.05, value: 1, unit: '×',
+        does: 'Tilts small patches of stone to break up the reflection.', cause: 'A ridge can face the light on one side and turn away on the other.' },
+      { id: 'sheen', sym: 'g', label: 'Sheen', min: 0, max: 3, step: 0.05, value: 1, unit: '×',
+        does: 'Turns up the glints that stretch towards you.', cause: 'Some of the light bounces straight towards your eyes at the right angle.' }
+    ];
+    const PRESETS = {
+      low:   { good: true,  label: '6 cm above the stone', knobs: { gap: 6 }, auto: false },
+      lift:  { good: true,  label: 'Room to fade', knobs: { reach: 120 } },
+      blue:  { good: true,  label: 'Blue without bloom', knobs: { hue: 218, strength: 32 }, bloom: false },
+      paint: { good: false, label: 'Halo alone', knobs: {}, casts: false },
+      short: { good: false, label: 'Only 17 cm of reach', knobs: { reach: 17 } },
+      hot:   { good: false, label: 'Too much strength', knobs: { strength: 160 } }
+    };
+    const P = {};
+    const demo = document.getElementById('demo');
+    const embed = document.documentElement.classList.contains('fx-embed');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const playBtn = document.getElementById('play');
+    const showing = document.getElementById('showing');
+    const knobsEl = document.getElementById('knobs');
+    const options = { casts: true, bloom: true, auto: true };
+    let playing = !reduced.matches, preset = null, waiting = null;
+
+    for (const k of KNOBS) {
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.dataset.knob = k.id;
+      row.innerHTML = `<span>${k.label} <i class="fx-sym">${k.sym}</i></span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}"><small class="fx-knob-why"><b>${k.does}</b> Real world: ${k.cause}</small>`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      const show = () => { P[k.id] = +input.value; out.textContent = P[k.id] + k.unit; };
+      input.addEventListener('input', () => {
+        clearPreset();
+        show();
+        if (k.id === 'gap') takeOver();
+        draw();
+      });
+      k.input = input; k.show = show;
+      show();
+      knobsEl.append(row);
+    }
+    const K = Object.fromEntries(KNOBS.map(k => [k.id, k]));
+    const setKnob = (id, v) => { K[id].input.value = v; K[id].show(); };
+
+    // WebGL2 shades every grain against the whole ring and tone-maps in one pass.
+    const canvas = document.getElementById('gl');
+    const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false });
+    if (!gl) {
+      demo.querySelector('.fx-demo-note').textContent = 'This demo needs WebGL2.';
+      document.querySelectorAll('.fx-button, .fx-try, .fx-knob input').forEach(el => { el.disabled = true; });
+      return;
+    }
+
+    const { sin, cos, hypot, PI } = Math;
+    const clamp = (x, a, b) => Math.max(a, Math.min(x, b));
+    const radius = 0.445, count = 32;
+    const samples = new Float32Array(count * 4);
+    // The home card loops, so round each speed there to a whole number of turns in 8 s.
+    const lap = 2*PI/8, rate = w => embed ? Math.max(1, Math.round(w/lap))*lap : w;
+    function pose(t, gap) {
+      const phase = rate(1.28)*t - 0.53 + 0.22*sin(rate(1.79)*t);
+      const wave = 0.5 + 0.5*sin(phase);
+      return {
+        x: 0.107*sin(rate(0.86)*t) + 0.023*sin(rate(2.12)*t),
+        h: gap + (0.25 - gap)*0.82*wave,
+        z: 0.065*sin(rate(1.04)*t + 0.35),
+        roll: 0.23 + 0.085*cos(rate(1.1)*t) + 0.033*sin(rate(1.84)*t),
+        pitch: 0.17 + 0.041*sin(rate(1.43)*t + 0.5)
+      };
+    }
+    // Two perpendicular radii. Shrink the tilt on the way up to leave headroom.
+    function ring(t, p) {
+      const up = clamp((p.h - 0.1)/0.15, 0, 1);
+      const a = p.roll * (1 - 0.61*up), b = p.pitch * (1 - 0.38*up);
+      const A = [radius*cos(a), radius*sin(a), 0];
+      const B = [radius*sin(a)*sin(b), -radius*cos(a)*sin(b), radius*cos(b)];
+      const O = [p.x, p.h + hypot(A[1], B[1]), p.z];
+      const spin = rate(1.56)*t + 0.36*sin(rate(2.3)*t) + 1.96;
+      const phase = rate(2.32)*t + 0.47*sin(rate(2.32)*t);
+      const breath = 0.87 + 0.19*sin(phase) + 0.09*cos(rate(3.64)*t);
+      for (let i = 0; i < count; i++) {
+        const angle = i * 2*PI / count;
+        const u = cos(angle), v = sin(angle);
+        for (let j = 0; j < 3; j++) samples[4*i+j] = O[j] + u*A[j] + v*B[j];
+        const peak = (0.5 + 0.5*cos(angle-spin)) ** 10;
+        samples[4*i+3] = breath * (0.48 + 1.61*peak + 0.24*sin(3*angle + rate(1.7)*t));
+      }
+      return { A, B, O };
+    }
+    function tint(hue) {
+      const channel = n => 0.067 + 0.933*clamp(Math.abs((hue/60 + n) % 6 - 3) - 1, 0, 1);
+      return [channel(0), channel(4), channel(2)];
+    }
+    const VS = `#version 300 es
+    in vec2 p;
+    void main() { gl_Position = vec4(p, 0., 1.); }`;
+    let FS = `#version 300 es
+    precision highp float;
+    uniform vec2 uRes;
+    uniform sampler2D uNoise;
+    uniform vec3 uTint, uCentre, uA, uB;
+    uniform float uStrength, uReach, uRelief, uSheen, uTime;
+    uniform bool uCasts, uBloom;
+    const int N = ${count};
+    uniform vec4 uLight[N];
+    out vec4 o;
+
+    // Orthographic view. Positive z runs across the stone towards the camera.
+    const float S = .31, C = .950736557;
+    const vec3 eye = vec3(0., S, C);
+    vec2 project(vec3 v) { return vec2(v.x, C*v.y - S*v.z); }
+    float sq(float x) { return x*x; }
+    vec3 noiseAt(vec2 uv, float lod) {
+      return textureLod(uNoise, uv/256., lod).rgb*2. - 1.;
+    }
+    float stone(vec2 p, float px) {
+      vec3 point = vec3(p.x, 0., -p.y/S);
+      vec2 q = point.xz;
+      // Stationary roughness at four scales, prefiltered for the card.
+      vec3 a = noiseAt(q*vec2(8.,7.), 0.);
+      vec3 b = noiseAt(q*vec2(27.,19.), 0.);
+      vec3 c = noiseAt(q*vec2(79.,51.), 0.);
+      vec3 d = noiseAt(q*vec2(206.,143.), max(0., log2(282.*px)));
+      vec2 slope = uRelief*(.17*a.xy + .16*b.xy + .20*c.xy + .18*d.xy);
+      vec3 n = normalize(vec3(slope.x, 1., slope.y));
+      vec3 mirror = reflect(-eye, n);
+      float sum = 0.;
+      float invRange2 = 1./sq(uReach);
+      for (int i = 0; i < N; ++i) {
+        vec3 v = uLight[i].xyz - point;
+        float d2 = dot(v,v);
+        vec3 l = v * inversesqrt(d2);
+        float windowWeight = sq(max(0., 1. - sq(d2*invRange2)));
+        float light = uLight[i].w * windowWeight * max(0., dot(n,l)) / (d2 + .0025);
+        float glint = max(0., dot(mirror,l));
+        glint = sq(sq(sq(sq(sq(glint)))));
+        sum += light*(.0035 + .144*uSheen*glint);
+      }
+      float grain = .90 + .17*b.z + .19*c.z + .25*d.z;
+      float fade = smoothstep(-.315,-.11,p.y)*(1. - smoothstep(.31,.56,p.y));
+      fade *= 1. - smoothstep(.52,.79,abs(p.x));
+      return grain * fade * sum / float(N);
+    }
+
+    float filament(vec2 p, float px) {
+      vec2 q = p - project(uCentre);
+      mat2 basis = mat2(project(uA), project(uB));
+      vec2 uv = inverse(basis)*q;
+      float len = length(uv);
+      if (len < .09 || len > 2.1) return 0.;
+      // Start radially, then slide along the projected tangent towards the pixel.
+      vec2 dir = uv/len;
+      vec2 tangent = basis*vec2(-dir.y,dir.x);
+      float shift = dot(q - basis*dir, tangent)/dot(tangent,tangent);
+      dir = normalize(dir + clamp(shift,-.36,.36)*vec2(-dir.y,dir.x));
+      float dist = sign(len-1.)*length(q - basis*dir);
+      if (abs(dist) > .16) return 0.;
+      float angle = atan(dir.y,dir.x);
+      float index = (angle / 6.28318530718 + 1.)*float(N);
+      int i = int(index) % N;
+      float heat = mix(uLight[i].w, uLight[(i+1)%N].w, fract(index));
+      float t = uTime;
+      float wave = sin(3.*angle - 2.6*t + .42*sin(5.*angle + t));
+      float width = .023*(.63 + .37*sin(4.*angle + 1.2*t));
+      float r = dist - .49*width*wave;
+      float grain = noiseAt(37.*dir + vec2(t,-2.*t), 0.).r;
+      float jitter = .0011*grain;
+      // Widen subpixel strands by the pixel variance and conserve their area.
+      float blur = sq(px)/6.;
+      float mainVar = .000021 + blur, fineVar = .00000124 + blur;
+      float core = sqrt(.000021/mainVar)*exp(-sq(r + jitter)/mainVar);
+      float fine = 0.;
+      if (abs(dist) < .062) {
+        for (int j = 0; j < 7; ++j) {
+          float b = float(j)/6. - .5;
+          float twist = sin(3.*angle - 2.6*t + 1.6*b + .46*sin(5.*angle + t));
+          float f = r + .004*wave - 2.5*b*width*twist
+                  + .0045*sin(7.*angle + 3.*b + 2.*t) + jitter*(1.+b);
+          fine += exp(-sq(f)/fineVar)*(.052 + .044*cos(4.*angle + 3.*b + t));
+        }
+        fine *= sqrt(.00000124/fineVar);
+      }
+      float halo = 0.;
+      if (uBloom) {
+        halo = .058*exp(-72.*abs(r)) + .012*exp(-22.*abs(dist));
+        halo *= 1. - smoothstep(.078, .16, abs(dist));
+        halo *= 1. - smoothstep(.61, .685, p.y);
+      }
+      return heat*((core + fine)*(1. + .25*grain) + halo);
+    }
+    void main() {
+      float px = 1./min(uRes.y, uRes.x/1.6);
+      vec2 p = (gl_FragCoord.xy - .5*uRes)*px + vec2(0.,.185);
+      float light = filament(p, px);
+      if (uCasts && p.y < .56 && p.y > -.315) light += stone(p, px);
+      vec3 hdr = vec3(.018,.022,.030) + uTint*(uStrength*light);
+      o = vec4(hdr * inversesqrt(.68 + hdr*hdr), 1.);
+    }`;
+    if (embed) {
+      // Same rule for the strands. uTime then turns once per loop and the noise drifts in a circle.
+      FS = FS.replaceAll('2.6*t', '3.*t').replace('1.2*t', 't').replace('vec2(t,-2.*t)', '1.6*vec2(cos(t),sin(t))');
+    }
+
+    const prog = gl.createProgram();
+    function attach(type, source) {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      gl.attachShader(prog, shader);
+      return shader;
+    }
+    const vs = attach(gl.VERTEX_SHADER, VS), fs = attach(gl.FRAGMENT_SHADER, FS);
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS))
+      throw new Error(gl.getShaderInfoLog(vs) + gl.getShaderInfoLog(fs) + gl.getProgramInfoLog(prog));
+    gl.useProgram(prog);
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(prog, 'p');
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    const U = {};
+    for (const name of ['Res','Noise','Time','Tint','Centre','A','B','Strength','Reach','Relief','Sheen','Casts','Bloom'])
+      U[name] = gl.getUniformLocation(prog, 'u' + name);
+    U.light = gl.getUniformLocation(prog, 'uLight[0]');
+
+    const noise = new Uint8Array(256*256*4);
+    let seed = 73;
+    for (let i = 0; i < noise.length; ++i) {
+      seed = (Math.imul(seed,1664525) + 1013904223) >>> 0;
+      noise[i] = seed >>> 24;
+    }
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, noise);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.uniform1i(U.Noise, 0);
+
+    let time = 0, dpr = 1, raf = 0, last = 0;
+    let current = pose(0, P.gap/100), target = { ...current };
+    const velocity = { x: 0, h: 0, z: 0, roll: 0, pitch: 0 };
+    let drag = null;
+    function draw() {
+      const { A, B, O } = ring(time, current);
+      gl.uniform2f(U.Res, canvas.width, canvas.height);
+      gl.uniform1f(U.Time, embed ? lap*time : time);
+      gl.uniform3fv(U.Centre, O);
+      gl.uniform3fv(U.A, A);
+      gl.uniform3fv(U.B, B);
+      gl.uniform4fv(U.light, samples);
+      gl.uniform3fv(U.Tint, tint(P.hue));
+      gl.uniform1f(U.Strength, P.strength);
+      gl.uniform1f(U.Reach, P.reach/100);
+      gl.uniform1f(U.Relief, P.relief);
+      gl.uniform1f(U.Sheen, P.sheen);
+      gl.uniform1i(U.Casts, +options.casts);
+      gl.uniform1i(U.Bloom, +options.bloom);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    const ratio = () => Math.min(window.devicePixelRatio || 1, 2);
+    function resize() {
+      const { width, height } = demo.getBoundingClientRect();
+      if (!width || !height) return;
+      dpr = ratio();
+      canvas.width = Math.round(width*dpr);
+      canvas.height = Math.round(height*dpr);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      draw();
+    }
+    function advance(dt) {
+      time += dt;
+      if (options.auto) target = pose(time, P.gap/100);
+      const steps = Math.ceil(dt*180);
+      const h = dt / Math.max(steps, 1);
+      const speed = drag ? 38 : options.auto ? 12 : 18;
+      for (let i = 0; i < steps; ++i) {
+        for (const key in velocity) {
+          const pull = (target[key] - current[key])*speed*speed;
+          velocity[key] += (pull - 1.54*speed*velocity[key])*h;
+          current[key] += velocity[key]*h;
+        }
+        current.h = clamp(current.h, .05, .25);
+        current.x = clamp(current.x, -.19, .19);
+      }
+    }
+    function frame(now) {
+      advance(clamp((now - last)/1000, 0, .05));
+      last = now;
+      if (dpr !== ratio()) resize();
+      else draw();
+      raf = requestAnimationFrame(frame);
+    }
+    function controls() {
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed', String(playing));
+      for (const key in options) document.getElementById(key).setAttribute('aria-pressed', String(options[key]));
+    }
+    function sync() {
+      controls();
+      cancelAnimationFrame(raf);
+      if (playing && !waiting && !document.hidden) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    }
+    function clearPreset() {
+      if (waiting) {
+        waiting.disconnect();
+        waiting = null;
+        sync();
+      }
+      preset = null;
+      showing.textContent = '';
+      showing.className = 'fx-showing';
+      document.querySelectorAll('.fx-try[aria-pressed="true"]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    }
+    function reset(pr = {}) {
+      clearPreset();
+      for (const k of KNOBS) setKnob(k.id, pr.knobs?.[k.id] ?? k.value);
+      for (const key in options) options[key] = pr[key] ?? true;
+      time = 0;
+      current = pose(time, P.gap/100);
+      if (!options.auto) current.h = P.gap/100;
+      target = { ...current };
+      for (const key in velocity) velocity[key] = 0;
+      controls();
+      draw();
+    }
+    document.querySelectorAll('.fx-try').forEach(btn => btn.addEventListener('click', () => {
+      const id = btn.dataset.preset, pr = PRESETS[id];
+      if (id === preset) {
+        reset();
+        window.fxReveal(demo);
+        return;
+      }
+      reset(pr);
+      preset = id;
+      btn.setAttribute('aria-pressed', 'true');
+      showing.textContent = pr.label;
+      showing.className = 'fx-showing is-on ' + (pr.good ? 'is-good' : 'is-bad');
+      // Freeze the opening pose during the scroll, including on a short viewport.
+      const threshold = .97*Math.min(1, innerHeight/demo.getBoundingClientRect().height);
+      waiting = new IntersectionObserver(([entry], observer) => {
+        if (observer !== waiting || entry.intersectionRatio < threshold) return;
+        observer.disconnect();
+        waiting = null;
+        playing = true;
+        sync();
+      }, { threshold });
+      sync();
+      waiting.observe(demo);
+      window.fxReveal(demo);
+    }));
+    document.getElementById('reset').onclick = () => reset();
+    playBtn.onclick = () => { playing = !playing; sync(); };
+    for (const key in options) {
+      document.getElementById(key).onclick = () => {
+        clearPreset();
+        if (key === 'auto' && options.auto) {
+          setKnob('gap', Math.round(current.h*100));
+          takeOver();
+        } else {
+          options[key] = !options[key];
+        }
+        controls();
+        draw();
+      };
+    }
+
+    function takeOver() {
+      if (options.auto) {
+        options.auto = false;
+        target = { ...current };
+        controls();
+      }
+      target.h = P.gap/100;
+      if (!playing) {
+        current = { ...target };
+        for (const key in velocity) velocity[key] = 0;
+      }
+    }
+    function move(x, cm) {
+      clearPreset();
+      setKnob('gap', clamp(Math.round(cm), K.gap.min, K.gap.max));
+      takeOver();
+      target.x = clamp(x, -.18, .18);
+      if (!playing) {
+        current.x = target.x;
+        draw();
+      }
+    }
+    canvas.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0) return;
+      canvas.setPointerCapture(e.pointerId);
+      canvas.style.cursor = 'grabbing';
+      drag = { x: e.clientX, y: e.clientY, start: current.x, cm: current.h*100, size: canvas.getBoundingClientRect().height };
+      move(drag.start, drag.cm);
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (!drag || !canvas.hasPointerCapture(e.pointerId)) return;
+      move(drag.start + (e.clientX - drag.x)/drag.size, drag.cm - 100*(e.clientY - drag.y)/drag.size);
+    });
+    canvas.addEventListener('lostpointercapture', () => { drag = null; canvas.style.cursor = 'grab'; });
+    canvas.addEventListener('keydown', e => {
+      const dx = Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft');
+      const dh = Number(e.key === 'ArrowUp') - Number(e.key === 'ArrowDown');
+      if (!dx && !dh) return;
+      e.preventDefault();
+      const from = options.auto ? current : target;
+      move(from.x + .01*dx, 100*from.h + dh);
+    });
+    document.addEventListener('visibilitychange', sync);
+    reduced.addEventListener('change', () => {
+      if (reduced.matches) { playing = false; sync(); }
+    });
+    if (embed) window.addEventListener('message', e => {
+      if (e.source !== parent) return;
+      if (e.data?.fx === 'pause') playing = false;
+      else if (e.data?.fx === 'play') playing = true;
+      else return;
+      sync();
+    });
+    new ResizeObserver(resize).observe(demo);
+    resize();
+    sync();
+  })();
+  </script>
+</body>
+
+</html>
