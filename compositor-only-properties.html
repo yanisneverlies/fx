@@ -84,8 +84,8 @@
         <div class="fx-verdict is-bad">
           <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">3</span></p>
           <ol class="fx-tips">
-            <li><p><strong class="lead">Moving a&nbsp;fast object with <code>left</code> and <code>top</code>.</strong> Look at the holes in the left trail. A&nbsp;150&nbsp;ms pause costs an&nbsp;eighth of a&nbsp;1.2&nbsp;s lap.</p><button class="fx-try" type="button" data-preset="skip">Show me</button></li>
-            <li><p><strong class="lead">Slowing the animation to hide a&nbsp;stall.</strong> Same task, four times as long per lap. The holes shrink. Check the height of the spikes below.</p><button class="fx-try" type="button" data-preset="slow">Show me</button></li>
+            <li><p><strong class="lead">Moving a&nbsp;fast object with <code>left</code> and <code>top</code>.</strong> Look at the amber dots in the left trail. They mark the stretch it skipped. A&nbsp;150&nbsp;ms pause costs an&nbsp;eighth of a&nbsp;1.2&nbsp;s lap.</p><button class="fx-try" type="button" data-preset="skip">Show me</button></li>
+            <li><p><strong class="lead">Slowing the animation to hide a&nbsp;stall.</strong> Same task, four times as long per lap. The dotted stretches shrink. Check the height of the spikes below.</p><button class="fx-try" type="button" data-preset="slow">Show me</button></li>
             <li><p><strong class="lead">Judging a&nbsp;page by its spinner.</strong> The right light can look fine through repeated 200&nbsp;ms tasks. Try to grab it. The code that handles your press still has to&nbsp;wait.</p><button class="fx-try" type="button" data-preset="input">Show me</button></li>
           </ol>
         </div>
@@ -133,9 +133,9 @@
           <div class="fx-eqs">
             <div class="fx-eq"><div class="tex-d">\theta_i=2\pi i/144</div><p>Include both ends, from <span class="tex">i=0</span> to <span class="tex">144</span>. Increasing angles go clockwise because screen coordinates increase downwards.</p></div>
             <div class="fx-eq"><div class="tex-d">(x_i,y_i)=R(\cos\theta_i,\sin\theta_i)</div><p>Each offset starts at the centre of its ring. Dragging pauses both animations and seeks to the angle of your finger.</p></div>
-            <div class="fx-eq"><div class="tex-d">t_{\rm tail}=\knob{lap}{T}\,\frac{\knob{arc}{A}}{360^\circ}</div><p>The tail spans this much time. After a&nbsp;gap over 45&nbsp;ms, the demo cuts the missed arc out of the left tail until it falls behind the tip of the trail.</p></div>
+            <div class="fx-eq"><div class="tex-d">t_{\rm tail}=\knob{lap}{T}\,\frac{\knob{arc}{A}}{360^\circ}</div><p>The tail spans this much time. After a&nbsp;gap over 45&nbsp;ms, the demo swaps the missed arc of the left tail for amber dots until it falls behind the tip of the trail.</p></div>
           </div>
-          <p><strong>Busy main thread</strong> runs short loops of JavaScript on this page. The graph plots the time between consecutive <code>requestAnimationFrame</code> timestamps. The cuts illustrate those gaps. Neither the cuts nor the graph measure which frames the compositor put on screen.</p>
+          <p><strong>Busy main thread</strong> runs short loops of JavaScript on this page. The graph plots the time between consecutive <code>requestAnimationFrame</code> timestamps. The dotted stretches illustrate those gaps. Neither the dots nor the graph measure which frames the compositor put on screen.</p>
           <p>The home card simulates the pauses and the trace. It holds the left light still for ten refresh intervals at 60&nbsp;Hz, then jumps it ahead. Here the pauses are real. Press <strong>Stop load</strong> to end them.</p>
           <dl class="fx-where">
             <div><dt class="tex">R</dt><dd>Radius of the path in CSS pixels.</dd></div>
@@ -162,7 +162,7 @@
   <script>
   /* <!--
     Anticipation: absent on purpose, both clocks must start together without a windup.
-    Attack and recovery: present, a missed update cuts the trail at once and the hole fades round the bend.
+    Attack and recovery: present, a missed update swaps part of the trail for amber dots at once and they fade round the bend.
     Z axis: present, the white lens and its rim sit above a softer reflection on the ring.
     Material change: present, the passing halo brightens the etched track.
     Secondary motion: present, the breaks travel back through the fading fibres.
@@ -177,7 +177,7 @@
       { id: 'lap', sym: 'T', label: 'Lap time', min: 1200, max: 4800, step: 100, value: 2200, unit: ' ms',
         does: 'Sets the time for one turn on both rings.', cause: 'Shorten it to see how far a fast object travels during the same task.' },
       { id: 'arc', sym: 'A', label: 'Trail arc', min: 60, max: 270, step: 5, value: 180, unit: '°',
-        does: 'Sets how much of the last turn stays lit.', cause: 'A longer tail keeps the holes visible for longer without changing the speed.' },
+        does: 'Sets how much of the last turn stays lit.', cause: 'A longer tail keeps the skipped stretches visible for longer without changing the speed.' },
       { id: 'block', sym: 'B', label: 'Task length', min: 5, max: 250, step: 5, value: 100, unit: ' ms',
         does: 'Sets how long each burst tries to hold the main thread.', cause: 'Turn on Busy main thread to try it. Longer tasks delay input as well as drawing.' },
       { id: 'rest', sym: 'G', label: 'Rest between tasks', min: 150, max: 1000, step: 10, value: 320, unit: ' ms',
@@ -358,14 +358,33 @@
       c.drawImage(wake, 0, 0, side, side);
       c.save();
       c.translate(side/2, side/2);
-      c.globalCompositeOperation = 'destination-out';
-      c.fillStyle = '#000';
+      // Fade the skipped arc out with soft ends, then mark it with the same amber as
+      // the spikes in the graph, so it reads as a missed stretch and not a broken trail.
       for (const [start, end] of gaps) {
+        const arc = end-start;
+        if (arc <= .01) continue;
+        const soft = Math.min(.16, arc*.3)/tau, turn = arc/tau;
+        const fade = c.createConicGradient(-end, 0, 0);
+        for (const [u, a] of [[0,0], [soft*.5,.5], [soft,1], [turn-soft,1], [turn-soft*.5,.5], [turn,0]]) {
+          fade.addColorStop(u, ink('0,0,0', a));
+        }
+        c.globalCompositeOperation = 'destination-out';
+        c.fillStyle = fade;
         c.beginPath();
         c.moveTo(0, 0);
         c.arc(0, 0, side/2, -end, -start);
         c.closePath();
         c.fill();
+        c.globalCompositeOperation = 'lighter';
+        const age = Math.max(0, 1-end/(tau*P.arc/360));
+        const power = .35+.65*age, inset = Math.min(.09, arc*.2);
+        c.lineCap = 'round';
+        c.setLineDash([R*.001, R*.062]);
+        circle(c, 0, 0, R, -end+inset, -start-inset);
+        stroke(c, ink('255,145,36', .3*power), R*.075);
+        stroke(c, ink('255,196,120', power), R*.026);
+        c.setLineDash([]);
+        c.lineCap = 'butt';
       }
       c.globalCompositeOperation = 'source-over';
       paintLens(c);
@@ -440,10 +459,10 @@
     }
     // The home card is a simulation. The transform runs on its own WAAPI clock.
     // Sample that clock for the paused left animation, holding ten 60 Hz intervals
-    // every 33. Build the pretend trace from the same schedule, including pre-roll.
+    // every 66 (half a lap), so only one skipped arc shows at a time. Build the pretend trace from the same schedule, including pre-roll.
     const tick = 1000/60;
     function simulate(t) {
-      const cycle = Math.floor(t/(33*tick))*33*tick;
+      const every = 66, cycle = Math.floor(t/(every*tick))*every*tick;
       const held = t-cycle < 10*tick;
       const lt = held ? cycle : t;
       animations[0].currentTime = lt;
@@ -452,7 +471,7 @@
       clock = lt;
       const latest = Math.floor(lt/tick + .000001);
       for (let i = latest-181; i <= latest; i++) {
-        const slot = (i%33+33)%33;
+        const slot = (i%every+every)%every;
         if (slot > 0 && slot < 10) continue;
         const dt = slot === 10 ? 10*tick : tick;
         const at = i*tick;
