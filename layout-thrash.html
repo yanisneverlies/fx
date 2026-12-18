@@ -1,0 +1,602 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Layout thrash – fx – Yanis</title>
+  <meta name="description" content="Time the same wave of light two ways. Read each height after you change it, then group the reads and watch the cost per frame." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
+  <style>
+    #demo { cursor: crosshair; touch-action: none; }
+    #light, #strands { position: absolute; inset: 0; pointer-events: none; }
+    #strands {
+      inset-inline: 3%;
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      contain: strict;
+      --tip: #9cfff9;
+      --beam: 53, 201, 255;
+    }
+    #strands.warm { --tip: #ffe0a5; --beam: 255, 103, 45; }
+    #strands i {
+      flex: none;
+      position: relative;
+      width: var(--thread);
+      background: linear-gradient(
+        white, var(--tip) 2px, rgba(var(--beam), .93) 9%,
+        rgba(var(--beam), .39) 30%, rgba(var(--beam), .16) 55%,
+        rgba(var(--beam), .51) 83%, var(--tip) calc(100% - 2px), white
+      );
+    }
+    #strands i:nth-child(4n) { opacity: .62; }
+    #strands i:nth-child(7n) { opacity: .84; }
+    #meter {
+      position: absolute;
+      inset: auto 3.5% 4% 3.5%;
+      height: 13%;
+      display: flex;
+      align-items: center;
+      gap: 4%;
+      font-size: clamp(10px, 1.65vw, 13px);
+      font-variant-numeric: tabular-nums;
+      color: #dde3ee;
+      pointer-events: none;
+    }
+    #order { color: #77ebff; font-weight: 500; }
+    #strands.warm + #meter #order { color: #ffad76; }
+    #meter:not(.preview) > div { flex: none; width: 15ch; }
+    #cost { display: block; white-space: nowrap; margin-top: 2px; }
+    #trace { min-width: 0; flex: 1; }
+    #meter.preview { height: auto; font-size: 11px; }
+    #meter.preview #cost { display: inline; color: #a5aaba; }
+    #meter.preview #trace { display: none; }
+    #hint {
+      position: absolute;
+      top: 12px;
+      right: 14px;
+      font-size: 11px;
+      color: #acb5c3;
+      pointer-events: none;
+    }
+  </style>
+</head>
+
+<body>
+  <main class="fx-shell fx-page">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 41 · Web motion</p>
+    <h1 class="fx-title">Layout thrash</h1>
+    <p class="fx-def">Change a&nbsp;bar’s height, then ask the browser how tall it is. Do that for every bar in a&nbsp;list and the browser can end up working out the layout hundreds of times before it shows you a&nbsp;single frame.</p>
+
+    <div class="fx-demo" id="demo">
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <canvas id="light" aria-hidden="true"></canvas>
+      <div id="strands" role="img" aria-label="A wave of vertical threads. Drag across them to pull the wave up or down."></div>
+      <div id="meter">
+        <div><span id="order">Batched loop</span> <span id="cost"></span></div>
+        <canvas id="trace" aria-label="Time spent in the read and write loop per frame. The dashed line marks the whole frame budget at 60 Hz."></canvas>
+      </div>
+      <p id="hint">Drag to bend the wave</p>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="effect" aria-pressed="false">Interleave reads and writes</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section" id="cooking">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Measure the whole row first.</strong> Watch the blue trace with 144&nbsp;bars. Each bar gets one read and two style changes. The last read finishes before the first height changes.</p><button class="fx-try" type="button" data-preset="row">Show me</button></li>
+            <li><p><strong class="lead">Test the longest list.</strong> Try 256&nbsp;bars. Switch on <strong>Interleave reads and writes</strong>, then switch it off. Watch the newest point on the right. How much of the frame do you get&nbsp;back?</p><button class="fx-try" type="button" data-preset="long">Show me</button></li>
+            <li><p><strong class="lead">Skip a&nbsp;read if you know the answer.</strong> Here we choose the heights ourselves. In a&nbsp;real visualiser you could draw the wave without asking the browser for a&nbsp;single height.</p></li>
+          </ol>
+        </div>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Checking each change straight away.</strong> Same 144&nbsp;bars. This time the browser has to give you a&nbsp;fresh height before you’ll let it move on to the next bar. Look for the rise in&nbsp;orange.</p><button class="fx-try" type="button" data-preset="each">Show me</button></li>
+            <li><p><strong class="lead">Slowing the wave to hide skips.</strong> At a&nbsp;quarter speed the gaps between poses shrink. You still ask for 256&nbsp;fresh heights per frame. Check the clock.</p><button class="fx-try" type="button" data-preset="slow">Show me</button></li>
+            <li><p><strong class="lead">Testing with just 16&nbsp;items.</strong> The orange wave can look smooth here. Leave the order alone and slide the count up until the trace reaches the dashed line, or you run out of&nbsp;bars.</p><button class="fx-try" type="button" data-preset="few">Show me</button></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section" id="how">
+      <h2 class="fx-h">What’s going on</h2>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+          <p>You can give the browser a&nbsp;whole list of changes before it works out where everything goes. That calculation is called <strong>layout</strong>.</p>
+          <p>Now change one height and read it back with <code>offsetHeight</code>. The old answer is out of date. JavaScript has to wait while the browser works out the new one. That’s <strong>forced synchronous layout</strong>. Keep alternating changes and questions and you get layout thrash.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Which questions cost you?</h3>
+          <p>Look for writes to <code>height</code>, <code>width</code>, <code>padding</code> or <code>margin</code>. Adding a&nbsp;row or changing a&nbsp;class can move things too. Now look for the next read.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq is-text"><p><strong>Size and position.</strong> <code>offsetWidth</code>, <code>offsetHeight</code>, <code>offsetTop</code> and <code>offsetLeft</code> ask about the box. <code>getBoundingClientRect()</code> gives you its bounds in the viewport, including transforms.</p></div>
+            <div class="fx-eq is-text"><p><strong>Room inside.</strong> <code>clientWidth</code> and <code>clientHeight</code> measure the inside. <code>scrollWidth</code> and <code>scrollHeight</code> include content you have to scroll to&nbsp;see.</p></div>
+            <div class="fx-eq is-text"><p><strong>Style.</strong> Reading <code>getComputedStyle(el).width</code> can force layout too. The exact list of properties varies by browser and element.</p></div>
+          </div>
+          <p>With an&nbsp;up-to-date layout, the browser can reuse its answer. To find the expensive calls, record a&nbsp;few seconds in Chrome’s Performance panel and open <strong>Forced reflow</strong>. Follow the read back to the write that made the answer stale.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Which height do you need?</h3>
+          <p>For the old heights, read the whole list, then write the whole list. For the new heights, swap those two passes. The first read can still force layout, but there’s no new change between reads.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq is-code"><pre>// Interleaved. Reads the new heights.
+for (const bar of bars) {
+  move(bar);
+  measure(bar);
+}
+
+// Batched. Reads the old heights.
+for (const bar of bars) measure(bar);
+for (const bar of bars) move(bar);</pre></div>
+          </div>
+          <p><strong>Once per frame.</strong> Save the latest pointer position. In one <code>requestAnimationFrame</code> callback, gather the sizes you need, then apply the changes. Both loops here already run in that callback. It schedules the work before repaint. It can’t fix the order inside.</p>
+          <p><strong>When a&nbsp;box changes size.</strong> Use <code>ResizeObserver</code> and take the size from the entry it gives you. This page watches the demo box to size the canvases. Resizing the box itself in response can start another round of&nbsp;callbacks.</p>
+          <p><strong>When a&nbsp;list changes order.</strong> Measure every row’s first position. Reorder the list and measure every last position. Invert the move with a&nbsp;transform, then play it back to zero. That’s <strong>FLIP</strong>. A&nbsp;row that moved down 40&nbsp;px starts with <code>translateY(-40px)</code>. You pay for the new layout up front and animate the offset.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">How much time is left?</h3>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">B = \frac{1000}{f}</div><p>At 60&nbsp;Hz you have 16.7&nbsp;ms between refreshes. At 120&nbsp;Hz you have 8.3&nbsp;ms. That includes painting the result.</p></div>
+            <div class="fx-eq"><div class="tex-d">T = t_{\rm end} - t_{\rm start}</div><p>Time the loop with <code>performance.now()</code>. Both orders do <span class="tex">\knob{count}{N}</span> reads and <span class="tex">2\knob{count}{N}</span> style writes. Interleaving gives the browser up to <span class="tex">\knob{count}{N}</span> separate reasons to run layout inside the loop.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">B-T</div><p>What’s left for <strong>everything else</strong>. A&nbsp;loop above the line uses up the entire 60&nbsp;Hz budget. Below it you can still miss a&nbsp;frame.</p></div>
+          </div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p>Two waves trace the edges of a&nbsp;ribbon. Each vertical thread is a&nbsp;real element in a&nbsp;flex row. Its centre sits halfway between the waves. Where they cross, the thread shrinks to a&nbsp;point of&nbsp;light.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">x_i=\frac{i+1/2}{\knob{count}{N}}</div><p>Sample the waves at the centre of each slot. Start counting from zero.</p></div>
+            <div class="fx-eq"><div class="tex-d">\Delta t=\knob{speed}{s}\,\min(\Delta t_{\rm frame},0.05)</div><p>Cap elapsed time at 50&nbsp;ms, then apply the speed. Mix sine waves at different speeds. Drag to pull nearby threads and send a&nbsp;ripple out along the row.</p></div>
+            <div class="fx-eq"><div class="tex-d">h_i=|a_i-b_i|+3</div><p>Give each thread the gap between its tips plus 3&nbsp;px so you can still see it at a&nbsp;crossing. The shape is drawn for effect. The timing is measured.</p></div>
+          </div>
+          <p>The timer covers the writes to <code>height</code> and <code>top</code> and the reads of <code>offsetHeight</code>. The reads return whole pixels. We save them separately so neither order changes the wave. The timer leaves out the wave maths, the glow, painting and any layout the browser can put off until later.</p>
+          <dl class="fx-where">
+            <div><dt class="tex">a_i,b_i</dt><dd>Vertical positions of the two edges in CSS pixels.</dd></div>
+            <div><dt class="tex">f,B</dt><dd>Refresh rate in hertz and time per frame in milliseconds. The dashed line stays at 60&nbsp;Hz on every display.</dd></div>
+            <div><dt class="tex">T</dt><dd>One point per frame, newest on the right. The plot tops out at 30&nbsp;ms. The number averages up to 12&nbsp;frames at the current setting, including any peaks above the plot. The gallery thumbnail simulates the skips and shows no timings.</dd></div>
+            <div><dt>Knobs</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="count">N items</button><button class="fx-var" type="button" data-knob="speed">s speed</button></dd></div>
+          </dl>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fx-section" id="sources">
+      <h2 class="fx-h">Sources</h2>
+      <ol class="fx-refs">
+        <li><a href="https://web.dev/articles/avoid-large-complex-layouts-and-layout-thrashing" target="_blank" rel="noopener">Avoid large, complex layouts and layout thrashing</a><span class="fx-src-host">web.dev, updated 2025</span><p>Why measuring after a&nbsp;change can stall the loop and how to group reads.</p></li>
+        <li><a href="https://gist.github.com/paulirish/5d52fb081b3570c81e3a" target="_blank" rel="noopener">What forces layout / reflow</a><span class="fx-src-host">Paul Irish</span><p>A&nbsp;browser implementation checklist of geometry reads and the cases where computed style can force layout.</p></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/offsetHeight" target="_blank" rel="noopener">HTMLElement.offsetHeight</a><span class="fx-src-host">MDN</span><p>Which parts of the box count towards the integer height.</p></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame" target="_blank" rel="noopener">requestAnimationFrame()</a><span class="fx-src-host">MDN</span><p>When the callback runs and how its timestamp relates to the display.</p></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/ResizeObserver" target="_blank" rel="noopener">ResizeObserver</a><span class="fx-src-host">MDN</span><p>Receiving new box sizes and avoiding resize loops.</p></li>
+        <li><a href="https://aerotwist.com/blog/flip-your-animations/" target="_blank" rel="noopener">FLIP Your Animations</a><span class="fx-src-host">Paul Lewis</span><p>How to turn two sets of positions into a&nbsp;transform animation.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    Anticipation: absent on purpose, the thread under your finger responds immediately.
+    Attack and recovery: present, the pull catches quickly and releases slowly with a travelling rebound.
+    Z axis: present, the nearer fold opens up and catches a brighter rim as it rolls forward.
+    Material change: present, the pointer stretches the threads and concentrates light at their tips.
+    Secondary motion: present, a pluck sends a short train of smaller ripples along the ribbon.
+    Falloff: present, distant threads catch the ripple later and move less.
+    Size: n/a, all threads are samples of the same sheet.
+    Alive: present, waves with drifting phases mix afresh each frame with the last plucks.
+    Impact: present, a press flares the tips locally, keeping the graph still.
+  --> */
+  (() => {
+    const KNOBS = [
+      { id: 'count', sym: 'N', label: 'Item count', min: 16, max: 320, step: 16, value: 144, unit: '',
+        does: 'Adds real elements to the row.', cause: 'Double the count and you double the reads. Each layout can also have more neighbours to place.' },
+      { id: 'speed', sym: 's', label: 'Wave speed', min: 0.25, max: 2, step: 0.05, value: 1, unit: '×',
+        does: 'Sets how fast the folds travel.', cause: 'Faster motion makes a missed frame easier to see. The number of reads per frame stays the same.' }
+    ];
+    const PRESETS = {
+      row:  { good: true, label: 'Read first', knobs: { count: 144 }, interleave: false },
+      long: { good: true, label: 'Long row', knobs: { count: 256 }, interleave: false },
+      each: { good: false, label: 'One at a time', knobs: { count: 144 }, interleave: true },
+      slow: { good: false, label: 'Slow wave', knobs: { count: 256, speed: 0.25 }, interleave: true },
+      few:  { good: false, label: 'Short row', knobs: { count: 16 }, interleave: true }
+    };
+    const $ = id => document.getElementById(id);
+    const demo = $('demo'), strands = $('strands'), showing = $('showing');
+    const playBtn = $('play'), effectBtn = $('effect'), hint = $('hint');
+    const embed = document.documentElement.classList.contains('fx-embed');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const P = {};
+    let playing = !reduced.matches, interleave = false, preset = null;
+    let W = 0, H = 0, DPR = 1, time = 0, phase = 0;
+    const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+    for (const k of KNOBS) {
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.dataset.knob = k.id;
+      row.innerHTML = `<span>${k.label} <i class="fx-sym">${k.sym}</i></span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}"><small class="fx-knob-why"><b>${k.does}</b> ${k.cause}</small>`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      k.set = value => {
+        input.value = value;
+        P[k.id] = +input.value;
+        out.textContent = P[k.id] + k.unit;
+      };
+      input.addEventListener('input', () => {
+        k.set(input.value);
+        clearPreset();
+        refresh();
+      });
+      k.set(k.value);
+      $('knobs').append(row);
+    }
+    const count = KNOBS.find(k => k.id === 'count');
+    const trials = document.querySelectorAll('.fx-try');
+    function clearPreset() {
+      preset = null;
+      showing.textContent = '';
+      showing.className = 'fx-showing';
+      trials.forEach(b => b.setAttribute('aria-pressed', 'false'));
+      hint.hidden = embed;
+    }
+    function reset(id = null) {
+      clearPreset();
+      const pr = PRESETS[id];
+      for (const k of KNOBS) k.set(pr?.knobs[k.id] ?? k.value);
+      interleave = pr?.interleave ?? false;
+      if (pr) {
+        preset = id;
+        hint.hidden = true;
+        showing.textContent = pr.label;
+        showing.className = 'fx-showing is-on ' + (pr.good ? 'is-good' : 'is-bad');
+      }
+      refresh();
+    }
+    trials.forEach(btn => btn.addEventListener('click', () => {
+      const id = btn.dataset.preset;
+      reset(id === preset ? null : id);
+      btn.setAttribute('aria-pressed', String(id === preset));
+      window.fxReveal && window.fxReveal(demo);
+    }));
+    $('reset').onclick = () => reset();
+    effectBtn.onclick = () => {
+      clearPreset();
+      interleave = !interleave;
+      refresh();
+    };
+    function setOrder() {
+      strands.classList.toggle('warm', interleave);
+      $('order').textContent = (interleave ? 'Interleaved' : 'Batched') + (embed ? '' : ' loop');
+      effectBtn.setAttribute('aria-pressed', String(interleave));
+    }
+    function refresh() {
+      setOrder();
+      recent.length = 0;
+      if (!embed) $('cost').textContent = playing ? 'Timing…' : 'Paused';
+      if (bars.length !== P.count) build();
+      if (!playing) draw(false);
+    }
+
+    // A flex row makes height real layout work. Canvas 2D only supplies soft light and the trace.
+    const bars = [];
+    function build() {
+      const n = embed ? 64 : P.count;
+      const fragment = document.createDocumentFragment();
+      bars.length = 0;
+      for (let i = 0; i < n; i++) {
+        const node = document.createElement('i');
+        fragment.append(node);
+        const x = (i + 0.5) / n;
+        bars.push({ node, x, taper: Math.sin(Math.PI * x) ** 0.52, measured: 0 });
+      }
+      strands.replaceChildren(fragment);
+      thickness();
+    }
+    function thickness() {
+      const pitch = 0.94 * W / bars.length;
+      strands.style.setProperty('--thread', clamp(pitch * 0.36, 1, 2.5) + 'px');
+    }
+    let pointer = null, pull = 0, focus = 0.5, targetY = 0;
+    const pulses = [];
+    function advance(dt) {
+      time += dt;
+      phase += 2.48 * dt * P.speed;
+      pull += ((pointer ? 1 : 0) - pull) * (1 - Math.exp(-dt * (pointer ? 25 : 5)));
+      if (pointer) {
+        focus += (pointer.x - focus) * (1 - Math.exp(-dt * 30));
+        targetY += (pointer.y - targetY) * (1 - Math.exp(-dt * 22));
+      }
+      if (pulses.length && time - pulses[0].t > 1.5) pulses.shift();
+    }
+    function pose(bar) {
+      const { x, taper } = bar;
+      const u = 10.7*x - phase + 0.54*Math.sin(6.28*x + 0.67*phase) + 0.35;
+      const drift = 0.044*Math.cos(6*x + 0.49*phase);
+      const depth = 0.5 + 0.5*Math.cos(u + 0.71*phase);
+      const front = 0.29*Math.sin(u) + 0.075*Math.sin(2*u + 0.4*phase) + drift;
+      const back = 0.19*Math.sin(u + 2.35 + 0.88*Math.sin(7*x + 0.61*phase))
+                 + 0.066*Math.cos(2.53*u + 0.62*phase + 0.3) + drift;
+      let wave = 0, flare = 0;
+      for (const p of pulses) {
+        const d = Math.abs(x - p.x), age = time - p.t - 0.86*d;
+        if (age < 0) continue;
+        const energy = Math.exp(-4.8*age - 3.2*d);
+        wave += p.dir * 0.14*Math.sin(20*age)*energy;
+        flare += energy;
+      }
+      const touch = pull * Math.exp(-58*(x-focus)**2);
+      const mid = embed ? 0.48 : 0.427;
+      const scale = embed ? 1.04 : 0.91;
+      const bend = touch * (targetY - (front + back)*0.5) * 0.83 + wave;
+      const spread = taper * scale * (0.9 + 0.12*depth + 0.14*touch);
+      const a = H * (mid + clamp(front*spread + bend, -0.4, 0.38));
+      const b = H * (mid + clamp(back*spread + bend, -0.4, 0.38));
+      bar.a = a;
+      bar.b = b;
+      bar.brightness = (0.48 + 0.52*depth + touch + flare) * taper;
+      bar.height = (Math.abs(a - b) + 3).toFixed(3) + 'px';
+      bar.top = ((a + b - H) * 0.5).toFixed(3) + 'px';
+    }
+    function move(bar) {
+      bar.node.style.height = bar.height;
+      bar.node.style.top = bar.top;
+    }
+    function measure(bar) {
+      // The same flex item's used height depends on the height we just dirtied.
+      // Even when offsetHeight rounds to the same integer, a changed box needs resolving.
+      bar.measured = bar.node.offsetHeight;
+    }
+    function runLoop() {
+      const start = performance.now();
+      if (interleave) {
+        for (const bar of bars) {
+          move(bar);
+          measure(bar);
+        }
+      } else {
+        for (const bar of bars) measure(bar);
+        for (const bar of bars) move(bar);
+      }
+      return performance.now() - start;
+    }
+
+    // Stamp a pair of cached radial gradients behind each thread on a small buffer.
+    const light = $('light'), ctx = light.getContext('2d', { alpha: false });
+    function halo(rgb, core) {
+      const tile = document.createElement('canvas');
+      tile.width = tile.height = 96;
+      const g = tile.getContext('2d');
+      const ramp = g.createRadialGradient(48, 48, 0, 48, 48, 48);
+      ramp.addColorStop(0, core);
+      ramp.addColorStop(0.085, 'rgba(' + rgb + ',.64)');
+      ramp.addColorStop(0.25, 'rgba(' + rgb + ',.26)');
+      ramp.addColorStop(0.56, 'rgba(' + rgb + ',.066)');
+      ramp.addColorStop(1, 'rgba(' + rgb + ',0)');
+      g.fillStyle = ramp;
+      g.fillRect(0, 0, 96, 96);
+      return tile;
+    }
+    const cool = halo('15,132,255', '#8cffff'), warm = halo('255,65,12', '#ffdf96');
+    function illuminate() {
+      ctx.setTransform(light.width/W, 0, 0, light.height/H, 0, 0);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#06090f';
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'lighter';
+      const tile = interleave ? warm : cool;
+      const r = 0.18*H, gain = Math.min(0.9, 27/bars.length);
+      for (const bar of bars) {
+        const x = (0.03 + 0.94*bar.x)*W;
+        const k = gain * bar.brightness;
+        ctx.globalAlpha = Math.min(1, k);
+        ctx.drawImage(tile, x-r, bar.a-r, 2*r, 2*r);
+        ctx.globalAlpha = Math.min(1, 0.66*k);
+        ctx.drawImage(tile, x-r, bar.b-r, 2*r, 2*r);
+      }
+    }
+
+    const trace = $('trace'), plot = trace.getContext('2d');
+    const history = [], recent = [];
+    const ink = warm => warm ? '#ff995e' : '#64e6ff';
+    function chart() {
+      const w = trace.width / DPR, h = trace.height / DPR;
+      plot.setTransform(DPR, 0, 0, DPR, 0, 0);
+      plot.clearRect(0, 0, w, h);
+      const left = 45, right = w - 4, base = h - 4;
+      const y = ms => base - (base - 3)*Math.min(1, ms/30);
+      const budget = y(1000/60);
+      plot.strokeStyle = '#ffffff20';
+      plot.beginPath();
+      plot.moveTo(left, base); plot.lineTo(right, base); plot.stroke();
+      plot.setLineDash([3, 4]);
+      plot.strokeStyle = '#ffffff50';
+      plot.beginPath();
+      plot.moveTo(left, budget); plot.lineTo(right, budget); plot.stroke();
+      plot.setLineDash([]);
+      plot.font = '10px Inter, system-ui, sans-serif';
+      plot.fillStyle = '#abb2bf';
+      plot.fillText('16.7 ms', 0, budget + 3);
+      const dx = (right - left)/119;
+      plot.lineWidth = 1.4;
+      plot.lineJoin = 'round';
+      for (let i = 0; i < history.length; i++) {
+        const p = history[i];
+        const x = right - (history.length-1-i)*dx;
+        if (!i || p.warm !== history[i-1].warm) {
+          plot.beginPath();
+          plot.strokeStyle = ink(p.warm);
+          if (i) plot.moveTo(x-dx, y(history[i-1].ms));
+          else plot.moveTo(x, y(p.ms));
+        }
+        plot.lineTo(x, y(p.ms));
+        if (p.warm !== history[i+1]?.warm) plot.stroke();
+      }
+      if (!history.length) return;
+      const end = history.at(-1);
+      plot.fillStyle = ink(end.warm);
+      plot.beginPath(); plot.arc(right, y(end.ms), 2.6, 0, Math.PI*2); plot.fill();
+    }
+    function sample(ms) {
+      history.push({ ms, warm: interleave });
+      if (history.length > 120) history.shift();
+      recent.push(ms);
+      if (recent.length > 12) recent.shift();
+      const mean = recent.reduce((sum, v) => sum+v, 0)/recent.length;
+      const label = mean.toFixed(2) + ' ms/frame';
+      if ($('cost').textContent !== label) $('cost').textContent = label;
+      chart();
+    }
+    function draw(measuring) {
+      if (!W || !H) return;
+      for (const bar of bars) pose(bar);
+      if (measuring) sample(runLoop());
+      else for (const bar of bars) move(bar);
+      illuminate();
+    }
+    function resize(width, height) {
+      const ratio = Math.min(2, window.devicePixelRatio || 1);
+      if (!width || !height || (width === W && height === H && DPR === ratio)) return;
+      W = width; H = height; DPR = ratio;
+      light.width = Math.round(W * 0.55);
+      light.height = Math.round(H * 0.55);
+      thickness();
+      if (!embed) {
+        const rect = trace.getBoundingClientRect();
+        trace.width = Math.round(rect.width * DPR);
+        trace.height = Math.round(rect.height * DPR);
+        chart();
+      }
+      draw(false);
+    }
+
+    function point(e) {
+      const rect = demo.getBoundingClientRect();
+      const x = clamp(((e.clientX - rect.left)/W - 0.03)/0.94, 0, 1);
+      const y = clamp((e.clientY - rect.top)/H - (embed ? 0.48 : 0.427), -0.32, 0.32);
+      if (!pointer) { focus = x; targetY = y; }
+      pointer = { x, y };
+      if (!playing) {
+        focus = x; targetY = y; pull = 1;
+        draw(false);
+      }
+    }
+    demo.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0) return;
+      demo.setPointerCapture(e.pointerId);
+      point(e);
+      if (playing) {
+        if (pulses.length >= 4) pulses.shift();
+        pulses.push({ t: time, x: pointer.x, dir: pointer.y < 0 ? -1 : 1 });
+      }
+    });
+    demo.addEventListener('pointermove', e => { if (e.isPrimary) point(e); });
+    function release() {
+      pointer = null;
+      if (!playing) { pull = 0; draw(false); }
+    }
+    for (const type of ['pointerleave', 'pointercancel', 'pointerup']) demo.addEventListener(type, release);
+
+    let raf = 0, last = null, held = 0;
+    function protect() {
+      clearPreset();
+      hint.hidden = true;
+      if (P.count > count.min) {
+        count.set(Math.max(count.min, Math.floor(P.count / (2*count.step))*count.step));
+        build();
+        draw(false);
+        recent.length = 0;
+        $('cost').textContent = 'Timing…';
+        showing.textContent = 'Frame over 200 ms. Reduced to ' + P.count + ' items.';
+      } else {
+        playing = false;
+        sync();
+        showing.textContent = 'Frame over 200 ms at 16 items. Paused.';
+      }
+      showing.className = 'fx-showing is-on is-bad';
+    }
+    function frame(now) {
+      const start = performance.now();
+      const elapsed = last === null ? 0 : now - last;
+      last = now;
+      const dt = clamp(elapsed / 1000, 0, 0.05);
+      advance(dt);
+      if (DPR !== Math.min(2, window.devicePixelRatio || 1)) resize(W, H);
+      if (embed) {
+        // Simulated comparison only. Hold poses in the warm phase, never read
+        // layout in a loop or stall the gallery's shared main thread.
+        const warmPhase = (time + 2.55) % 5.6 >= 3.3;
+        const changed = warmPhase !== interleave;
+        if (changed) { interleave = warmPhase; setOrder(); }
+        held += dt;
+        if (!interleave || changed || held >= 0.12) {
+          draw(false);
+          held = 0;
+        }
+      } else if (elapsed > 0) {
+        // Judge only our own work. A long gap between frames can come from page
+        // load or another tab, and dt is already capped.
+        draw(true);
+        if (performance.now() - start > 200) {
+          last = null;
+          protect();
+        }
+      }
+      if (playing && !document.hidden) raf = requestAnimationFrame(frame);
+    }
+    function sync() {
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed', String(playing));
+      cancelAnimationFrame(raf);
+      last = null;
+      if (playing && !document.hidden) raf = requestAnimationFrame(frame);
+    }
+    playBtn.onclick = () => { playing = !playing; sync(); };
+    document.addEventListener('visibilitychange', sync);
+    reduced.addEventListener('change', () => {
+      if (reduced.matches) { playing = false; sync(); }
+    });
+    if (embed) {
+      $('meter').classList.add('preview');
+      setOrder();
+      hint.hidden = true;
+      $('cost').textContent = '· simulated';
+      window.addEventListener('message', e => {
+        if (e.source !== parent) return;
+        if (e.data?.fx === 'pause') playing = false;
+        else if (e.data?.fx === 'play') playing = true;
+        else return;
+        sync();
+      });
+    } else $('cost').textContent = playing ? 'Timing…' : 'Paused';
+    build();
+    new ResizeObserver(([entry]) => resize(entry.contentRect.width, entry.contentRect.height)).observe(demo);
+    const rect = demo.getBoundingClientRect();
+    resize(rect.width, rect.height);
+    sync();
+  })();
+  </script>
+</body>
+
+</html>
