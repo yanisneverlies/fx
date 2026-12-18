@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Specular highlights – fx – Yanis</title>
+  <meta name="description" content="Drag a light across a glossy surface. Compare Phong, Blinn-Phong and GGX as the highlight spreads and softens." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
+  <style>
+    #gl { cursor: grab; touch-action: none; outline-offset: -4px; }
+    #gl:active { cursor: grabbing; }
+    #gl:focus-visible { outline: 2px solid #b1d5ff; }
+  </style>
+</head>
+
+<body>
+  <main class="fx-shell fx-page">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 27 · Light</p>
+    <h1 class="fx-title">Specular highlights</h1>
+    <p class="fx-def">A&nbsp;specular highlight is the bright patch where a&nbsp;surface reflects a&nbsp;light towards your eyes. Under the same light, a&nbsp;polished surface gives you a&nbsp;sharp reflection and a&nbsp;rough one gives you a&nbsp;soft blur.</p>
+
+    <div class="fx-demo" id="demo">
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <canvas id="gl" tabindex="0" role="application" aria-label="Move the light over the sculpture with the arrow keys. Press Space to pause or play."></canvas>
+      <p class="fx-demo-note">Drag or use the arrow keys to move the light.</p>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="effect" aria-pressed="true">Effect on</button>
+      <button class="fx-button" type="button" id="sweep" aria-pressed="true">Sweep roughness</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+    <div class="fx-buttons" role="group" aria-label="Shape">
+      <button class="fx-button" type="button" data-shape="twist" aria-pressed="true">Twist</button>
+      <button class="fx-button" type="button" data-shape="sphere" aria-pressed="false">Sphere</button>
+      <button class="fx-button" type="button" data-shape="ripple" aria-pressed="false">Ripple</button>
+    </div>
+    <div class="fx-buttons" role="group" aria-label="Reflection model">
+      <button class="fx-button" type="button" data-model="ggx" aria-pressed="true">GGX</button>
+      <button class="fx-button" type="button" data-model="phong" aria-pressed="false">Phong</button>
+      <button class="fx-button" type="button" data-model="blinn" aria-pressed="false">Blinn-Phong</button>
+    </div>
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section" id="cooking">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Let the curve draw the highlight.</strong> Try GGX at 0.35 on the twist. Follow the blue patch from a&nbsp;broad face into a&nbsp;tight bend. The same light turns from a&nbsp;pool into a&nbsp;thread.</p><button class="fx-try" type="button" data-preset="bend">Show me</button></li>
+            <li><p><strong class="lead">Soften a&nbsp;polished finish.</strong> Keep the light fixed on the sphere. As roughness goes from 0.19 to&nbsp;0.51, watch the centre dim and the blue spread out around&nbsp;it.</p><button class="fx-try" type="button" data-preset="satin">Show me</button></li>
+            <li><p><strong class="lead">Match the widths by eye.</strong> Start with 32 for Phong and 128 for Blinn-Phong. Watch the sphere as the two take turns. The patch stays about the same size.</p><button class="fx-try" type="button" data-preset="match">Show me</button></li>
+          </ol>
+        </div>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Losing the folds.</strong> At roughness&nbsp;1, the bright streaks on the twist wash together. If those bends matter, bring the roughness back down.</p><button class="fx-try" type="button" data-preset="wash">Show me</button></li>
+            <li><p><strong class="lead">A&nbsp;cut edge on a&nbsp;soft spot.</strong> Set Phong to&nbsp;1 with the light span at 0°. Look for the line where the blue suddenly stops on the sphere.</p><button class="fx-try" type="button" data-preset="cut">Show me</button></li>
+            <li><p><strong class="lead">Copying the exponent.</strong> Give both models 32. Each time Blinn-Phong takes over, the spot swells as if you’d changed the finish.</p><button class="fx-try" type="button" data-preset="copy">Show me</button></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section" id="how">
+      <h2 class="fx-h">What’s going on</h2>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+          <p>Imagine a&nbsp;tiny mirror at each point on the twist. Drag the light. A&nbsp;different set of mirrors now points the light back at you. On a&nbsp;gentle curve, lots of neighbours face nearly the same way, so the highlight stretches. Round a&nbsp;tight bend, their directions change fast and the highlight narrows.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Two ways to find the spot</h3>
+          <p>At one point, draw three arrows of length&nbsp;1. <span class="tex">N</span> points straight out of the surface, <span class="tex">L</span> towards the light and <span class="tex">V</span> towards your eye. Take the dot product of two arrows to see how closely they line up. You get the cosine of the angle between them, exactly&nbsp;1 if they agree.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">R=2(N\cdot L)N-L</div><p>Bounce the incoming ray off the surface. The reflection vector <span class="tex">R</span> tells you where it&nbsp;goes.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">s_P=\max(0,R\cdot V)^{\knob{phong}{n}}</div><p><strong>Phong.</strong> How close is your eye to the reflected ray? Past 90°, the highlight cuts off.</p></div>
+            <div class="fx-eq"><div class="tex-d">H=\frac{L+V}{\lVert L+V\rVert}</div><p>Add the light and eye directions, then divide by the length. This half vector points midway between them.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">s_B=\max(0,N\cdot H)^{\knob{blinn}{m}}</div><p><strong>Blinn-Phong.</strong> How close is the surface normal to the tilt a&nbsp;mirror would need?</p></div>
+          </div>
+          <p>Both use a&nbsp;power to narrow the spot. In these unnormalised formulas, a&nbsp;higher exponent eats away the sides. The peak stays at&nbsp;1. With the light straight overhead, turn your eye by 30° and the half vector turns by just 15°. That’s why Blinn-Phong needs a&nbsp;higher power. Four times the Phong exponent works close to the centre. It’s a&nbsp;rough match at wider angles.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What roughness changes</h3>
+          <p>Zoom in on one mirror and you’d find smaller faces tilted every which way. These are <strong>microfacets</strong>. Only the ones facing <span class="tex">H</span> reflect this light into your eye. <span class="tex">D</span> tells you how much facet area faces that way. <span class="tex">G</span> accounts for neighbours blocking the light or your view. <span class="tex">F</span> is the fraction each face reflects, called <a href="fresnel.html">Fresnel reflectance</a>.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">\alpha=\knob{rough}{r}^2</div><p>Square the roughness slider to get the width parameter.</p></div>
+            <div class="fx-eq is-long"><div class="tex-d">D=\frac{\alpha^2}{\pi(1+(\alpha^2-1)(N\cdot H)^2)^2}</div><p><strong>GGX.</strong> The distribution of facet directions. Its long tail leaves a&nbsp;soft wash of colour well beyond the bright centre.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">f_s=\frac{D\,G\,F}{4(N\cdot L)(N\cdot V)}</div><p><strong>Cook-Torrance.</strong> Put the three parts together to get the specular reflection per unit solid angle. Here we use GGX for <span class="tex">D</span>.</p></div>
+          </div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Where the light goes</h3>
+          <p>As roughness rises, the highlight spreads and dims because the same light is shared over a&nbsp;wider angle. The raw powers above miss that trade. Widen a&nbsp;spot while keeping its peak fixed and you add light.</p>
+          <p>Energy conservation means the diffuse and specular reflections together can’t return more light than arrived. They can return less. The material absorbs some, and this model counts only one bounce. It misses light that bounces between facets before escaping, especially on rough metal.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p>The camera looks straight down the z&nbsp;axis. The shader samples nine directions along one strip of light, then averages them. A&nbsp;span of 0° puts them all in the same direction. Each sample contributes nothing where the light or the eye is behind the surface.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">a^2=\knob{rough}{r}^4+(0.06\,\knob{span}{s}/52)^2+q</div><p>Use <span class="tex">a</span> in place of <span class="tex">\alpha</span> for GGX. The middle term is an art shortcut: it blurs the whole reflection a&nbsp;little more as the strip gets longer. The last term widens tight reflections to stop them sparkling as they move.</p></div>
+            <div class="fx-eq"><div class="tex-d">F=\knob{f0}{F_0}+(1-\knob{f0}{F_0})(1-V\cdot H)^5</div><p>Schlick’s approximation. Start with the face-on reflectance and raise it as the ray skims the facet.</p></div>
+            <div class="fx-eq"><div class="tex-d">S=\knob{power}{I}\,(N\cdot L)\,f_s</div><p><strong>GGX.</strong> Multiply by light strength and the cosine of the incoming angle. The shader uses height-correlated Smith masking and shadowing.</p></div>
+            <div class="fx-eq"><div class="tex-d">S=0.1\,\knob{power}{I}\,s_P\quad\text{or}\quad 0.1\,\knob{power}{I}\,s_B</div><p><strong>Phong or Blinn-Phong.</strong> Use the raw power with a&nbsp;fixed weight of 0.1. That sets a&nbsp;display brightness for comparison. It doesn’t balance the energy.</p></div>
+          </div>
+          <dl class="fx-where">
+            <div><dt class="tex">q</dt><dd>One quarter of the sum of squared changes in the unit normal across a&nbsp;pixel, capped at 0.04. For the classic models this also limits the exponent to <span class="tex">1/(2q)</span> for Phong or <span class="tex">2/q</span> for Blinn-Phong when <span class="tex">q&gt;0</span>.</dd></div>
+            <div><dt>Finish</dt><dd><strong>Sweep roughness</strong> varies <button type="button" class="fx-var" data-knob="rough">r</button> from 0.19 to&nbsp;0.51. Moving that slider holds your value. Moving either exponent selects its model.</dd></div>
+            <div><dt>Colour</dt><dd>The studio lighting is an&nbsp;art model. Tint the reflection blue, add a&nbsp;faint violet fill and darken the back folds by depth. Lift the midtones and compress the brightest values for display. <strong>Effect off</strong> keeps just the matt shading.</dd></div>
+          </dl>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fx-section" id="sources">
+      <h2 class="fx-h">Sources</h2>
+      <ol class="fx-refs">
+        <li><a href="https://www.microsoft.com/en-us/research/wp-content/uploads/1977/01/p192-blinn.pdf" target="_blank" rel="noopener">James F. Blinn, Models of Light Reflection for Computer Synthesized Pictures</a><span class="fx-src-host">SIGGRAPH 1977</span><p>The mirror condition and the cosine power measured from the half vector.</p></li>
+        <li><a href="https://learnopengl.com/Advanced-Lighting/Advanced-Lighting" target="_blank" rel="noopener">Joey de Vries, Advanced Lighting</a><span class="fx-src-host">LearnOpenGL</span><p>The two classic shader formulas, the Phong cutoff and how to compare their exponents.</p></li>
+        <li><a href="https://www.graphics.cornell.edu/~bjw/microfacetbsdf.pdf" target="_blank" rel="noopener">Walter et&nbsp;al., Microfacet Models for Refraction through Rough Surfaces</a><span class="fx-src-host">EGSR 2007</span><p>The GGX distribution, its long tail and the reflection equation.</p></li>
+        <li><a href="https://pbr-book.org/3ed-2018/Reflection_Models/Microfacet_Models" target="_blank" rel="noopener">Pharr, Jakob and Humphreys, Microfacet Models</a><span class="fx-src-host">Physically Based Rendering, 3rd edition</span><p>How neighbouring faces hide each other from the light and the eye.</p></li>
+        <li><a href="https://google.github.io/filament/Filament.md.html" target="_blank" rel="noopener">Guy and Agopian, Physically Based Rendering in Filament</a><span class="fx-src-host">Google</span><p>Squared roughness, Schlick reflectance, Smith visibility and energy lost between facets.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    Anticipation: absent on purpose, a reflection follows the light immediately.
+    Attack and recovery: present, a quick catch on drag and a softer return to drift.
+    Z axis: present, the light swings towards and away from the eye over a 3D mesh.
+    Material change: present, reflection is evaluated on the underlying curved surface.
+    Secondary motion: absent on purpose, particles would confuse the small reflections.
+    Falloff: present, angular distance from the mirror direction softens the light.
+    Size: n/a, one rigid object, no moving masses.
+    Alive: present, a damped light follows the hand or a continuously varying orbit.
+    Impact: n/a, nothing collides.
+  --> */
+  (() => {
+    const KNOBS = [
+      { id: 'rough', sym: 'r', label: 'GGX roughness', min: 0.08, max: 1, step: 0.01, value: 0.35, unit: '',
+        does: 'Spreads the reflection and dims the centre. Drag to stop the sweep.', cause: 'The tilt of the tiny faces varies more on rough surfaces.' },
+      { id: 'f0', sym: 'F₀', label: 'GGX reflectance', min: 0.01, max: 0.25, step: 0.01, value: 0.04, unit: '',
+        does: 'Brightens the reflection without changing its width.', cause: 'How much light bounces back when it hits a face straight on.' },
+      { id: 'phong', sym: 'n', label: 'Phong exponent', min: 1, max: 256, step: 1, value: 32, unit: '',
+        does: 'Selects Phong. Raise it to narrow the spot.', cause: 'A shortcut for how quickly the light fades away from the mirror direction.' },
+      { id: 'blinn', sym: 'm', label: 'Blinn-Phong exponent', min: 1, max: 1024, step: 1, value: 128, unit: '',
+        does: 'Selects Blinn-Phong. Try four times the Phong value.', cause: 'A shortcut for how closely the little mirrors agree on a tilt.' },
+      { id: 'span', sym: 's', label: 'Light span', min: 0, max: 56, step: 1, value: 52, unit: '°',
+        does: 'Stretches the spot along the light. Try 0° for a single direction.', cause: 'The angle a light takes up as seen from the surface.' },
+      { id: 'power', sym: 'I', label: 'Light strength', min: 1, max: 160, step: 1, value: 82, unit: '',
+        does: 'Turns up the blue light. The violet fill stays fixed.', cause: 'How much light falls on the object.' },
+    ];
+    const P = {};
+    const demo = document.getElementById('demo');
+    const embed = document.documentElement.classList.contains('fx-embed');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const playBtn = document.getElementById('play');
+    const effectBtn = document.getElementById('effect');
+    let playing = !reduced.matches, enabled = true, sweep = true;
+    const knobsEl = document.getElementById('knobs');
+    const showing = document.getElementById('showing');
+    let preset = null;
+    for (const k of KNOBS) {
+      P[k.id] = k.value;
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.dataset.knob = k.id;
+      row.innerHTML = `<span>${k.label}${k.sym ? ` <i class="fx-sym">${k.sym}</i>` : ''}</span><output aria-live="off"></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}"><small class="fx-knob-why"><b>${k.does}</b> ${k.cause}</small>`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      const show = () => { P[k.id] = +input.value; out.textContent = (+input.value).toString() + k.unit; };
+      input.addEventListener('input', () => { show(); edit(k.id); }); show();
+      k.input = input; k.show = show;
+      knobsEl.append(row);
+    }
+    const K = Object.fromEntries(KNOBS.map((k) => [k.id, k]));
+    const setKnob = (id, v) => { K[id].input.value = v; K[id].show(); };
+    const sweepBtn = document.getElementById('sweep');
+    const shapes = document.querySelectorAll('[data-shape]');
+    const models = document.querySelectorAll('[data-model]');
+    const PRESETS = {
+      bend: { good: true, label: 'Follow the bend', shape: 'twist', knobs: { rough: .35 } },
+      satin: { good: true, label: 'Polished to satin', shape: 'sphere', sweep: true, fixed: true, knobs: { rough: .19 } },
+      match: { good: true, label: 'Matched widths', shape: 'sphere', alternate: true, fixed: true, knobs: { phong: 32, blinn: 128, span: 0 } },
+      wash: { good: false, label: 'Lost folds', shape: 'twist', knobs: { rough: 1 } },
+      cut: { good: false, label: 'Phong cutoff', shape: 'sphere', model: 'phong', knobs: { phong: 1, span: 0, power: 22 } },
+      copy: { good: false, label: 'Same exponent', shape: 'sphere', alternate: true, fixed: true, knobs: { phong: 32, blinn: 32, span: 0 } },
+    };
+
+    let shape = 'twist', model = 'ggx', waiting = false;
+    // The home card loops, so round each speed there to a whole number of turns in 7.2 s.
+    const turn = 2*Math.PI/7.2, rate = w => embed ? Math.max(1,Math.round(w/turn))*turn : w;
+    let time = 0, phase = 0, target = null, release = 0;
+    let lightX = -.42, lightY = .43;
+    function controls() {
+      for (const b of shapes) b.setAttribute('aria-pressed', String(shape === b.dataset.shape));
+      for (const b of models) b.setAttribute('aria-pressed', String(model === b.dataset.model));
+      sweepBtn.setAttribute('aria-pressed', String(sweep && model === 'ggx'));
+      effectBtn.setAttribute('aria-pressed', String(enabled));
+      effectBtn.textContent = enabled ? 'Effect on' : 'Effect off';
+      const pr = PRESETS[preset];
+      const name = model === 'phong' ? 'Phong ' + P.phong : 'Blinn-Phong ' + P.blinn;
+      showing.textContent = pr ? pr.label + (pr.alternate ? ' · ' + name : '') : '';
+      showing.className = 'fx-showing' + (pr ? ' is-on ' + (pr.good ? 'is-good' : 'is-bad') : '');
+    }
+    function clearPreset() {
+      waiting = false;
+      preset = null;
+      document.querySelectorAll('.fx-try[aria-pressed="true"]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    }
+    function edit(id) {
+      clearPreset();
+      enabled = true;
+      if (id === 'phong' || id === 'blinn') model = id;
+      if (id === 'rough' || id === 'f0') model = 'ggx';
+      if (id === 'rough') sweep = false;
+      controls(); draw();
+    }
+    function reset() {
+      clearPreset();
+      for (const k of KNOBS) setKnob(k.id,k.value);
+      shape = 'twist'; model = 'ggx';
+      enabled = sweep = true;
+      time = phase = release = 0;
+      lightX = -.42; lightY = .43; target = null;
+    }
+    document.querySelectorAll('.fx-try').forEach(btn => btn.addEventListener('click', () => {
+      const id = btn.dataset.preset, pr = PRESETS[id], active = preset === id;
+      reset();
+      if (!active) {
+        preset = id;
+        for (const [key,value] of Object.entries(pr.knobs)) setKnob(key,value);
+        shape = pr.shape;
+        model = pr.alternate ? 'phong' : pr.model || 'ggx';
+        sweep = !!pr.sweep;
+        if (sweep) phase = -Math.PI/2;
+        if (pr.alternate) { lightX = -.16; lightY = .2; }
+        btn.setAttribute('aria-pressed', 'true');
+        playing = waiting = true;
+      }
+      controls(); draw();
+      window.fxReveal(demo);
+      sync();
+    }));
+    document.getElementById('reset').onclick = () => { reset(); controls(); draw(); };
+    effectBtn.onclick = () => { clearPreset(); enabled = !enabled; controls(); draw(); };
+    sweepBtn.onclick = () => {
+      clearPreset();
+      sweep = model !== 'ggx' || !sweep;
+      model = 'ggx'; enabled = true;
+      if (sweep) phase = Math.asin(Math.max(-1,Math.min(1,(P.rough-.35)/.16)));
+      else setKnob('rough', P.rough);
+      controls(); draw();
+    };
+    for (const b of shapes) b.onclick = () => { clearPreset(); shape = b.dataset.shape; controls(); draw(); };
+    for (const b of models) b.onclick = () => {
+      clearPreset(); model = b.dataset.model; enabled = true; controls(); draw();
+    };
+
+    // WebGL2 shades the mesh per pixel and provides screen derivatives for specular antialiasing.
+    const canvas = document.getElementById('gl');
+    const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, depth: true });
+    if (!gl) {
+      demo.querySelector('.fx-demo-note').textContent = 'This demo needs WebGL2.';
+      document.querySelectorAll('.fx-button, .fx-try, .fx-knob input').forEach(el => { el.disabled = true; });
+      return;
+    }
+    const VS = `#version 300 es
+    layout(location=0) in vec3 position;
+    layout(location=1) in vec3 normal;
+    uniform vec2 scale;
+    out vec3 vNormal;
+    out float vDepth;
+    void main() {
+      vNormal = normal;
+      vDepth = position.z;
+      gl_Position = vec4(scale*position.xy, -position.z, 1.);
+    }`;
+    const FS = `#version 300 es
+    precision highp float;
+    in vec3 vNormal;
+    in float vDepth;
+    uniform vec3 light[9];
+    uniform float width2, f0, power, exponent;
+    uniform int mode;
+    uniform bool twist;
+    out vec4 colour;
+    const vec3 V = vec3(0.,0.,1.);
+    float sq(float x) { return x*x; }
+
+    void main() {
+      vec3 N = normalize(vNormal);
+      vec3 dx = dFdx(N), dy = dFdy(N);
+      float q = min(.04, .25*(dot(dx,dx)+dot(dy,dy)));
+      float a2 = width2 + q;
+      float k = min(exponent,(mode == 2 ? .5 : 2.)/max(q,1e-7));
+      float nv = N.z;
+      float gv = sqrt(nv*nv*(1.-a2)+a2);
+      float spec = 0., diffuse = 0.;
+      for (int i=0; i<9; i++) {
+        vec3 L = light[i];
+        float nl = dot(N,L);
+        if (nl <= 0. || nv <= 0.) continue;
+        diffuse += nl;
+        if (mode == 0) continue;
+        if (mode == 2) {
+          vec3 R = reflect(-L,N);
+          spec += .1*pow(clamp(dot(R,V),0.,1.), k);
+          continue;
+        }
+        vec3 H = normalize(L + V);
+        float nh = clamp(dot(N,H),0.,1.);
+        if (mode == 3) {
+          spec += .1*pow(nh,k);
+          continue;
+        }
+        // GGX. Visibility includes the denominator of the Cook-Torrance BRDF.
+        float D = a2/(3.14159265*sq(1.+(a2-1.)*nh*nh));
+        float vis = .5/(nl*gv + nv*sqrt(nl*nl*(1.-a2)+a2));
+        float F = f0+(1.-f0)*pow(max(0.,1.-dot(V,H)),5.);
+        spec += nl*D*vis*F;
+      }
+
+      float fill = max(0.,dot(N,vec3(.54,-.73,.42)));
+      vec3 c = vec3(.0028,.0036,.008) + vec3(.004,.003,.015)*fill;
+      c += vec3(.001,.003,.019)*diffuse*(power/(82.*9.));
+      if (mode != 0) {
+        c += vec3(.114,.405,1.)*spec*(power/9.);
+        c += vec3(.5,.32,1.)*.47*pow(fill,18.);
+      }
+      if (twist) c *= clamp(.63+1.95*vDepth,.12,1.);
+      // Lift the blue and cyan shoulders, then roll each channel off below white.
+      c *= 1.+.7*c/(1.+.35*c);
+      colour = vec4(.99*pow(c/(1.+c),vec3(.56)),1.);
+    }`;
+
+    function shader(type, source) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, source);
+      gl.compileShader(s);
+      return s;
+    }
+    const prog = gl.createProgram();
+    const vert = shader(gl.VERTEX_SHADER, VS), frag = shader(gl.FRAGMENT_SHADER, FS);
+    gl.attachShader(prog, vert); gl.attachShader(prog, frag);
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS))
+      throw new Error(gl.getProgramInfoLog(prog) + gl.getShaderInfoLog(vert) + gl.getShaderInfoLog(frag));
+    gl.useProgram(prog);
+    const U = {};
+    for (const name of ['scale','width2','f0','power','exponent','mode','twist'])
+      U[name] = gl.getUniformLocation(prog,name);
+    U.light = gl.getUniformLocation(prog,'light[0]');
+    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.CULL_FACE);
+    gl.clearColor(.023,.029,.045,1);
+    gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
+    for (let i=0; i<2; i++) {
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(i,3,gl.FLOAT,false,24,i*12);
+    }
+
+    // Sweep an ellipse through three half turns. Advance v by half a turn to close the seam.
+    // Build only on a change of shape, with central differences for smooth vertex normals.
+    const tau = Math.PI * 2;
+    function mesh(shape) {
+      const loop = shape === 'twist', nu = embed ? 144 : 224, nv = embed ? 60 : 96;
+      const vertices = new Float32Array(nu*nv*6);
+      const indices = new Uint16Array(nu*(loop ? nv : nv-1)*6);
+      const at = (i,j) => ((i+nu)%nu)*nv + (j+nv)%nv;
+      let count = 0, xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
+      for (let i=0; i<nu; ++i) {
+        const u = tau*i/nu, c = Math.cos(u), s = Math.sin(u);
+        const a = 1.5*u + .09, ca = Math.cos(a), sa = Math.sin(a);
+        for (let j=0; j<nv; ++j) {
+          const v = loop ? tau*j/nv+.5*u : Math.PI*(j/(nv-1)-.5);
+          const cv = Math.cos(v), sv = Math.sin(v);
+          let x,y,z;
+          if (loop) {
+            const w = .395 + .239*cv*ca - .145*sv*sa;
+            x = w*c*1.24;
+            y = w*s*.76;
+            z = .239*cv*sa + .145*sv*ca + .089*Math.sin(3*u-.5);
+          } else {
+            const r = shape === 'sphere' ? 1 : 1 + .115*cv**3*Math.sin(6*u+3*sv);
+            x = r*cv*c; y = r*cv*s; z = r*sv;
+          }
+          const t = shape === 'sphere' ? 0 : .39;
+          const X = x*Math.cos(t)-y*Math.sin(t), Y = x*Math.sin(t)+y*Math.cos(t);
+          xmin = Math.min(X,xmin); xmax = Math.max(X,xmax);
+          ymin = Math.min(Y,ymin); ymax = Math.max(Y,ymax);
+          const p = at(i,j), b = at(i+1,j), d = at(i,j+1), e = at(i+1,j+1);
+          vertices[6*p] = X; vertices[6*p+1] = Y; vertices[6*p+2] = z;
+          if (loop || j<nv-1) {
+            indices[count++] = p; indices[count++] = b; indices[count++] = d;
+            indices[count++] = d; indices[count++] = b; indices[count++] = e;
+          }
+        }
+      }
+      const scale = Math.min(1.32/(xmax-xmin), .83/(ymax-ymin));
+      for (let i=0; i<nu; ++i) for (let j=0; j<nv; ++j) {
+        const p = at(i,j)*6, prev = at(i-1,j)*6, next = at(i+1,j)*6;
+        const up = at(i,j+1)*6, down = at(i,j-1)*6;
+        const dx = vertices[next]-vertices[prev], dy = vertices[next+1]-vertices[prev+1], dz = vertices[next+2]-vertices[prev+2];
+        const ex = vertices[up]-vertices[down], ey = vertices[up+1]-vertices[down+1], ez = vertices[up+2]-vertices[down+2];
+        let nx = dy*ez-dz*ey, ny = dz*ex-dx*ez, nz = dx*ey-dy*ex;
+        if (!loop && (j===0 || j===nv-1)) { nx = ny = 0; nz = j===0 ? -1 : 1; }
+        const l = Math.hypot(nx,ny,nz);
+        vertices[p+3] = nx/l; vertices[p+4] = ny/l; vertices[p+5] = nz/l;
+      }
+      for (let p=0; p<vertices.length; p+=6) {
+        vertices[p] = (vertices[p]-(xmax+xmin)*.5)*scale;
+        vertices[p+1] = (vertices[p+1]-(ymax+ymin)*.5)*scale;
+        vertices[p+2] *= scale;
+      }
+      return { vertices, indices };
+    }
+
+    // Rotate the tilted strip with the light. Angles run from -span/2 to +span/2.
+    function lights(x,y,size) {
+      const light = new Float32Array(9*3);
+      const len = Math.hypot(x,y);
+      const angle = Math.min(1.42,len*1.48);
+      const amp = len ? Math.sin(angle)/len : 0;
+      const lx = amp*x, ly = amp*y, lz = Math.cos(angle);
+      const tilt = Math.sqrt(1-.85*.85);
+      const axis = .85*lx + tilt*ly;
+      const ax = .85-axis*lx/(1+lz), ay = tilt-axis*ly/(1+lz), az = -axis;
+      for (let i=0; i<9; ++i) {
+        const a = (i-4)*size*Math.PI/1440;
+        const c = Math.cos(a), s = Math.sin(a);
+        light[3*i] = lx*c+ax*s;
+        light[3*i+1] = ly*c+ay*s;
+        light[3*i+2] = lz*c+az*s;
+      }
+      return light;
+    }
+    let uploaded = null, count = 0, DPR = 1;
+    function draw() {
+      if (!canvas.width || !canvas.height) return;
+      if (shape !== uploaded) {
+        const { vertices, indices } = mesh(shape);
+        gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
+        uploaded = shape; count = indices.length;
+      }
+      const size = 2*Math.min(canvas.height,canvas.width/1.5);
+      gl.uniform2f(U.scale,size/canvas.width,size/canvas.height);
+      gl.uniform3fv(U.light,lights(lightX,lightY,P.span));
+      gl.uniform1f(U.width2,P.rough**4 + (.06*P.span/52)**2);
+      gl.uniform1f(U.f0,P.f0);
+      gl.uniform1f(U.power,P.power);
+      gl.uniform1f(U.exponent,model === 'phong' ? P.phong : P.blinn);
+      gl.uniform1i(U.mode,!enabled ? 0 : model === 'ggx' ? 1 : model === 'phong' ? 2 : 3);
+      gl.uniform1i(U.twist,shape === 'twist' ? 1 : 0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_SHORT,0);
+    }
+
+    const pixelRatio = () => Math.min(2,window.devicePixelRatio || 1);
+    function resize() {
+      const r = demo.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      DPR = pixelRatio();
+      const ratio = Math.min(DPR,1500/r.width,960/r.height);
+      const width = Math.round(r.width*ratio), height = Math.round(r.height*ratio);
+      if (width !== canvas.width || height !== canvas.height) {
+        canvas.width = width; canvas.height = height;
+      }
+      gl.viewport(0,0,width,height);
+      draw();
+    }
+    const clamp = x => Math.max(-1,Math.min(1,x));
+    function aim(x,y) {
+      if (preset) { clearPreset(); controls(); }
+      target = [clamp(x),clamp(y)];
+      if (!playing) { [lightX,lightY] = target; draw(); }
+    }
+    function point(e) {
+      const r = canvas.getBoundingClientRect();
+      aim(2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height);
+    }
+    canvas.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0) return;
+      release = 0;
+      canvas.setPointerCapture(e.pointerId);
+      point(e);
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (canvas.hasPointerCapture(e.pointerId)) point(e);
+    });
+    canvas.addEventListener('lostpointercapture', () => { release = .25; });
+    canvas.addEventListener('keydown', e => {
+      if (e.key === ' ') {
+        e.preventDefault();
+        if (!e.repeat) playBtn.click();
+        return;
+      }
+      const arrow = { ArrowRight: [1,0], ArrowLeft: [-1,0], ArrowUp: [0,1], ArrowDown: [0,-1] }[e.key];
+      if (!arrow) return;
+      e.preventDefault();
+      const [x,y] = target || [lightX,lightY];
+      aim(x+arrow[0]*.085,y+arrow[1]*.085);
+      release = 1.2;
+    });
+
+    function advance(dt) {
+      time += dt;
+      const pr = PRESETS[preset];
+      if (pr?.alternate) {
+        const next = Math.floor(time/1.7)%2 ? 'blinn' : 'phong';
+        if (next !== model) { model = next; controls(); }
+      }
+      if (sweep && model === 'ggx' && enabled) {
+        phase += dt*rate(.88);
+        const rough = .35+.16*Math.sin(phase);
+        // Keep the shader continuous between the hundredths shown on the slider.
+        if (!embed && +K.rough.input.value !== Math.round(100*rough)/100) setKnob('rough',rough);
+        P.rough = rough;
+      }
+      if (release > 0 && (release -= dt) <= 0) target = null;
+      if (pr?.fixed) return;
+      const x = .62*Math.sin(rate(.86)*time-Math.asin(.42/.62)) + .09*Math.sin(rate(1.63)*time);
+      const y = .43*Math.cos(rate(.71)*time) + .14*Math.sin(rate(1.32)*time);
+      const catchUp = 1-Math.exp(-dt*(target ? 26 : 4.5));
+      lightX += ((target ? target[0] : x)-lightX)*catchUp;
+      lightY += ((target ? target[1] : y)-lightY)*catchUp;
+    }
+
+    let raf = 0, last = 0;
+    function frame(now) {
+      const dt = Math.max(0, Math.min(.05,(now-last)/1000));
+      last = now;
+      if (waiting) {
+        // Also works in landscape when the demo is taller than the viewport.
+        const r = demo.getBoundingClientRect();
+        const visible = Math.min(innerHeight,r.bottom)-Math.max(0,r.top);
+        waiting = visible < Math.min(innerHeight,r.height)-2;
+      }
+      if (!waiting) advance(dt);
+      if (DPR !== pixelRatio()) resize();
+      else if (!waiting) draw();
+      raf = requestAnimationFrame(frame);
+    }
+    function sync() {
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed', String(playing));
+      cancelAnimationFrame(raf);
+      if (playing && !document.hidden) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    }
+    playBtn.onclick = () => { playing = !playing; sync(); };
+    document.addEventListener('visibilitychange', sync);
+    reduced.addEventListener('change', () => {
+      if (reduced.matches) { playing = false; sync(); }
+    });
+    if (embed) window.addEventListener('message', e => {
+      if (e.source !== parent) return;
+      if (e.data?.fx === 'pause') playing = false;
+      else if (e.data?.fx === 'play') playing = true;
+      else return;
+      sync();
+    });
+    new ResizeObserver(resize).observe(demo);
+    resize();
+    sync();
+  })();
+  </script>
+</body>
+
+</html>
