@@ -1,0 +1,591 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Refraction – fx – Yanis</title>
+  <meta name="description" content="Drag a glass lens across fine lines of light to see how refraction bends, magnifies and flips an image." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
+</head>
+
+<body>
+  <main class="fx-shell fx-page">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 24 · Post-processing</p>
+    <h1 class="fx-title">Refraction</h1>
+    <p class="fx-def">Light bends when it crosses at an&nbsp;angle from air into glass or&nbsp;water. That bend shifts what you see behind the glass and can even turn it upside&nbsp;down.</p>
+
+    <div class="fx-demo" id="demo">
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <canvas id="gl" tabindex="0" aria-label="Glass over blue and amber threads of light. Drag or use the arrow keys to move the glass." style="cursor:grab; touch-action:none; outline-offset:-4px"></canvas>
+      <p class="fx-demo-note">Drag the glass or use the arrow keys.</p>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="effect" aria-pressed="true">Effect on</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+    <div class="fx-buttons" role="group" aria-label="Shape">
+      <button class="fx-button" type="button" data-shape="lens" aria-pressed="true">Lens</button>
+      <button class="fx-button" type="button" data-shape="drop" aria-pressed="false">Drop</button>
+      <button class="fx-button" type="button" data-shape="slab" aria-pressed="false">Slab</button>
+      <button class="fx-button" type="button" data-shape="prism" aria-pressed="false">Prism</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section" id="cooking">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Give the eye a&nbsp;line to follow.</strong> Try a&nbsp;thin lens over a&nbsp;map or a&nbsp;pattern. Follow the top blue thread into the glass. The gap to the next one opens&nbsp;up.</p><button class="fx-try" type="button" data-preset="loupe">Show me</button></li>
+            <li><p><strong class="lead">Leave some of the original in&nbsp;view.</strong> Inside the thick lens, amber is on&nbsp;top. Switch the effect off and look at the same spot. The amber threads run below the blue ones.</p><button class="fx-try" type="button" data-preset="flip">Show me</button></li>
+            <li><p><strong class="lead">Let the edge turn into a&nbsp;mirror.</strong> Drag this lens across the crossing. The threads move through the middle but disappear in a&nbsp;wide ring. That’s total internal reflection.</p><button class="fx-try" type="button" data-preset="mirror">Show me</button></li>
+          </ol>
+        </div>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Putting a&nbsp;label under the ridge.</strong> Each face of the prism shifts the picture a&nbsp;different way. Watch a&nbsp;thread break in two. Imagine trying to read a&nbsp;price across that seam.</p><button class="fx-try" type="button" data-preset="seam">Show me</button></li>
+            <li><p><strong class="lead">Magnifying until the detail goes.</strong> The middle of this lens samples almost the same spot across a&nbsp;whole row of pixels. Drag it a&nbsp;little and a&nbsp;single thread can take over the centre.</p><button class="fx-try" type="button" data-preset="focus">Show me</button></li>
+            <li><p><strong class="lead">Three copies of every edge.</strong> If you can count the colours along one pale thread, turn dispersion down. Leave just a&nbsp;hint near the rim.</p><button class="fx-try" type="button" data-preset="fringe">Show me</button></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section" id="how">
+      <h2 class="fx-h">What’s going on</h2>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+          <p>Pick a&nbsp;pixel and follow the light backwards from your eye. It turns once on the way into the glass and again on the way out. Wherever it lands on the threads gives you the colour of that pixel.</p>
+          <p>Try <strong>Slab</strong>. Its front and back are parallel, so the second turn undoes the first. The ray comes out heading the same way, a&nbsp;little to one side. With <strong>Lens</strong>, the faces curve. Rays from opposite sides can cross before they reach the threads. That’s when the picture flips.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">How far does it turn?</h3>
+          <p>Draw a&nbsp;line straight out from the surface where the ray hits. That’s the <strong>normal</strong>. Measure both angles from that line. Light travels more slowly in glass than in air. The ratio of its speed in a&nbsp;vacuum to its speed in the material is the <strong>refractive index</strong>.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">n_1\sin\theta_1=n_2\sin\theta_2</div><p>Snell’s law. Going into a&nbsp;higher index makes the angle smaller. The ray turns towards the normal.</p></div>
+            <div class="fx-eq"><div class="tex-d">\sin\theta_2=\frac{\sin\theta_1}{\knob{ior}{n}}</div><p>Take air as 1 and glass as <span class="tex">\knob{ior}{n}</span>. A&nbsp;ray hitting the glass head on has zero angle, so it goes straight through.</p></div>
+          </div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Where the picture stops</h3>
+          <p>On the way out, measure the angle inside the glass from the <em>back</em> surface’s normal. Now you multiply by the index. At the <strong>critical angle</strong>, the outgoing ray runs along the surface.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq is-result"><div class="tex-d">\theta_c=\arcsin(1/\knob{ior}{n})</div><p>Above this angle, Snell’s law would need a&nbsp;sine greater than 1. All the light reflects back into the glass. That’s <strong>total internal reflection</strong>.</p></div>
+          </div>
+          <p>Try “Let the edge turn into a&nbsp;mirror”. At an&nbsp;index of 1.90 the limit is 31.8°. Go 80% of the way from the centre to the rim along the long axis. The ray hits the back at 37.9°, well inside the mirror band.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">How to bend a&nbsp;picture on screen</h3>
+          <p>Draw the background first. For each pixel of glass, take the sideways part of the normal and use it to shift where you read the background. This shortcut is called <strong>screen-space refraction</strong>.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">C(p)\approx B(p-sN_{xy})</div><p>With the front normal pointing out of the glass, a&nbsp;positive scale <span class="tex">s</span> pulls the sample towards the middle of a&nbsp;convex lens. This skips the second face, so it can’t tell you where the mirror starts.</p></div>
+          </div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p>The shader starts with parallel rays and follows them through both faces. It draws the threads from a&nbsp;formula at the final position, so it can look beyond the edge of the frame. With dispersion on, it does this three times. Blue usually bends more than red in glass. That difference is <strong>dispersion</strong>, one cause of <a href="chromatic-aberration.html">fx 02 · Chromatic aberration</a>.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">R=H\,\knob{size}{S}/200,\quad T=R\,\knob{thickness}{t}</div><p>Use the frame height <span class="tex">H</span> to set the lens radius <span class="tex">R</span>. Measure the centre thickness <span class="tex">T</span> along the viewing direction.</p></div>
+            <div class="fx-eq"><div class="tex-d">n_j\in\{\knob{ior}{n}-\knob{dispersion}{d},\ \knob{ior}{n},\ \knob{ior}{n}+\knob{dispersion}{d}\}</div><p>Use these indices for red, green and blue, in order. This is a&nbsp;three-colour approximation.</p></div>
+            <div class="fx-eq"><div class="tex-d">D=\operatorname{refract}(I,N,1/n_j)</div><p>Find the front point <span class="tex">P</span> and its normal. Bend the viewing ray into the glass.</p></div>
+            <div class="fx-eq"><div class="tex-d">Q=P+\ell D</div><p>Find the first surface the ray hits from inside. The distance <span class="tex">\ell</span> comes from intersecting the ray with the actual shape. It varies across the lens.</p></div>
+            <div class="fx-eq"><div class="tex-d">V=\operatorname{refract}(D,-M,n_j)</div><p>Reverse the outward normal at the exit so it faces the incoming ray. If <code>refract</code> returns zero, use the reflected direction to shade the mirror band.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">p'=Q_{xy}+\frac{z_b-Q_z}{V_z}V_{xy}</div><p>For a&nbsp;ray heading towards the threads, keep going until it reaches their plane. Read that colour channel at the new point.</p></div>
+          </div>
+          <dl class="fx-where">
+            <div><dt class="tex">I,N,M</dt><dd>View direction <span class="tex">(0,0,-1)</span> and the outward normals at entry and exit. The lens is an&nbsp;ellipsoid with radii <span class="tex">R,0.94R,T/2</span>. The drop is a&nbsp;dome with a&nbsp;flat back. The slab and prism use flat faces.</dd></div>
+            <div><dt class="tex">z_b</dt><dd>The threads sit <span class="tex">1.52R</span> behind the rearmost point. The demo paints the rim, shadow and studio lights. It stops at the first internal reflection. It doesn’t trace further bounces.</dd></div>
+            <div><dt>Knobs</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="ior">n index</button><button class="fx-var" type="button" data-knob="thickness">t thickness</button><button class="fx-var" type="button" data-knob="size">S size</button><button class="fx-var" type="button" data-knob="dispersion">d dispersion</button></dd></div>
+          </dl>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fx-section" id="sources">
+      <h2 class="fx-h">Sources</h2>
+      <ol class="fx-refs">
+        <li><a href="https://www.pbr-book.org/4ed/Reflection_Models/Specular_Reflection_and_Transmission" target="_blank" rel="noopener">Specular Reflection and Transmission</a><span class="fx-src-host">Physically Based Rendering, 4th ed.</span><p>Snell’s law in vector form and the point where transmission gives way to total internal reflection.</p></li>
+        <li><a href="https://developer.nvidia.com/gpugems/gpugems2/part-ii-shading-lighting-and-shadows/chapter-19-generic-refraction-simulation" target="_blank" rel="noopener">Generic Refraction Simulation</a><span class="fx-src-host">GPU Gems 2</span><p>How to offset a&nbsp;background lookup with the first two components of a&nbsp;surface normal.</p></li>
+        <li><a href="https://docs.gl/el3/refract" target="_blank" rel="noopener">refract</a><span class="fx-src-host">GLSL ES 3 · docs.gl</span><p>The index ratio, unit vectors and zero result used in the shader.</p></li>
+        <li><a href="https://phys.libretexts.org/Bookshelves/University_Physics/University_Physics_(OpenStax)/University_Physics_III_-_Optics_and_Modern_Physics_(OpenStax)/01%253A_The_Nature_of_Light/1.06%253A_Dispersion" target="_blank" rel="noopener">Dispersion</a><span class="fx-src-host">OpenStax · University Physics III</span><p>How the index changes from red to violet in common materials.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    Anticipation: absent on purpose, the glass follows the hand immediately.
+    Attack and recovery: present, a firm pull and a softer spring on release.
+    Z axis: present, lifting the glass enlarges it and softens the shadow.
+    Material change: present, light bends at both faces and reflects at steep angles.
+    Secondary motion: absent on purpose, particles would break the clean silhouette.
+    Falloff: present, the shadow and reflected light fade away from the rim.
+    Size: present, larger pieces take longer to accelerate.
+    Alive: present, a spring follows the hand or a moving target, with drifting highlights.
+    Impact: n/a, the glass never strikes anything.
+  --> */
+  (() => {
+    const KNOBS = [
+      { id: 'ior', sym: 'n', label: 'Index of refraction', min: 1.1, max: 2.2, step: 0.01, value: 1.52, unit: '',
+        does: 'Raise it to bend the rays harder and lower the critical angle.', cause: 'Light travels more slowly in a material with a higher index.' },
+      { id: 'thickness', sym: 't', label: 'Thickness', min: 0.2, max: 2.2, step: 0.02, value: 1.76, unit: ' × radius',
+        does: 'Deepen the lens until the image flips. On the slab, watch the shift grow.', cause: 'Changing the depth changes the path through the glass and the slope of curved faces.' },
+      { id: 'size', sym: 'S', label: 'Size', min: 24, max: 84, step: 1, value: 70, unit: ' %',
+        does: 'Set the lens diameter as a share of the frame height.', cause: 'A wider lens covers more of the picture. Here the whole optical setup scales with it.' },
+      { id: 'dispersion', sym: 'd', label: 'Dispersion', min: 0, max: 0.06, step: 0.001, value: 0.001, unit: '',
+        does: 'Separate the colours. At zero the three paths coincide.', cause: 'The index depends on wavelength. This sets the difference from green on each side.' },
+    ];
+    const P = {};
+    const demo = document.getElementById('demo');
+    const embed = document.documentElement.classList.contains('fx-embed');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const playBtn = document.getElementById('play');
+    const effectBtn = document.getElementById('effect');
+    let playing = !reduced.matches, enabled = true;
+    const knobsEl = document.getElementById('knobs');
+    const showing = document.getElementById('showing');
+    let preset = null;
+    for (const k of KNOBS) {
+      P[k.id] = k.value;
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.dataset.knob = k.id;
+      row.innerHTML = `<span>${k.label}${k.sym ? ` <i class="fx-sym">${k.sym}</i>` : ''}</span><output></output><input aria-label="${k.label}" type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}"><small class="fx-knob-why"><b>${k.does}</b> Real world: ${k.cause}</small>`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      const show = () => { P[k.id] = +input.value; out.textContent = (+input.value).toString() + k.unit; input.setAttribute("aria-valuetext", out.textContent); };
+      input.addEventListener('input', () => { show(); clearPreset(); compare(true); draw(); }); show();
+      k.input = input; k.show = show;
+      knobsEl.append(row);
+    }
+    const K = Object.fromEntries(KNOBS.map((k) => [k.id, k]));
+    const setKnob = (id, v) => { K[id].input.value = v; K[id].show(); };
+
+    const shapes = [...document.querySelectorAll('[data-shape]')];
+    let shape = 'lens';
+    function choose(name) {
+      shape = name;
+      for (const el of shapes) el.setAttribute('aria-pressed', String(el.dataset.shape === name));
+    }
+    const PRESETS = {
+      loupe:  { good: true,  label: 'A thin magnifier', knobs: { thickness: 0.5, ior: 1.33 } },
+      flip:   { good: true,  label: 'Amber on top', knobs: {} },
+      mirror: { good: true,  label: 'Total internal reflection', knobs: { thickness: 1.3, ior: 1.9, dispersion: 0, size: 78 } },
+      seam:   { good: false, label: 'A split image', shape: 'prism', knobs: { thickness: 0.46, dispersion: 0 } },
+      focus:  { good: false, label: 'Too much magnification', knobs: { thickness: 0.94, ior: 1.63, size: 78, dispersion: 0 } },
+      fringe: { good: false, label: 'Too much dispersion', knobs: { dispersion: 0.06 } },
+    };
+    function compare(on) {
+      enabled = on;
+      effectBtn.setAttribute('aria-pressed', String(on));
+      effectBtn.textContent = on ? 'Effect on' : 'Effect off';
+    }
+    function clearPreset() {
+      preset = null;
+      showing.textContent = '';
+      showing.className = 'fx-showing';
+      document.querySelectorAll('.fx-try[aria-pressed="true"]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    }
+    function reset() {
+      clearPreset();
+      compare(true);
+      choose('lens');
+      for (const k of KNOBS) setKnob(k.id, k.value);
+      home();
+    }
+    for (const el of shapes) el.onclick = () => {
+      clearPreset(); compare(true); choose(el.dataset.shape); draw();
+    };
+    document.querySelectorAll('.fx-try').forEach(btn => btn.addEventListener('click', () => {
+      const id = btn.dataset.preset, pr = PRESETS[id];
+      const active = preset === id;
+      reset();
+      if (!active) {
+        choose(pr.shape || 'lens');
+        for (const [kid, v] of Object.entries(pr.knobs)) setKnob(kid, v);
+        preset = id;
+        btn.setAttribute('aria-pressed', 'true');
+        showing.textContent = pr.label;
+        showing.className = 'fx-showing is-on ' + (pr.good ? 'is-good' : 'is-bad');
+      }
+      draw();
+      window.fxReveal && window.fxReveal(demo);
+    }));
+    document.getElementById('reset').onclick = () => { reset(); draw(); };
+    effectBtn.onclick = () => { compare(!enabled); draw(); };
+
+    // WebGL2 traces both surfaces and filters the fine line work per pixel in one fullscreen pass.
+    const canvas = document.getElementById('gl');
+    const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false });
+    if (!gl) {
+      demo.querySelector('.fx-demo-note').textContent = 'This demo needs WebGL2.';
+      document.querySelectorAll('.fx-button, .fx-try, .fx-knob input').forEach(el => { el.disabled = true; });
+      return;
+    }
+    const VS = `#version 300 es
+    in vec2 p;
+    void main() { gl_Position = vec4(p, 0., 1.); }`;
+    const FS = `#version 300 es
+    precision highp float;
+    uniform vec2 uRes, uCentre, uTurn, uKey;
+    uniform float uRadius, uIndex, uDepth, uSpread, uLift;
+    uniform int uShape;
+    out vec4 o;
+
+    const vec3 dark = vec3(.021, .033, .049);
+    const vec3 ice = vec3(.63, .87, 1.);
+    const vec3 back = vec3(0., 0., -1.);
+    const vec2 oval = vec2(1., .94);
+    const vec2 box = vec2(.82, .56);
+    float bell(float x) { return exp(-x*x); }
+
+    // Two bundles of threads. Keep the phase continuous until after differentiation.
+    vec2 phase(vec2 p) {
+      float x = p.x + .02;
+      vec2 spine = vec2(.139*sin(x*5.+.7), -.11*sin(x*6.-.5)-.021);
+      vec2 width = vec2(.17+.094*cos(6.6*x-.4), .095+.077*sin(7.*x+.8));
+      return (p.y-spine) / width;
+    }
+    vec3 threads(vec2 p, vec2 t, vec2 footprint) {
+      vec2 f = t*vec2(8.,5.);
+      vec2 dist = fract(f+.5)-.5;
+      // Convolve a Gaussian core with the pixel footprint. At subpixel pitch
+      // converge to the integral of one thread instead of aliasing the comb.
+      vec2 w = sqrt(.0064 + .12*footprint*footprint);
+      vec2 core = .08/w * exp(-.5*dist*dist/(w*w));
+      core = mix(core, vec2(.20053), smoothstep(.38, .95, footprint));
+      vec2 rib = .5 + .5*cos(6.2831853*f)*exp(-2.37*footprint*footprint);
+      vec2 light = (.06+.62*core+.13*rib)*(1.-smoothstep(.89,1.06,abs(t))) + .14*exp(-.884*t*t);
+      light *= (.77+.23*cos((p.x+.02)*10.+t*2.))*(1.-smoothstep(.62,.94,abs(p.x)));
+      vec3 blue = mix(vec3(.13,.36,1.),vec3(.45,1.,.94),smoothstep(-.9,.85,t.x));
+      vec3 gold = mix(vec3(1.,.42,.16),vec3(1.,.92,.77),smoothstep(-.95,.97,t.y));
+      return dark + blue*light.x + gold*light.y;
+    }
+
+    // Local coordinates in radii. +z faces the viewer. P is the front hit,
+    // N the outward normal, A the diagonal of the ellipsoid's quadratic form.
+    struct Surface { vec3 P; vec3 N; vec3 A; float plane; };
+    Surface front(vec2 q, float r) {
+      Surface s;
+      s.A = vec3(1.);
+      s.plane = -1.52;
+      if (uShape < 2) {
+        float c = uShape == 0 ? .5*uDepth : uDepth;
+        s.A = 1. / vec3(oval*oval, c*c);
+        s.P = vec3(q, c*sqrt(max(0.,1.-r*r)));
+        s.N = normalize(s.A*s.P);
+        if (uShape == 0) s.plane -= c;
+      } else if (uShape == 2) {
+        // Parallel faces tilted together, with vertical side walls.
+        s.P = vec3(q, uDepth+.32*(q.x-box.x));
+        s.N = normalize(vec3(-.32,0.,1.));
+        s.plane -= .64*box.x;
+      } else {
+        float slope = uDepth/box.x;
+        s.P = vec3(q, uDepth-slope*abs(q.x));
+        s.N = normalize(vec3(q.x < 0. ? -slope : slope, 0., 1.));
+      }
+      return s;
+    }
+
+    struct Path { vec2 hit; float k; float bounce; };
+    Path traceRay(Surface s, float n, mat2 turn) {
+      vec3 D = refract(back, s.N, 1./n);
+      vec3 M;
+      float len;
+      if (uShape < 2) {
+        // P is already a root. Factor that root out to get the other one.
+        len = -2.*dot(s.P*s.A,D) / dot(D*s.A,D);
+        M = normalize((s.P+len*D)*s.A);
+        if (uShape == 1 && s.P.z+len*D.z < 0.) {
+          len = -s.P.z/D.z;
+          M = back;
+        }
+      } else if (uShape == 2) {
+        len = uDepth/(.32*D.x-D.z);
+        M = -s.N;
+        if (s.P.x+len*D.x > box.x) {
+          len = (box.x-s.P.x)/D.x;
+          M = vec3(1.,0.,0.);
+        }
+      } else {
+        len = -s.P.z/D.z;
+        M = back;
+        // A steep prism can send the ray into the opposite sloping face first.
+        vec3 side = vec3(-s.N.x,0.,s.N.z);
+        float h = side.z*uDepth-dot(side,s.P);
+        if (len*dot(side,D) > h) {
+          len = max(0.,h)/max(1e-6,dot(side,D));
+          M = side;
+        }
+      }
+      vec3 Q = s.P+len*D;
+      vec3 V = refract(D,-M,n);
+      float cosine = dot(M,D);
+      Path ray;
+      ray.k = 1.-n*n*(1.-cosine*cosine);
+      ray.bounce = reflect(D,-M).z;
+      // A zero vector (TIR) or an upward exit misses the print. Clamp only
+      // in the dark margins to keep near-horizontal rays numerically stable.
+      ray.hit = vec2(2.);
+      if (V.z < -.00001) {
+        float travel = (s.plane-Q.z)/V.z;
+        ray.hit = clamp(uCentre+uRadius*turn*(Q.xy+travel*V.xy),-2.,2.);
+      }
+      return ray;
+    }
+
+    vec3 studio(Path ray, float key, float rim) {
+      float light = .07+.26*bell((ray.bounce-.53)/.11)+.25*bell((ray.k+.06)/.05);
+      return ice*(.08+light*rim) + vec3(1.,.8,.56)*.52*bell((key+.45)/.24)*bell((ray.k+.14)/.1);
+    }
+    vec3 transmit(vec3 ink, Path ray, float key, float rim, float aa) {
+      float mirror = 1.-smoothstep(-aa,aa,ray.k);
+      return mix(ink*1.16+ice*.05, studio(ray,key,rim), mirror);
+    }
+
+    void main() {
+      vec2 p = (gl_FragCoord.xy-.5*uRes)/uRes.y;
+      mat2 turn = mat2(uTurn,vec2(-uTurn.y,uTurn.x));
+      vec2 local = (p-uCentre)/uRadius;
+      vec2 q = local*turn;
+      float r = length(q/oval);
+      vec2 d = abs(q)-box;
+      float edge = uShape < 2 ? 1.-r : -max(d.x,d.y);
+      float px = 1./(uRadius*uRes.y);
+      bool inside = uShape >= 0 && edge >= 0.;
+      Surface s;
+      Path green;
+      green.hit = p;
+      green.k = 1.;
+      green.bounce = 0.;
+      if (inside) {
+        s = front(q,r);
+        green = traceRay(s,uIndex,turn);
+      }
+      // Derivatives in uniform control flow. All channels use the green
+      // footprint, so a tiny colour split doesn't change line brightness.
+      vec2 t = phase(green.hit);
+      vec2 dx = dFdx(t), dy = dFdy(t);
+      vec2 footprint = sqrt(dx*dx+dy*dy)*vec2(8.,5.);
+      float aa = clamp(.55*fwidth(green.k),.0001,.04);
+      vec3 col = threads(green.hit,t,footprint);
+      if (uShape < 0 || edge < -.46) { o = vec4(col,1.); return; }
+
+      float key = dot(local,uKey)/max(.001,length(local));
+      float rim = .36+.8*pow(abs(key),5.)+.5*bell((key-.2)/.17);
+      float hair = max(px*.8,.005);
+      if (inside) {
+        col = transmit(col,green,key,rim,aa);
+        if (uSpread > 0.) {
+          Path red = traceRay(s,uIndex-uSpread,turn);
+          Path blue = traceRay(s,uIndex+uSpread,turn);
+          col.r = transmit(threads(red.hit,phase(red.hit),footprint),red,key,rim,aa).r;
+          col.b = transmit(threads(blue.hit,phase(blue.hit),footprint),blue,key,rim,aa).b;
+        }
+        // Narrow reflections from two strip lights. The dark space between
+        // the reflection and the silhouette gives the edge its depth.
+        float upper = max(key,0.), lower = max(-key,0.);
+        float glint = .23*bell((edge-.21)/.17)*pow(upper,6.)
+                    + 1.18*bell((edge-.19)/max(.013,hair))*pow(upper,19.)
+                    + .81*bell((edge-.06)/max(.018,hair))*pow(lower,10.);
+        float critical = uShape < 2 ? .5*bell(green.k/max(aa,.026))*(.53+abs(key)) : 0.;
+        col += mix(ice,vec3(1.),.55)*glint + ice*critical;
+        col += ice*rim*(.51*bell(edge/.024)+.36*bell((edge-.052)/max(.01,hair)));
+        if (uShape == 3) col += ice*.6*bell(q.x/hair);
+      } else {
+        col *= 1.-(.7-.18*uLift)*bell((edge+.027)/(.095+.06*uLift));
+        col += ice*rim*.22*bell(edge/.062);
+      }
+      col += mix(ice,vec3(1.),.42)*rim*1.12*bell(edge/hair);
+      o = vec4(col,1.);
+    }`;
+
+    function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(s); return s; }
+    const prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+    gl.useProgram(prog);
+    const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    const U = {};
+    for (const name of ['uRes', 'uCentre', 'uTurn', 'uKey', 'uRadius', 'uIndex', 'uDepth', 'uSpread', 'uLift', 'uShape']) {
+      U[name] = gl.getUniformLocation(prog, name);
+    }
+
+    let W = 0, H = 0, DPR = 1;
+    const ratio = () => Math.min(2, window.devicePixelRatio || 1);
+    const clamp = (v, bound) => Math.min(bound, Math.max(-bound, v));
+    const x = {}, y = {};
+    let time, idle, drag, lift, heading;
+    function home() {
+      time = lift = 0; idle = 8;
+      heading = .24;
+      drag = null;
+      canvas.style.cursor = 'grab';
+      for (const axis of [x,y]) axis.at = axis.speed = axis.target = 0;
+    }
+    home();
+    const radius = () => P.size / 200 * (1 + .052*lift) * Math.min(1,W/H);
+    function constrain() {
+      const margin = radius() + .018;
+      x.limit = Math.max(0, .5*W/H - margin);
+      y.limit = Math.max(0, .5 - margin);
+      for (const axis of [x,y]) {
+        axis.target = clamp(axis.target,axis.limit);
+        axis.at = clamp(axis.at,axis.limit);
+      }
+    }
+    function draw() {
+      if (!W || !H) return;
+      constrain();
+      const light = 2.12 + .135*Math.sin(time*.73) + .074*Math.sin(time*1.17) + .28*x.at;
+      gl.uniform2f(U.uRes, canvas.width, canvas.height);
+      gl.uniform2f(U.uCentre, x.at, y.at);
+      gl.uniform2f(U.uTurn, Math.cos(heading), Math.sin(heading));
+      gl.uniform2f(U.uKey, Math.cos(light), Math.sin(light));
+      gl.uniform1f(U.uRadius, radius());
+      gl.uniform1f(U.uLift, lift);
+      gl.uniform1f(U.uIndex, P.ior);
+      gl.uniform1f(U.uDepth, P.thickness);
+      gl.uniform1f(U.uSpread, P.dispersion);
+      gl.uniform1i(U.uShape, enabled ? shapes.findIndex(el => el.dataset.shape === shape) : -1);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    function resize() {
+      const r = demo.getBoundingClientRect();
+      W = r.width; H = r.height;
+      if (!W || !H) return;
+      DPR = ratio();
+      canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      draw();
+    }
+
+    function aim(a,b) {
+      x.target = clamp(a,x.limit);
+      y.target = clamp(b,y.limit);
+      idle = 0;
+      if (!playing) {
+        x.at = x.target; y.at = y.target;
+        x.speed = y.speed = 0;
+        draw();
+      }
+    }
+    function pointer(e) {
+      const r = canvas.getBoundingClientRect();
+      return [(e.clientX-r.left-W/2)/H, (r.top+H/2-e.clientY)/H];
+    }
+    canvas.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0 || !enabled) return;
+      const [a,b] = pointer(e);
+      const held = Math.hypot(a-x.at,b-y.at) <= radius();
+      drag = { id: e.pointerId, x: held ? a-x.at : 0, y: held ? b-y.at : 0 };
+      canvas.setPointerCapture(e.pointerId);
+      canvas.style.cursor = 'grabbing';
+      aim(a-drag.x,b-drag.y);
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (drag?.id !== e.pointerId) return;
+      const [a,b] = pointer(e);
+      aim(a-drag.x,b-drag.y);
+    });
+    function release(e) {
+      if (drag?.id !== e.pointerId) return;
+      drag = null;
+      idle = 0;
+      canvas.style.cursor = 'grab';
+    }
+    for (const type of ['pointerup','pointercancel','lostpointercapture']) canvas.addEventListener(type, release);
+    canvas.addEventListener('keydown', e => {
+      if (!enabled || drag || !['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)) return;
+      e.preventDefault();
+      const step = e.shiftKey ? .08 : .025;
+      aim(x.target+step*((e.key==='ArrowRight')-(e.key==='ArrowLeft')),
+          y.target+step*((e.key==='ArrowUp')-(e.key==='ArrowDown')));
+    });
+
+    function advance(dt) {
+      time += dt;
+      lift += ((drag ? 1 : 0)-lift)*(1-Math.exp(-(drag ? 18 : 6)*dt));
+      constrain();
+      if (!drag) {
+        idle += dt;
+        const phase = .57*time;
+        const span = preset ? .032 : .245;
+        const height = preset ? .014 : .071;
+        const blend = 1-Math.exp(-dt*Math.min(28, Math.max(0,idle-1.6)*5));
+        x.target += (Math.min(x.limit,span)*Math.sin(phase)-x.target)*blend;
+        y.target += (Math.min(y.limit,height)*Math.sin(2*phase)-y.target)*blend;
+      }
+      // Integrate a damped spring in bounded substeps, including at 30 fps.
+      const freq = (drag ? 26 : 12)*Math.sqrt(70/P.size);
+      const damping = drag ? .86 : .72;
+      const count = Math.ceil(dt*240);
+      for (let i=0; i<count; i++) {
+        const h = dt/count;
+        for (const axis of [x,y]) {
+          axis.speed += ((axis.target-axis.at)*freq*freq-2*damping*freq*axis.speed)*h;
+          axis.at += axis.speed*h;
+        }
+      }
+      const turn = .24+.33*Math.sin(.37*time)+.13*Math.sin(.81*time)+.09*clamp(x.speed,1);
+      heading += (turn-heading)*(1-Math.exp(-dt*7));
+    }
+
+    let raf = 0, last = 0;
+    function frame(now) {
+      const dt = Math.max(0, Math.min(.05,(now-last)/1000));
+      last = now;
+      if (W && H) advance(dt);
+      if (DPR !== ratio()) resize();
+      else draw();
+      raf = requestAnimationFrame(frame);
+    }
+    function sync() {
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed', String(playing));
+      cancelAnimationFrame(raf);
+      if (playing && !document.hidden) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    }
+    playBtn.onclick = () => { playing = !playing; sync(); };
+    document.addEventListener('visibilitychange', sync);
+    reduced.addEventListener('change', () => {
+      if (reduced.matches) { playing = false; sync(); }
+    });
+    if (embed) window.addEventListener('message', e => {
+      if (e.source !== parent) return;
+      if (e.data?.fx === 'pause') playing = false;
+      else if (e.data?.fx === 'play') playing = true;
+      else return;
+      sync();
+    });
+    new ResizeObserver(resize).observe(demo);
+    resize();
+    sync();
+  })();
+  </script>
+</body>
+
+</html>
