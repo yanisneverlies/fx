@@ -1,0 +1,650 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Timing budgets – fx – Yanis</title>
+  <meta name="description" content="Try the same tap at three speeds. Set a duration for a button, a menu or a page transition, then see how distance changes the timing." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
+</head>
+
+<body>
+  <main class="fx-shell fx-page">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 39 · Web motion</p>
+    <h1 class="fx-title">Timing budgets</h1>
+    <p class="fx-def">A&nbsp;timing budget is how long you give an&nbsp;interaction to finish moving. Start around 100–300&nbsp;ms for everyday controls and give a&nbsp;longer trip more&nbsp;time.</p>
+
+    <div class="fx-demo" id="demo">
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <canvas id="cv" role="button" tabindex="0" aria-label="Press all three buttons together" style="cursor:pointer; touch-action:none; outline-offset:-4px"></canvas>
+      <p class="fx-demo-note" id="note">Tap to compare. Each tick is 100&nbsp;ms.</p>
+    </div>
+
+    <div class="fx-buttons" role="group" aria-label="Interaction">
+      <button class="fx-button" type="button" data-mode="press" aria-pressed="true">Press</button>
+      <button class="fx-button" type="button" data-mode="menu" aria-pressed="false">Menu</button>
+      <button class="fx-button" type="button" data-mode="page" aria-pressed="false">Page</button>
+      <button class="fx-button" type="button" data-mode="lengths" aria-pressed="false">Compare menu lengths</button>
+      <button class="fx-button" type="button" id="scale" aria-pressed="false" hidden>Scale by distance</button>
+    </div>
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="effect" aria-pressed="true">Effect on</button>
+      <button class="fx-button" type="button" id="auto" aria-pressed="true">Auto taps</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section" id="cooking">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Try a&nbsp;press in quick succession.</strong> Tap twice. The middle key takes 120&nbsp;ms. Does it come back up before your next tap? For a&nbsp;shortcut you use all day, try cutting the motion altogether.</p><button class="fx-try" type="button" data-preset="press">Show me</button></li>
+            <li><p><strong class="lead">Let the menu show where it came from.</strong> Follow the bottom edge of the middle menu. At 220&nbsp;ms you can see it drop from the three dots and ease into place.</p><button class="fx-try" type="button" data-preset="open">Show me</button></li>
+            <li><p><strong class="lead">Give the longer menu more time.</strong> The short one opens in 141&nbsp;ms. The tall one gets 245&nbsp;ms. Switch off <strong>Scale by distance</strong> and watch the bottom edges race to finish together.</p><button class="fx-try" type="button" data-preset="scaled">Show me</button></li>
+          </ol>
+        </div>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Making the next tap wait.</strong> Try keeping a&nbsp;beat on the 700&nbsp;ms key on the right. You can press it again, but it’s still coming back up. If the action also waits for the animation, every repeat costs you&nbsp;time.</p><button class="fx-try" type="button" data-preset="slow">Show me</button></li>
+            <li><p><strong class="lead">Crossing a&nbsp;page in a&nbsp;blink.</strong> Which side did the new page come from? Try to tell at 60&nbsp;ms on the left, then look at the middle one at 300&nbsp;ms.</p><button class="fx-try" type="button" data-preset="blink">Show me</button></li>
+            <li><p><strong class="lead">One duration for every distance.</strong> All three menus take 200&nbsp;ms. The menu on the right drops three times as far as the one on the left. Watch how fast it drops.</p><button class="fx-try" type="button" data-preset="fixed">Show me</button></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section" id="how">
+      <h2 class="fx-h">What’s going on</h2>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+          <p>Answer the tap straight away. Then take just long enough to show what changed. A&nbsp;button barely moves. A&nbsp;page has to cross the whole view. Give them both 100&nbsp;ms and you might miss which way the page went.</p>
+          <p>Try the move ten times in a&nbsp;row. Once you know where the menu comes from, you’re already aiming for the next item. Shorten the move if you keep beating it there. Save a&nbsp;longer flourish for an&nbsp;occasional moment, like finishing a&nbsp;course, and let people carry&nbsp;on.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">When does the answer start?</h3>
+          <p>Jakob Nielsen’s 1993 guidelines describe <strong>response time</strong>. They tell you how a&nbsp;wait feels. They don’t tell you how long to animate a&nbsp;menu.</p>
+          <p><strong>0.1&nbsp;s.</strong> A&nbsp;response within about a&nbsp;tenth of a&nbsp;second can feel instant. A&nbsp;menu can start opening on the next frame and still take 220&nbsp;ms to finish.</p>
+          <p><strong>1&nbsp;s.</strong> You notice the wait. Around here it starts to break your train of thought. If the work takes longer, show that it’s under&nbsp;way.</p>
+          <p><strong>10&nbsp;s.</strong> Attention starts to wander. For a&nbsp;long job, show how much is done if you know, and give people a&nbsp;way to cancel.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">How to read the scale</h3>
+          <p>Each tick is 100&nbsp;ms. The light measures elapsed time and stops at the little marker. The bracket marks the range I’d try first for each move here. A&nbsp;press gets 100–160&nbsp;ms, a&nbsp;three-row menu 150–300&nbsp;ms and a&nbsp;page 200–400&nbsp;ms.</p>
+          <p>“Abrupt” and “Sluggish” flag times outside those ranges. They’re judgement calls. Try <strong>Effect off</strong>. An&nbsp;instant change can work well when you already know what to expect.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Why distance matters</h3>
+          <p>Choose <strong>Compare menu lengths</strong>. The bottom edge moves one, two or three rows. If they finish together, the longest trip needs three times the average speed of the shortest.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">\bar v=\frac{d}{D}</div><p>Double the distance <span class="tex">d</span> at the same duration <span class="tex">D</span> and you double the average speed. Hold the speed steady instead and you double the wait.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">D=\operatorname{round}\!\left(\knob{middle}{B}\sqrt{\frac{d}{2}}\right)</div><p><strong>Scale by distance</strong> splits the difference. Set the time for two rows. Four times the distance would get twice the time. Round to the nearest millisecond.</p></div>
+          </div>
+          <p>I chose the square root as a&nbsp;design heuristic for this demo. No physical law sets the duration. The brackets use the same rule. Multiply both ends of the three-row range by <span class="tex">\sqrt{d/3}</span>, even when the durations are fixed.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p>One clock starts all three moves. Pick the durations independently, or use the middle slider for all three when comparing menu lengths. With scaling off in that comparison, every trip takes <span class="tex">\knob{middle}{B}</span> milliseconds.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">D\in\{\knob{left}{A},\knob{middle}{B},\knob{right}{C}\}</div><p>Left, middle and right for the ordinary press, menu and page comparisons.</p></div>
+            <div class="fx-eq"><div class="tex-d">\Delta t=\knob{rate}{r}\min(\Delta t_{\rm frame},50)</div><p>Cap each frame at 50&nbsp;ms. Playback speed stretches the moves and the gap between auto taps together. Judge the budget at 1×.</p></div>
+            <div class="fx-eq"><div class="tex-d">u=\min(1,t/D),\quad E(u)=1-(1-u)^2</div><p>The ruler advances at a&nbsp;steady rate. The menu covers the fraction <span class="tex">E(u)</span> of the distance left to open or close. It covers three quarters of the trip in half the time.</p></div>
+            <div class="fx-eq"><div class="tex-d">p=\begin{cases}s+(1-s)E(3u)&amp;u&lt;1/3\\1-E((3u-1)/2)&amp;u\geq1/3\end{cases}</div><p>The key starts at depth <span class="tex">s</span>, zero at rest. It spends a&nbsp;third of its time going down and two thirds coming back. The engraving switches straight away. The glass and its reflections are an&nbsp;art model.</p></div>
+            <div class="fx-eq"><div class="tex-d">x=u^2(3-2u)</div><p>The page slides by this fraction of the distance to its target. It picks up speed and brakes before it stops.</p></div>
+          </div>
+          <dl class="fx-where">
+            <div><dt class="tex">t,D</dt><dd>Milliseconds since the tap and the whole budget. Tap to take over from <strong>Auto taps</strong>. A&nbsp;second tap reverses a&nbsp;menu or page from its current position and starts a&nbsp;fresh budget.</dd></div>
+            <div><dt class="tex">u,p,x</dt><dd>Fraction of time spent, depth of the press and progress of the page. With the effect off, the demo skips straight to the end.</dd></div>
+            <div><dt>Knobs</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="left">A left</button><button class="fx-var" type="button" data-knob="middle">B middle</button><button class="fx-var" type="button" data-knob="right">C right</button><button class="fx-var" type="button" data-knob="rate">r playback</button></dd></div>
+          </dl>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fx-section" id="sources">
+      <h2 class="fx-h">Sources</h2>
+      <ol class="fx-refs">
+        <li><a href="https://www.nngroup.com/articles/response-times-3-important-limits/" target="_blank" rel="noopener">Response Times: The 3 Important Limits</a><span class="fx-src-host">Jakob Nielsen, 1993</span><p>What a&nbsp;wait of 0.1, 1 or 10 seconds means for attention and the sense of direct control.</p></li>
+        <li><a href="https://www.nngroup.com/articles/animation-duration/" target="_blank" rel="noopener">Executing UX Animations</a><span class="fx-src-host">Page Laubheimer, NN/g, 2020</span><p>Shortening frequent actions and choosing durations for simple feedback and larger changes.</p></li>
+        <li><a href="https://www.carbondesignsystem.com/building-blocks/foundations/motion/overview" target="_blank" rel="noopener">Motion</a><span class="fx-src-host">IBM Carbon Design System</span><p>How Carbon varies duration with distance and reserves more expressive motion for occasional events.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    Anticipation: absent on purpose, the first frame should acknowledge the tap.
+    Attack and recovery: present, the key comes back up in twice the time it takes to sink.
+    Z axis: present, the cap sinks into its socket and hides the fluted glass wall.
+    Material change: present, compression lights the bevel and the surrounding surface.
+    Secondary motion: present, a reflection travels through the ribs after contact.
+    Falloff: present, reflected light softens and fades away from the glass.
+    Size: present, the taller menus take longer when distance scaling is on.
+    Alive: present, drifting reflections and pointer light are computed independently of the tap clock.
+    Impact: present, a local pulse at the rim marks contact without moving the frame.
+  --> */
+  (() => {
+    const KNOBS = [
+      { id: 'left', sym: 'A', label: 'Left', min: 40, max: 800, step: 10, value: 60, unit: ' ms',
+        does: 'Sets the time for the first move.', cause: 'Lower it until you lose track of the direction, then add a little time back.' },
+      { id: 'middle', sym: 'B', label: 'Middle', min: 40, max: 800, step: 10, value: 140, unit: ' ms',
+        does: 'Sets the time for the middle move.', cause: 'Keep this one steady while you try a faster or slower version beside it.' },
+      { id: 'right', sym: 'C', label: 'Right', min: 40, max: 800, step: 10, value: 700, unit: ' ms',
+        does: 'Sets the time for the last move.', cause: 'Raise it and tap twice. Watch how much of the first move you interrupt.' },
+      { id: 'rate', sym: 'r', label: 'Playback speed', min: 0.1, max: 1, step: 0.05, value: 1, unit: '×',
+        does: 'Slows all three moves and the rulers together.', cause: 'At 0.25× you get four times as long to see what happens between taps.' }
+    ];
+    const PRESETS = {
+      press:  { good: true, label: 'Quick repeat', mode: 'press', knobs: { left: 100, middle: 120, right: 160 } },
+      open:   { good: true, label: 'Menu at 220 ms', mode: 'menu', knobs: { left: 150, middle: 220, right: 300 } },
+      scaled: { good: true, label: 'Time by distance', mode: 'lengths', knobs: { middle: 200 }, scaled: true },
+      slow:   { good: false, label: 'Slow return', mode: 'press', knobs: { left: 120, middle: 350, right: 700 } },
+      blink:  { good: false, label: 'Page in a blink', mode: 'page', knobs: { left: 60, middle: 300, right: 400 } },
+      fixed:  { good: false, label: 'Equal time', mode: 'lengths', knobs: { middle: 200 } }
+    };
+    const $ = id => document.getElementById(id);
+    const demo = $('demo'), canvas = $('cv'), showing = $('showing');
+    const playBtn = $('play'), effectBtn = $('effect'), autoBtn = $('auto'), scaleBtn = $('scale');
+    const modes = document.querySelectorAll('[data-mode]');
+    const embed = document.documentElement.classList.contains('fx-embed');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const P = {};
+    let customMiddle = false;
+    let mode = 'press', enabled = true, playing = !reduced.matches, auto = true, scaled = false, preset = null;
+    for (const k of KNOBS) {
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.dataset.knob = k.id;
+      row.innerHTML = `<span>${k.label} <i class="fx-sym">${k.sym}</i></span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}"><small class="fx-knob-why"><b>${k.does}</b> ${k.cause}</small>`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      function show() {
+        P[k.id] = +input.value;
+        out.textContent = P[k.id] + k.unit;
+        input.setAttribute('aria-valuetext', out.textContent);
+      }
+      input.addEventListener('input', () => {
+        show();
+        clearPreset();
+        enabled = true;
+        if (k.id === 'middle') customMiddle = true;
+        if (k.id !== 'rate') preview();
+        controls();
+        draw();
+      });
+      show();
+      Object.assign(k, { input, row, show });
+      $('knobs').append(row);
+    }
+    const K = Object.fromEntries(KNOBS.map(k => [k.id, k]));
+    function setKnob(id, v) {
+      K[id].input.value = v;
+      K[id].show();
+    }
+
+    const clamp = (n, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, n));
+    const ease = u => 1 - (1-u)**2;
+    const depth = (u,s=0) => u < 1/3 ? s + (1-s)*ease(3*u) : 1 - ease((3*u-1)/2);
+    const slide = u => u*u*(3-2*u);
+    const budget = (base, rows) => Math.round(base * Math.sqrt(rows/2));
+    function duration(i) {
+      if (!enabled) return 0;
+      if (mode === 'lengths') return scaled ? budget(P.middle, i+1) : P.middle;
+      return [P.left, P.middle, P.right][i];
+    }
+    function range(i) {
+      if (mode === 'press') return [100,160];
+      if (mode === 'page') return [200,400];
+      const factor = mode === 'lengths' ? Math.sqrt((i+1)/3) : 1;
+      return [Math.round(150*factor), Math.round(300*factor)];
+    }
+    function controls() {
+      const compare = mode === 'lengths';
+      modes.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+      scaleBtn.hidden = !compare;
+      scaleBtn.setAttribute('aria-pressed', String(scaled));
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed', String(playing));
+      effectBtn.textContent = enabled ? 'Effect on' : 'Effect off';
+      effectBtn.setAttribute('aria-pressed', String(enabled));
+      autoBtn.setAttribute('aria-pressed', String(auto));
+      $('note').textContent = !playing ? 'Paused. Press Play to compare.' :
+        !enabled ? 'Tap to switch instantly.' : 'Tap to compare. Each tick is 100 ms.';
+      const action = mode === 'press' ? 'Press keys' : mode === 'page' ? 'Change pages' : 'Toggle menus';
+      canvas.setAttribute('aria-label', action + ' together. Durations in milliseconds, left to right, ' + [0,1,2].map(duration).join(', '));
+      for (const k of [K.left, K.right]) k.row.style.display = compare ? 'none' : '';
+      K.middle.row.querySelector('small').innerHTML = compare
+        ? '<b>Sets the time for two rows.</b> Turn on Scale by distance to shorten the first trip and lengthen the last.'
+        : `<b>${K.middle.does}</b> ${K.middle.cause}`;
+    }
+    // Reveal independent sliders before fx-page.js focuses a linked symbol.
+    document.addEventListener('click', e => {
+      const id = e.target.closest('.fx-var, .fx-v')?.dataset.knob;
+      if (mode === 'lengths' && (id === 'left' || id === 'right')) {
+        clearPreset(); mode = 'menu'; scaled = false;
+        preview(); controls(); draw();
+      }
+    }, true);
+    function clearPreset() {
+      preset = null;
+      showing.textContent = '';
+      showing.className = 'fx-showing';
+      document.querySelectorAll('.fx-try[aria-pressed="true"]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    }
+    function reset(id) {
+      clearPreset();
+      const pr = PRESETS[id];
+      enabled = auto = true;
+      customMiddle = false;
+      mode = pr?.mode || 'press';
+      scaled = !!pr?.scaled;
+      for (const k of KNOBS) setKnob(k.id, pr?.knobs[k.id] ?? k.value);
+      if (pr) {
+        preset = id;
+        showing.textContent = pr.label;
+        showing.className = 'fx-showing is-on ' + (pr.good ? 'is-good' : 'is-bad');
+      }
+      preview(); controls(); draw();
+    }
+    document.querySelectorAll('.fx-try').forEach(btn => btn.addEventListener('click', () => {
+      const id = btn.dataset.preset;
+      reset(preset === id ? null : id);
+      btn.setAttribute('aria-pressed', String(preset === id));
+      window.fxReveal && window.fxReveal(demo);
+    }));
+    $('reset').onclick = () => reset();
+    modes.forEach(b => b.onclick = () => {
+      clearPreset();
+      mode = b.dataset.mode;
+      scaled = false;
+      if (!customMiddle) setKnob('middle', { press: 140, menu: 220, page: 300, lengths: 200 }[mode]);
+      preview(); controls(); draw();
+    });
+    scaleBtn.onclick = () => {
+      clearPreset(); scaled = !scaled; enabled = true;
+      preview(); controls(); draw();
+    };
+    effectBtn.onclick = () => {
+      clearPreset(); enabled = !enabled;
+      if (enabled) preview();
+      controls(); draw();
+    };
+    autoBtn.onclick = () => {
+      clearPreset(); auto = !auto;
+      if (auto) preview();
+      controls(); draw();
+    };
+
+    let age = 0, clock = 0, goal = 1, idle = 0;
+    const starts = [0,0,0];
+    function progress(i, u) {
+      if (mode === 'press') return depth(u,starts[i]);
+      const f = mode === 'page' ? slide(u) : ease(u);
+      return starts[i] + (goal - starts[i])*f;
+    }
+    function tap() {
+      for (let i = 0; i < 3; i++) {
+        const D = duration(i);
+        starts[i] = progress(i, D ? clamp(age/D) : 1);
+      }
+      goal = 1 - goal;
+      age = playing ? 0 : 1000;
+    }
+    function preview() {
+      starts.fill(0);
+      goal = 1;
+      idle = 0;
+      age = playing ? 0 : P.middle * (mode === 'press' ? 0.4 : 0.64);
+    }
+    function advance(dt) {
+      clock += dt;
+      if (embed && !auto && (idle += dt) >= 3000) { auto = true; age = 1800; }
+      const elapsed = dt * P.rate;
+      if (auto && age + elapsed >= 1800) {
+        const remainder = age + elapsed - 1800;
+        tap();
+        age = remainder;
+      } else age += elapsed;
+    }
+
+    // Canvas 2D draws the glass, reflections and rulers on one clock with paths and gradients alone.
+    const ctx = canvas.getContext('2d', { alpha: false });
+    const tau = 2*Math.PI;
+    const amber = a => `rgba(255,103,19,${a})`;
+    const gold = a => `rgba(255,180,72,${a})`;
+    const cream = a => `rgba(255,242,198,${a})`;
+    const white = a => `rgba(255,255,255,${a})`;
+    let W = 0, H = 0, DPR = 1, pointer = null;
+    function stops(g, colours) {
+      colours.forEach((c, i) => g.addColorStop(i/(colours.length-1), c));
+      return g;
+    }
+    function vertical(y, end, colours) {
+      return stops(ctx.createLinearGradient(0,y,0,end), colours);
+    }
+    function horizontal(x, end, colours) {
+      return stops(ctx.createLinearGradient(x,0,end,0), colours);
+    }
+    function oval(x,y,rx,ry) {
+      ctx.beginPath(); ctx.ellipse(x,y,rx,ry,0,0,tau);
+    }
+    function box(x,y,w,h,r) {
+      ctx.beginPath(); ctx.roundRect(x,y,w,h,r);
+    }
+    function fill(c) { ctx.fillStyle = c; ctx.fill(); }
+    function stroke(c,w) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.stroke(); }
+    function line(x,y,x2,y2) {
+      ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x2,y2);
+    }
+    function glow(x,y,rx,ry,c,a) {
+      if (a < 0.002) return;
+      ctx.save();
+      ctx.translate(x,y);
+      ctx.scale(rx,ry);
+      ctx.fillStyle = stops(ctx.createRadialGradient(0,0,0,0,0,1),
+        [c(a),c(a*0.64),c(a*0.24),c(a*0.06),c(0)]);
+      ctx.fillRect(-1,-1,2,2);
+      ctx.restore();
+    }
+
+    // Local units, radius 100. Project a circular cap and the socket below it as ellipses.
+    function key(p, pulse, shine, hover) {
+      const top = -27 + 47*p, base = 29;
+      const heat = 0.16 + 0.38*goal + 0.35*p + 0.1*pulse;
+      glow(0,top,155,141,amber,0.16+heat*0.24);
+      glow(0,base+25,162,139,amber,0.13+heat*0.31);
+      oval(0,base+6,117,90);
+      fill('#050405');
+      stroke(vertical(-45,123,['#242120','#0c0c0d','#49413e']),2.1);
+      oval(0,base,116,89);
+      fill(vertical(-60,118,['#575254','#181618','#0c0b0d','#211f20']));
+      stroke(vertical(-60,118,[white(0.36),white(0.05),white(0.19)]),1.5);
+      oval(0,base,109,83);
+      fill('#080505');
+      stroke('#030203',4);
+      oval(0,base,106,81);
+      stroke(amber(heat*0.9),2.4);
+      glow(0,base+64,133,53,amber,heat*0.7);
+      glow(0,base+77,110,20,gold,heat*0.5);
+
+      // Front half of the cylinder. Vertical facets bunch up towards the silhouette.
+      ctx.beginPath();
+      ctx.ellipse(0,top,100,76,0,Math.PI,tau);
+      ctx.ellipse(0,base,100,76,0,0,Math.PI);
+      ctx.closePath();
+      fill(horizontal(-100,100,['#ffc065','#a74609','#ff8d18','#d45107','#ab3508','#fa6209','#ffc16a']));
+      ctx.save(); ctx.clip();
+      glow(0,top+67,162,60,amber,0.9);
+      for (let j=0; j<54; j++) {
+        const a = Math.PI*(j+0.5)/54;
+        const x = -100*Math.cos(a), y = 76*Math.sin(a);
+        const bright = (0.5+0.5*Math.cos(a*8+shine*3-5*p))**4;
+        const ridge = 5.8*Math.sin(a);
+        ctx.fillStyle = 'rgba(43,9,4,0.46)';
+        ctx.fillRect(x-ridge*0.5,top+y-3,ridge*0.44,base-top+4);
+        ctx.fillStyle = cream(0.26+bright*0.69);
+        ctx.fillRect(x,top+y-3,ridge*0.32,base-top+4);
+      }
+      glow(45*shine,base+63,80,43,cream,heat*0.91);
+      glow(82*shine,top+71,61,23,cream,0.54);
+      ctx.restore();
+      ctx.beginPath(); ctx.ellipse(0,base-2,100,76,0,0,Math.PI);
+      stroke(gold(0.92),3);
+      stroke(cream(0.82),1.3);
+
+      ctx.save();
+      ctx.translate(0,top); ctx.scale(1,0.76);
+      oval(0,0,100,100);
+      fill(vertical(-100,100,['#ffdc9a','#cf6920','#7b310c','#ff951d','#fff1c4']));
+      stroke(cream(0.94),2);
+      oval(0,-2,95,95);
+      fill('#4c1b07');
+      stroke(gold(1),3);
+      oval(0,-3,91,91);
+      const lens = ctx.createRadialGradient(0,-9,2,0,-3,91);
+      lens.addColorStop(0,'#241511'); lens.addColorStop(0.64,'#25140f');
+      lens.addColorStop(0.85,'#43210d'); lens.addColorStop(0.96,'#a84509'); lens.addColorStop(1,'#ffab30');
+      fill(lens);
+      stroke(cream(0.86),1.9);
+      ctx.save(); ctx.clip();
+      glow(shine*60,-76,120,73,cream,0.22+hover*0.22);
+      glow(0,78,94,26,gold,0.72);
+      glow(0,0,108,108,amber,heat*0.57);
+      glow(shine*80,-64,56,12,white,0.34);
+      for (let j=0; j<72; j++) {
+        const a = j*tau/72, x = Math.sin(a), y = -Math.cos(a);
+        const r = j%6 ? 77 : 72;
+        line(r*x,r*y-3,83*x,83*y-3);
+        stroke(cream(0.15+0.27*heat+0.38*Math.exp(-((x-shine)**2)*16)),1.55);
+      }
+      ctx.restore();
+      // The power engraving changes state immediately, even at zero duration.
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(0,0,34,-Math.PI*0.31,Math.PI*1.31);
+      ctx.moveTo(0,-44); ctx.lineTo(0,-5);
+      stroke(amber(heat*0.08),45);
+      stroke(amber(heat*0.14),32);
+      stroke(amber(heat*0.21),23);
+      stroke(amber(heat*0.38),15);
+      stroke(gold(0.42+heat*0.56),10);
+      stroke(cream(0.24+heat*0.75),7);
+      if (goal || pulse) stroke(white(goal ? 0.95 : pulse),4.2);
+      ctx.restore();
+      glow(0,top+72,105,22,cream,0.37+0.4*p);
+      glow(shine*83,top-60,54,32,gold,heat*0.45);
+      glow(0,top,68,60,gold,0.15*goal);
+      glow(0,top,143,130,gold,0.22*pulse);
+    }
+
+    function menu(rows, f, pulse, shine, hover) {
+      const y = -128, h = 56*rows*f, end = y+54+h;
+      glow(0,end,117,88,amber,0.18+0.24*pulse);
+      box(-70,y,140,54+h,26);
+      fill(horizontal(-70,70,['#623111','#301b11','#211611','#301b11','#703410']));
+      stroke(vertical(y,end,[cream(0.84),gold(0.42),cream(0.9)]),2);
+      ctx.save(); ctx.clip();
+      glow(0,end,110,47,amber,0.8);
+      glow(shine*55,end-2,56,12,cream,0.67);
+      for (let j=0; j<rows; j++) {
+        const cy = end-28-56*(rows-1-j);
+        ctx.save(); ctx.translate(0,cy);
+        ctx.lineCap = 'round';
+        if (!j) {
+          oval(0,0,10,10); fill('#ffe7af');
+          for (let k=0; k<8; k++) {
+            ctx.rotate(tau/8);
+            line(15,0,19,0); stroke('#ffdda0',2.6);
+          }
+        } else if (j === 1) {
+          oval(0,0,15,15); stroke('#ffeec7',2.8);
+          ctx.beginPath(); ctx.arc(0,0,15,Math.PI/2,Math.PI*1.5); fill('#ffdc95');
+        } else {
+          ctx.beginPath(); ctx.arc(0,0,16,0.2,4.52);
+          ctx.bezierCurveTo(-9,-1,4,9,15.7,3.2); fill('#fff0ce');
+        }
+        ctx.restore();
+      }
+      ctx.restore();
+      box(-70,y,140,54,26);
+      fill(vertical(y,y+54,['#ac5a21','#4c260f','#49200a','#cc5407']));
+      stroke(vertical(y,y+54,[cream(0.96),gold(0.65),cream(0.94)]),2.3);
+      glow(33*shine,y+15,58,22,cream,0.25+hover*0.27);
+      glow(0,y+27,78,51,gold,0.43+pulse*0.4);
+      for (let j=-1; j<=1; j++) {
+        oval(18*j,y+27,4.7,4.7); fill('#fff9df');
+      }
+    }
+
+    // Two prints made of fine filaments. The entire print travels with its page.
+    function print(index, shift) {
+      ctx.save(); ctx.translate(shift,0);
+      ctx.fillStyle = index ? '#201111' : '#211609'; ctx.fillRect(-100,-125,201,250);
+      glow(0,0,154,175,index ? amber : gold,0.48);
+      ctx.rotate(index ? -0.64 : 0.64);
+      for (let j=0; j<48; j++) {
+        const v = j/47, y = 185*(v-0.5);
+        ctx.beginPath(); ctx.moveTo(-175,y-62);
+        ctx.bezierCurveTo(-43,y+170-150*v,43,y-20-150*v,175,y+62);
+        stroke(index ? amber(0.5) : gold(0.45),4);
+        stroke(cream(0.36+0.6*Math.cos(Math.PI*v)**4),1.25);
+      }
+      ctx.restore();
+    }
+    function page(f,pulse,shine,hover) {
+      glow(0,20,150,178,amber,0.25+pulse*0.15);
+      box(-100,-125,200,250,21);
+      ctx.save(); ctx.clip();
+      print(0,-200*f); print(1,200*(1-f));
+      glow(100-200*f,0,24,190,cream,0.62);
+      glow(85*shine,-115,132,84,cream,0.24+0.24*hover);
+      ctx.restore();
+      box(-100,-125,200,250,21);
+      stroke(vertical(-125,125,[cream(0.9),gold(0.52),cream(0.76)]),2.3);
+    }
+
+    function ruler(i,x,y,width,D,u,size) {
+      const [low,high] = range(i);
+      const status = !D ? 'Instant' : D < low ? 'Abrupt' : D > high ? 'Sluggish' : 'In range';
+      const at = t => x + width*(t/1000-0.5);
+      const head = at(D*u), tick = size*0.018;
+      line(at(0),y,at(1000),y); stroke(white(0.24),1.3);
+      for (let t=0; t<=1000; t+=100) {
+        line(at(t),y+tick*0.7,at(t),y+tick*(t%500 ? 1.4 : 1.9));
+        stroke(white(0.36),1);
+      }
+      ctx.beginPath(); ctx.moveTo(at(low),y-tick); ctx.lineTo(at(low),y-tick*1.9);
+      ctx.lineTo(at(high),y-tick*1.9); ctx.lineTo(at(high),y-tick);
+      stroke(cream(0.83),1.2);
+      if (D) {
+        line(at(D),y-tick,at(D),y+tick*0.68); stroke(cream(0.79),1.4);
+        line(at(0),y,head,y);
+        stroke(amber(0.21),tick*1.4); stroke(gold(1),Math.max(1.5,tick*0.52));
+        glow(head,y,tick*4,tick*3,amber,0.78);
+        oval(head,y,tick*0.56,tick*0.56); fill('#ffface');
+      }
+      const fs = clamp(size*0.048,11,20);
+      const sub = clamp(size*0.038,9,14);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = `500 ${fs}px Inter, system-ui, sans-serif`;
+      ctx.fillStyle = '#fff9f0';
+      const labelY = y+Math.max(size*0.087,fs*1.55);
+      ctx.fillText(D+' ms',x,labelY);
+      ctx.font = `400 ${sub}px Inter, system-ui, sans-serif`;
+      ctx.fillStyle = status === 'In range' ? '#ffcb84' : '#bcb6b4';
+      ctx.fillText(status,x,labelY+fs*1.21);
+    }
+    function draw() {
+      if (!W || !H) return;
+      ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
+      ctx.fillStyle = '#09090b'; ctx.fillRect(0,0,W,H);
+      const size = Math.min(H,W/1.57);
+      // Switching between fixed and scaled time must leave the trip lengths unchanged.
+      const pad = preset || mode === 'lengths' ? Math.min(45, size*0.27) : 0;
+      const rail = embed ? H/2+size*0.192 : Math.max(H*0.59, Math.min(H*0.656,H-68));
+      const radius = Math.min(size*0.2, (rail-pad-size*0.055)/2.56);
+      const cy = Math.max(pad+radius*1.28, embed ? H/2-size*0.137 : rail-size*0.32);
+      glow(W/2,cy,size*0.98,size*0.67,amber,0.065);
+      for (let i=0; i<3; i++) {
+        const x = W/2+(i-1)*size*0.508;
+        const D = duration(i), u = D ? clamp(age/D) : 1;
+        const pulse = D ? (1-u)*Math.exp(-age/90) : 0;
+        const dx = pointer ? (pointer.x-x)/radius : 0;
+        const dy = pointer ? (pointer.y-cy)/radius : 0;
+        const hover = pointer ? Math.exp(-0.66*(dx*dx+dy*dy)) : 0;
+        const drift = enabled ? 0.51*Math.sin(clock*0.0017+i)+0.24*Math.sin(clock*0.0031-i) : 0;
+        const shine = drift*(1-hover)+clamp(dx,-1,1)*hover;
+        ctx.save(); ctx.translate(x,cy); ctx.scale(radius/100,radius/100);
+        if (mode === 'press') key(progress(i,u),pulse,shine,hover);
+        else if (mode === 'page') page(progress(i,u),pulse,shine,hover);
+        else menu(mode === 'lengths' ? i+1 : 3,progress(i,u),pulse,shine,hover);
+        ctx.restore();
+        ruler(i,x,rail,size*0.394,D,u,size);
+      }
+    }
+    function resize() {
+      const rect = demo.getBoundingClientRect();
+      W = rect.width; H = rect.height;
+      if (!W || !H) return;
+      DPR = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.round(W*DPR); canvas.height = Math.round(H*DPR);
+      draw();
+    }
+    function manualTap() {
+      auto = false; idle = 0;
+      tap(); controls(); draw();
+    }
+    canvas.addEventListener('pointerdown', e => {
+      if (e.isPrimary && e.button === 0) manualTap();
+    });
+    canvas.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        if (!e.repeat) manualTap();
+      }
+    });
+    canvas.addEventListener('click', e => { if (e.detail === 0) manualTap(); });
+    canvas.addEventListener('pointermove', e => {
+      if (!e.isPrimary || !playing) return;
+      const rect = canvas.getBoundingClientRect();
+      pointer = { x: e.clientX-rect.left, y: e.clientY-rect.top };
+    });
+    const leave = () => { pointer = null; };
+    canvas.addEventListener('pointerleave', leave);
+    canvas.addEventListener('pointercancel', leave);
+
+    let raf = 0, last = 0;
+    function frame(now) {
+      const dt = clamp(now-last,0,50);
+      last = now;
+      advance(dt);
+      if (DPR !== Math.min(2,window.devicePixelRatio || 1)) resize();
+      else draw();
+      raf = requestAnimationFrame(frame);
+    }
+    function sync() {
+      controls();
+      cancelAnimationFrame(raf);
+      if (playing && !document.hidden) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    }
+    playBtn.onclick = () => { playing = !playing; sync(); };
+    document.addEventListener('visibilitychange', sync);
+    reduced.addEventListener('change', () => {
+      if (reduced.matches) { playing = false; sync(); }
+    });
+    if (embed) window.addEventListener('message', e => {
+      if (e.source !== parent) return;
+      if (e.data?.fx === 'pause') playing = false;
+      else if (e.data?.fx === 'play') playing = true;
+      else return;
+      sync();
+    });
+    preview();
+    age = playing ? 20 : 62;
+    new ResizeObserver(resize).observe(demo);
+    resize();
+    sync();
+  })();
+  </script>
+</body>
+
+</html>
