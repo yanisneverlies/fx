@@ -1,0 +1,666 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Reduced motion – fx – Yanis</title>
+  <meta name="description" content="Swap a travelling slide for a crossfade or an instant change. See how to honour the system setting and keep feedback in place." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
+  <style>
+    #demo {
+      --ink: #52ffeb;
+      container-type: inline-size;
+      color: white;
+      background: #06070b;
+      touch-action: none;
+    }
+    #cv { position: absolute; inset: 0; cursor: pointer; }
+    .turn {
+      position: absolute;
+      top: 45%;
+      transform: translateY(-50%);
+      width: clamp(44px, 9cqw, 66px);
+      aspect-ratio: 1;
+      border: 0;
+      padding: 0;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      color: #e7edf7;
+      background: transparent;
+      cursor: pointer;
+    }
+    #prev { left: 3%; }
+    #next { right: 3%; }
+    .turn::before, .turn::after {
+      content: "";
+      grid-area: 1/1;
+    }
+    .turn::before {
+      width: 76%;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: linear-gradient(150deg, #f0f6ff1c, #afbddd09), #080b1299;
+      box-shadow: inset 0 1px 1px #fff3, inset 0 0 0 1px #f0f6ff14, 0 3px 12px #0003;
+    }
+    .turn::after {
+      width: 16%;
+      aspect-ratio: 1;
+      border: solid currentColor;
+      border-width: 1.6px 1.6px 0 0;
+      transform: translateX(-16%) rotate(45deg);
+    }
+    #prev::after { transform: translateX(16%) rotate(-135deg); }
+    .turn:is(:hover, :focus-visible)::before { background-color: #293140; }
+    .turn:focus-visible { outline: 2px solid white; }
+    .readout {
+      pointer-events: none;
+      position: absolute;
+      inset: auto 5% 5.5%;
+      display: grid;
+      align-items: center;
+      grid-template-columns: 1fr auto 1fr;
+      line-height: 1.25;
+      font-size: clamp(12px, 2.45cqw, 18px);
+      font-weight: 500;
+      letter-spacing: -0.015em;
+      text-shadow: 0 1px 4px #05070e;
+    }
+    #mode {
+      justify-self: end;
+      font-size: clamp(11px, 2cqw, 14px);
+      color: #d3d7e1;
+      letter-spacing: normal;
+    }
+    .marks { display: flex; gap: clamp(5px, 1cqw, 8px); }
+    .marks i {
+      position: relative;
+      width: clamp(13px, 4.5cqw, 32px);
+      height: clamp(3px, .6cqw, 4px);
+      border-radius: 9px;
+      background: #555964;
+    }
+    .marks .selected {
+      background: var(--ink);
+      box-shadow: 0 0 9px color-mix(in srgb, var(--ink) 52%, transparent);
+    }
+    .marks .selected::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: white;
+      box-shadow: 0 0 6px 2px var(--ink), 0 0 17px 5px var(--ink);
+      opacity: var(--light, 0);
+    }
+  </style>
+</head>
+
+<body>
+  <main class="fx-shell fx-page">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 38 · Web motion</p>
+    <h1 class="fx-title">Reduced motion</h1>
+    <p class="fx-def">Reduced motion replaces unnecessary movement with quieter ways to show what changed. Here the next picture fades in where the old one sat, and a&nbsp;little light marks your place.</p>
+
+    <div class="fx-demo" id="demo" role="region" aria-roledescription="carousel" aria-label="Three forms drawn with light">
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <canvas id="cv" aria-hidden="true"></canvas>
+      <button class="turn" id="prev" type="button" aria-label="Previous picture"></button>
+      <button class="turn" id="next" type="button" aria-label="Next picture"></button>
+      <div class="readout">
+        <span id="name" aria-atomic="true" aria-live="off">Tide</span>
+        <span class="marks" aria-hidden="true"><i class="selected"></i><i></i><i></i></span>
+        <span id="mode">Reduced</span>
+      </div>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="false">Play</button>
+      <button class="fx-button" type="button" data-mode="full" aria-pressed="false">Full motion</button>
+      <button class="fx-button" type="button" data-mode="reduced" aria-pressed="true">Reduced</button>
+      <button class="fx-button" type="button" data-mode="nothing" aria-pressed="false">Nothing</button>
+      <button class="fx-button" type="button" id="alternate" aria-pressed="false">Alternate</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section" id="cooking">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Leave the centre still.</strong> Watch the gap inside Tide as Ember takes its place. The two pictures share the same centre for the whole 300&nbsp;ms.</p><button class="fx-try" type="button" data-preset="fade">Show me</button></li>
+            <li><p><strong class="lead">Give an&nbsp;instant cut a&nbsp;landmark.</strong> Set the fade to zero. The new picture is there on the first frame. The light under it lingers just long enough to catch your eye.</p><button class="fx-try" type="button" data-preset="cut">Show me</button></li>
+            <li><p><strong class="lead">Keep the new state readable.</strong> Try two quick taps on the right arrow. Even after the glow dies, the name and the lit mark tell you where you landed.</p><button class="fx-try" type="button" data-preset="mark">Show me</button></li>
+          </ol>
+        </div>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Skipping the whole click.</strong> Try the right arrow. The picture, name and mark all stay put. This is what happens if you return early from the click handler when someone asks for less motion.</p><button class="fx-try" type="button" data-preset="lost">Show me</button></li>
+            <li><p><strong class="lead">Leaving two pictures on top of each other.</strong> With a&nbsp;two-second fade, the name says Ember while you can still see most of Tide.</p><button class="fx-try" type="button" data-preset="slow">Show me</button></li>
+            <li><p><strong class="lead">Just speeding up the slide.</strong> Halve the time and the picture still crosses the same stretch of screen, twice as fast. Take the sideways trip out altogether.</p></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section" id="how">
+      <h2 class="fx-h">What’s going on</h2>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+          <p>Tap an&nbsp;arrow, then press <strong>Reduced</strong> to replay the same change. You still get the next picture. The slide, the change in size and the drift behind it all drop out together. Set the fade to zero if you’d prefer a&nbsp;cut.</p>
+          <p>For some people with vestibular disorders, movement on screen can bring on dizziness, headaches or nausea. One trigger is seeing the background travel at a&nbsp;different speed from the foreground. That’s called <strong>parallax</strong>.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What has to move?</h3>
+          <p>Imagine you’re editing an&nbsp;animation. You need to see it play to judge the timing. Now open a&nbsp;different file. You can tell which file opened without watching the old one slide away.</p>
+          <p>That’s the test for <strong>essential</strong> motion. Removing it would fundamentally change what you can do or learn, and there’s no other way to deliver the same thing that meets the guidelines.</p>
+          <p><strong>WCAG 2.2, 2.3.3 Animation from Interactions (Level AAA).</strong> People must be able to disable motion animation triggered by an&nbsp;interaction unless it’s essential. That covers the slide after a&nbsp;tap. A&nbsp;change in opacity alone falls outside that definition if the element appears to keep its size, shape and position.</p>
+          <p><strong>2.2.2 Pause, Stop, Hide (Level A)</strong> deals separately with things that start automatically alongside other content. For movement, blinking or scrolling lasting over five seconds, let people pause, stop or hide it. For automatic updates, like this carousel changing pictures, the same options apply from the start. You can also let people set the update frequency instead. Both rules have an&nbsp;exception for essential activity.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Read the system setting</h3>
+          <p>Stack the pictures in the same place. Mark the one you’re leaving as <code>previous</code> and the new one as <code>active</code>. Put the slide inside the media query. Someone who’s asked for less motion gets just the fade.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq is-code"><pre>.picture { opacity: 0; transition: opacity 300ms; }
+.picture.active { opacity: 1; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .picture {
+    transform: translateX(60%);
+    transition: transform 800ms, opacity 800ms;
+  }
+  .picture.active { transform: none; }
+  .picture.previous { transform: translateX(-60%); }
+}</pre></div>
+          </div>
+          <p>CSS can’t stop a&nbsp;JavaScript timer that picks the next picture. Read the same query when the page opens and listen for changes. Here’s where to put the check in a&nbsp;carousel that draws its own frames.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq is-code"><pre>const query = matchMedia('(prefers-reduced-motion: reduce)');
+
+function applyPreference() {
+  if (query.matches) {
+    pauseAutoplay();
+    finishCurrentSlide();
+  }
+}
+applyPreference();
+query.addEventListener('change', applyPreference);
+
+function next() {
+  const old = index;
+  index = (index + 1) % 3;
+  updateLabelAndMark(index);
+  if (query.matches) fade(old, index);
+  else slide(old, index);
+}</pre></div>
+          </div>
+          <p>Put <code>if (query.matches) return</code> at the top of <code>next()</code> and you’ve built <strong>Nothing</strong>. Update the selection before you pick a&nbsp;transition.</p>
+          <p>Try turning on reduced motion in your system settings while the demo plays. It settles on the selected picture and stops advancing. You can still use the arrows, or choose <strong>Full motion</strong> yourself.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Two ways to get from here to there</h3>
+          <p>Start the clock on the tap. Divide elapsed time <span class="tex">t</span> by the duration, stopping at one. Call that fraction <span class="tex">u</span>.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">u=\min(1,t/\knob{slide}{T}),\quad q=1-(1-u)^3(1+3u)</div><p><strong>Full motion.</strong> The slide picks up speed, then spends the last two thirds of its time slowing down.</p></div>
+            <div class="fx-eq"><div class="tex-d">x_\text{out}=-qD,\quad x_\text{in}=(1-q)D,\quad D=W\,\knob{travel}{L}/100</div><p>For Next, the old picture goes left and the new one comes in from the right. Reverse both signs for Previous.</p></div>
+            <div class="fx-eq"><div class="tex-d">s=1-\frac{\knob{depth}{Z}}{100}\frac{|x|}{D},\qquad x_\text{haze}=x\,\frac{\knob{parallax}{P}}{100}</div><p>The further each picture sits from centre, the smaller it gets. Its pool of light trails behind at a&nbsp;fraction of the speed.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">f=\min(1,t/\knob{fade}{F}),\quad C=(1-f)A+fB</div><p><strong>Reduced.</strong> Leave both pictures at full size in the middle. Take a&nbsp;little less light from the old one and a&nbsp;little more from the new one. At zero duration, use the new one straight away.</p></div>
+          </div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p>Each picture has 43 closed curves. Start with an&nbsp;oval, add a&nbsp;wave to each coordinate and shift the waves a&nbsp;little from one curve to the next. Where lines bunch up, their colours add towards white.</p>
+          <p>In Full motion, glints follow the curves. Move your pointer to tilt the picture. During a&nbsp;slide each picture also dims in proportion to its distance from centre. In Reduced, the canvas mixes two still drawings. Only the light on the new mark changes after a&nbsp;cut.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">h=\max(0,1-t/\knob{highlight}{H})^2</div><p>The mark lights immediately. Halfway through, a&nbsp;quarter of the extra glow remains. Its base colour stays on until the next tap.</p></div>
+          </div>
+          <dl class="fx-where">
+            <div><dt class="tex">W,x,s</dt><dd>Canvas width and horizontal offset in CSS pixels, then the scale of the drawing.</dd></div>
+            <div><dt class="tex">A,B,C</dt><dd>Old, new and blended pixel colours. The canvas adds weighted colour channels. It’s an&nbsp;art model of light.</dd></div>
+            <div><dt>Play</dt><dd>Runs the carousel. <strong>Alternate</strong> switches between slide and fade on successive changes. Picking a&nbsp;mode replays one change and leaves you in control.</dd></div>
+            <div><dt>Knobs</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="slide">T slide</button><button class="fx-var" type="button" data-knob="travel">L travel</button><button class="fx-var" type="button" data-knob="depth">Z depth</button><button class="fx-var" type="button" data-knob="parallax">P parallax</button><button class="fx-var" type="button" data-knob="fade">F fade</button><button class="fx-var" type="button" data-knob="highlight">H highlight</button></dd></div>
+          </dl>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fx-section" id="sources">
+      <h2 class="fx-h">Sources</h2>
+      <ol class="fx-refs">
+        <li><a href="https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions" target="_blank" rel="noopener">2.3.3 Animation from Interactions</a><span class="fx-src-host">W3C, WCAG 2.2</span><p>Vestibular symptoms, the definition of motion animation and the example of previewing an&nbsp;animation you’re editing.</p></li>
+        <li><a href="https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide" target="_blank" rel="noopener">2.2.2 Pause, Stop, Hide</a><span class="fx-src-host">W3C, WCAG 2.2</span><p>When the five-second threshold applies and why automatic updates have a&nbsp;separate rule.</p></li>
+        <li><a href="https://www.w3.org/WAI/WCAG22/Techniques/css/C39" target="_blank" rel="noopener">C39 · Using prefers-reduced-motion in CSS</a><span class="fx-src-host">W3C</span><p>How to put movement behind the <code>no-preference</code> query.</p></li>
+        <li><a href="https://www.w3.org/WAI/WCAG22/Techniques/client-side-script/SCR40" target="_blank" rel="noopener">SCR40 · Using prefers-reduced-motion in JavaScript</a><span class="fx-src-host">W3C</span><p>Checking the motion preference before starting a&nbsp;scripted animation.</p></li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/MediaQueryList/change_event" target="_blank" rel="noopener">MediaQueryList: change event</a><span class="fx-src-host">MDN</span><p>How to pick up a&nbsp;new preference while the page is open.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    Anticipation: absent on purpose, the first frame should acknowledge the tap.
+    Attack and recovery: present, immediate selection, quick acceleration and a longer coast.
+    Z axis: present in Full, the incoming folds grow as they approach the centre.
+    Material change: present, overlapping threads add light and the selected mark catches it.
+    Secondary motion: present in Full, a few glints ride the threads and fade away.
+    Falloff: present, the broad pool behind the strands moves less and fades outwards.
+    Size: n/a, these are three views in the same slot with identical travel rules.
+    Alive: present in Full, two slow waves and a damped pointer steer the light and tilt.
+    Impact: absent on purpose, a local highlight replaces a jolt or flash.
+  --> */
+  (() => {
+    const KNOBS = [
+      { id: 'slide', sym: 'T', label: 'Slide time', min: 350, max: 1600, step: 10, value: 840, unit: ' ms',
+        does: 'Times the trip in Full motion.', cause: 'Cut the time in half and the picture travels twice as fast.' },
+      { id: 'travel', sym: 'L', label: 'Slide distance', min: 15, max: 85, step: 1, value: 60, unit: '%',
+        does: 'Sets how far each picture travels in Full motion.', cause: 'At 50% it starts half a frame away from the centre.' },
+      { id: 'depth', sym: 'Z', label: 'Change in size', min: 0, max: 45, step: 1, value: 18, unit: '%',
+        does: 'Shrinks the far end of the slide in Full motion.', cause: 'At 20% the new picture starts at four fifths of its final size.' },
+      { id: 'parallax', sym: 'P', label: 'Background speed', min: 0, max: 100, step: 1, value: 32, unit: '%',
+        does: 'Moves the haze behind the picture in Full motion.', cause: 'At 100% the two travel together. Lower it to open a gap between them.' },
+      { id: 'fade', sym: 'F', label: 'Crossfade time', min: 0, max: 2000, step: 10, value: 300, unit: ' ms',
+        does: 'Times the overlap in Reduced.', cause: 'A short fade softens the change. Zero gives you a clean cut.' },
+      { id: 'highlight', sym: 'H', label: 'Highlight time', min: 100, max: 1500, step: 10, value: 620, unit: ' ms',
+        does: 'Times the extra glow on the selected mark in both modes.', cause: 'Let it outlast a short fade so you can still spot which mark changed.' }
+    ];
+    const PRESETS = {
+      fade: { good: true, label: 'Same centre', mode: 'reduced', knobs: { fade: 300 } },
+      cut:  { good: true, label: 'Instant cut', mode: 'reduced', knobs: { fade: 0, highlight: 900 } },
+      mark: { good: true, label: 'Lasting mark', mode: 'reduced', knobs: { fade: 160, highlight: 240 } },
+      lost: { good: false, label: 'Lost click', mode: 'nothing', knobs: {} },
+      slow: { good: false, label: 'Long overlap', mode: 'reduced', knobs: { fade: 2000 } }
+    };
+    const $ = id => document.getElementById(id);
+    const P = {}, demo = $('demo'), showing = $('showing'), play = $('play'), alt = $('alternate');
+    const modes = document.querySelectorAll('[data-mode]');
+    const tries = document.querySelectorAll('.fx-try');
+    const marks = document.querySelectorAll('.marks i');
+    const embed = document.documentElement.classList.contains('fx-embed');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const labels = { full: 'Full motion', reduced: 'Reduced', nothing: 'Nothing' };
+    const names = ['Tide', 'Ember', 'Iris'];
+    let mode = reduced.matches ? 'reduced' : 'full';
+    let playing = !reduced.matches, alternate = playing, suspended = false;
+    let index = 0, from = 0, to = 1, direction = 1, preset = null;
+    let age = Infinity, untilNext = 540, first = true, previewIn = 0;
+
+    for (const k of KNOBS) {
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.dataset.knob = k.id;
+      row.innerHTML = '<span>' + k.label + ' <i class="fx-sym">' + k.sym + '</i></span><output></output>' +
+        '<input type="range" min="' + k.min + '" max="' + k.max + '" step="' + k.step + '" value="' + k.value + '">' +
+        '<small class="fx-knob-why"><b>' + k.does + '</b> ' + k.cause + '</small>';
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      input.setAttribute('aria-label', k.label);
+      k.set = v => {
+        input.value = v;
+        P[k.id] = +input.value;
+        out.textContent = P[k.id] + k.unit;
+        input.setAttribute('aria-valuetext', out.textContent);
+      };
+      k.set(k.value);
+      input.addEventListener('input', () => {
+        clearPreset();
+        k.set(input.value);
+        const previousMode = mode;
+        if (k.id === 'fade') mode = 'reduced';
+        if (k.id !== 'fade' && k.id !== 'highlight' && mode !== 'full') {
+          if (reduced.matches) return;
+          mode = 'full';
+        }
+        if (mode === 'nothing') mode = 'reduced';
+        playing = alternate = false;
+        if (mode !== previousMode || age >= duration()) replay();
+        controls();
+        sync();
+      });
+      $('knobs').append(row);
+    }
+
+    // Canvas 2D can cache the fine strokes and composite the moving light without a shader.
+    const canvas = $('cv'), screen = canvas.getContext('2d', { alpha: false });
+    const stills = names.map(() => document.createElement('canvas'));
+    let W = 0, H = 0, DPR = 1, time = 0, phase = 0, pointer = 0, bend = 0;
+    const pixelRatio = () => Math.min(2, window.devicePixelRatio || 1);
+    const { sin, cos, PI, exp, abs } = Math;
+    const clamp = x => Math.max(0, Math.min(1, x));
+    const colours = [
+      ['#1771ff', '#52ffeb', '#cafffa'],
+      ['#fd425e', '#ffac50', '#ffedd0'],
+      ['#632aff', '#bc8fff', '#fff3ff']
+    ];
+    function aura(ctx, x, y, radius, colour, weight) {
+      const g = ctx.createRadialGradient(x, y, 0, x, y, radius);
+      g.addColorStop(0, colour);
+      g.addColorStop(.42, colour + '62');
+      g.addColorStop(1, colour + '00');
+      ctx.globalAlpha = weight;
+      ctx.fillStyle = g;
+      ctx.fillRect(x-radius, y-radius, radius*2, radius*2);
+    }
+
+    function point(i, j, b) {
+      const u = .5 - .5*cos(PI*j/42), a = u*PI, v = 2*u-1;
+      const c = cos(b), s = sin(b);
+      if (i === 0) return [.82*c + .145*sin(2*b+a), .325*s + .225*sin(2*b+.75+u*2.7) + .07*v];
+      if (i === 1) return [.735*c + .19*cos(3*b+.7*a), .38*s + .18*sin(3*b+u*2) + .085*v];
+      return [.71*c + .215*sin(2*b+a), .40*s + .18*cos(4*b+2.3*u)];
+    }
+    function still(i, radius) {
+      const layer = stills[i];
+      if (layer.radius === radius) return layer;
+      layer.radius = radius;
+      layer.width = Math.ceil(radius*2.5);
+      layer.height = Math.ceil(radius*1.84);
+      const ctx = layer.getContext('2d');
+      const ox = layer.width/2, oy = layer.height/2;
+      const [dark, bright, ice] = colours[i];
+      const ink = ctx.createLinearGradient(ox-radius, oy-radius*.6, ox+radius, oy+radius*.6);
+      [bright, ice, dark, bright, dark].forEach((colour, j) => ink.addColorStop(j/4, colour));
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineJoin = 'round';
+      for (let j = 0; j <= 42; j++) {
+        const a = (.5 - .5*cos(PI*j/42))*PI;
+        ctx.beginPath();
+        for (let k = 0; k <= 144; k++) {
+          const p = point(i, j, k*PI/72);
+          const x = ox + radius*p[0], y = oy + radius*p[1];
+          if (k) ctx.lineTo(x,y);
+          else ctx.moveTo(x,y);
+          // Only sample the wide bloom at intervals. Closer curves pool more light.
+          if (j%7 === 0 && k%6 === 0) aura(ctx, x, y, .26*radius, j%2 ? bright : dark, .032);
+        }
+        const power = .34 + .68*cos(a*3+.5)**4;
+        ctx.strokeStyle = j%5 === 1 ? ice : ink;
+        ctx.globalAlpha = power*.009;
+        ctx.lineWidth = radius*.095;
+        ctx.stroke();
+        ctx.globalAlpha = power*.032;
+        ctx.lineWidth = radius*.027;
+        ctx.stroke();
+        ctx.globalAlpha = power*.83;
+        ctx.lineWidth = radius*.006;
+        ctx.stroke();
+      }
+      return layer;
+    }
+    function picture(i, offset, scale, weight) {
+      if (weight <= 0) return;
+      const [dark, bright, ice] = colours[i];
+      const cx = canvas.width/2, cy = canvas.height*.45;
+      const size = Math.min(canvas.width*.34, canvas.height*.545);
+      const layer = still(i, size);
+      const x0 = cx + offset*canvas.width/W;
+      const back = cx + (x0-cx)*P.parallax/100;
+      screen.save();
+      screen.globalCompositeOperation = 'lighter';
+      aura(screen, back, cy, size*1.42, dark, weight*.17);
+      aura(screen, back-size*.28, cy, size*.78, bright, weight*.065);
+      screen.translate(x0, cy);
+      screen.rotate(phase);
+      screen.scale(scale, scale);
+      screen.globalAlpha = weight;
+      screen.drawImage(layer, -layer.width/2, -layer.height/2);
+      screen.resetTransform();
+      if (mode === 'full') {
+        const c = cos(phase), s = sin(phase), r = scale*size;
+        for (let j = 0; j <= 42; j += 7) {
+          const t = (time*(.08 + j*.001) + j*.381) % 1;
+          const [x, y] = point(i, j, t*2*PI);
+          const px = x0 + r*(x*c-y*s), py = cy + r*(y*c+x*s);
+          const strength = weight*sin(PI*t)**2;
+          aura(screen, px, py, .13*r, bright, strength*.3);
+          aura(screen, px, py, .024*r, ice, strength*.85);
+        }
+      }
+      screen.restore();
+    }
+    function ease(u) { return 1 - (1-u)**3 * (1+3*u); }
+    function fraction(t, span) { return span ? clamp(t/span) : 1; }
+    function duration() { return mode === 'full' ? P.slide : P.fade; }
+    function draw() {
+      if (!W || !H) return;
+      screen.fillStyle = '#06070b';
+      screen.fillRect(0, 0, canvas.width, canvas.height);
+      const u = fraction(age, duration());
+      if (mode === 'full') {
+        const q = ease(u);
+        const layer = (i, d) => picture(i, direction*d*W*P.travel/100,
+          1 - abs(d)*P.depth/100, 1 - abs(d));
+        layer(from, -q);
+        layer(index, 1-q);
+      } else {
+        picture(from, 0, 1, 1-u);
+        picture(index, 0, 1, u);
+      }
+      marks[index].style.setProperty('--light', (1 - fraction(age, P.highlight))**2);
+    }
+    function resize() {
+      const rect = demo.getBoundingClientRect();
+      W = rect.width; H = rect.height;
+      if (!W || !H) return;
+      DPR = pixelRatio();
+      canvas.width = Math.round(W*DPR);
+      canvas.height = Math.round(H*DPR);
+      draw();
+    }
+
+    function controls() {
+      play.textContent = playing ? 'Pause' : 'Play';
+      play.setAttribute('aria-pressed', String(playing));
+      play.disabled = mode === 'nothing';
+      alt.hidden = reduced.matches;
+      alt.setAttribute('aria-pressed', String(alternate));
+      for (const b of modes) b.setAttribute('aria-pressed', String(mode === b.dataset.mode));
+      $('mode').textContent = labels[mode];
+      $('name').setAttribute('aria-live', playing ? 'off' : 'polite');
+      if ($('name').textContent !== names[index]) $('name').textContent = names[index];
+      demo.style.setProperty('--ink', colours[index][1]);
+      marks.forEach((m, j) => m.classList.toggle('selected', index === j));
+    }
+    function clearPreset() {
+      preset = null;
+      previewIn = 0;
+      showing.textContent = '';
+      showing.className = 'fx-showing';
+      for (const b of tries) b.setAttribute('aria-pressed', 'false');
+    }
+    function replay() {
+      previewIn = 0;
+      index = mode === 'nothing' ? from : to;
+      age = mode === 'nothing' ? Infinity : 0;
+      untilNext = Math.max(2400, duration() + 1300);
+    }
+    function change(dir) {
+      if (mode === 'nothing') return;
+      direction = dir;
+      from = index;
+      to = (index + dir + 3) % 3;
+      replay();
+    }
+    function manual(dir) {
+      playing = false;
+      change(dir);
+      controls();
+      sync();
+    }
+    for (const b of modes) b.onclick = () => {
+      clearPreset();
+      playing = alternate = false;
+      mode = b.dataset.mode;
+      replay();
+      controls();
+      sync();
+    };
+    function reset() {
+      clearPreset();
+      for (const k of KNOBS) k.set(k.value);
+      mode = reduced.matches ? 'reduced' : 'full';
+      alternate = !reduced.matches;
+      if (reduced.matches) playing = false;
+      first = true;
+      from = index = 0;
+      to = direction = 1;
+      phase = time = pointer = bend = 0;
+      age = Infinity;
+      untilNext = 540;
+    }
+    $('reset').onclick = () => { reset(); controls(); sync(); };
+    for (const b of tries) b.onclick = () => {
+      const id = b.dataset.preset, active = preset === id, pr = PRESETS[id];
+      reset();
+      if (!active) {
+        preset = id;
+        for (const k of KNOBS) if (k.id in pr.knobs) k.set(pr.knobs[k.id]);
+        playing = alternate = false;
+        mode = pr.mode;
+        b.setAttribute('aria-pressed', 'true');
+        showing.textContent = pr.label;
+        showing.className = 'fx-showing is-on ' + (pr.good ? 'is-good' : 'is-bad');
+        // Let the scroll finish before showing the single change.
+        previewIn = reduced.matches ? 220 : 760;
+      }
+      controls();
+      sync();
+      window.fxReveal?.(demo);
+    };
+    play.onclick = () => {
+      clearPreset();
+      playing = !playing;
+      if (playing) untilNext = Math.max(450, duration()-age+700);
+      else age = Infinity;
+      controls();
+      sync();
+    };
+    alt.onclick = () => {
+      if (reduced.matches) return;
+      clearPreset();
+      alternate = !alternate;
+      if (alternate) {
+        if (mode === 'nothing') mode = 'full';
+        first = false;
+        playing = true;
+        untilNext = Math.max(500, duration()-age+700);
+      }
+      controls();
+      sync();
+    };
+
+    $('prev').onclick = () => manual(-1);
+    $('next').onclick = () => manual(1);
+    demo.addEventListener('focusin', () => {
+      if (!playing) return;
+      playing = false;
+      age = Infinity;
+      controls();
+      sync();
+    });
+    demo.addEventListener('keydown', e => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      if (!e.repeat) manual(e.key === 'ArrowLeft' ? -1 : 1);
+    });
+    let down = null;
+    canvas.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0) return;
+      canvas.setPointerCapture(e.pointerId);
+      down = e.clientX;
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (!e.isPrimary || mode !== 'full') return;
+      const r = canvas.getBoundingClientRect();
+      pointer = clamp((e.clientX - r.left)/W)*2 - 1;
+      if (!raf) sync();
+    });
+    canvas.addEventListener('pointerup', e => {
+      if (!e.isPrimary || down === null) return;
+      const dx = e.clientX-down;
+      down = null;
+      manual(dx > 18 ? -1 : 1);
+    });
+    canvas.addEventListener('pointercancel', () => { down = null; pointer = 0; });
+    canvas.addEventListener('pointerleave', () => { pointer = 0; if (!raf) sync(); });
+
+    let raf = 0, last = 0;
+    function schedule() {
+      const settling = mode === 'full' && abs(pointer-bend) > .001;
+      if (!suspended && !document.hidden &&
+          (playing || previewIn > 0 || age < Math.max(duration(), P.highlight) || settling)) {
+        raf = requestAnimationFrame(frame);
+      }
+    }
+    function frame(now) {
+      raf = 0;
+      const dt = Math.min(50, Math.max(0, now-last));
+      last = now;
+      age += dt;
+      if (previewIn > 0 && (previewIn -= dt) <= 0) replay();
+      if (playing && (untilNext -= dt) <= 0) {
+        if (alternate && !first) mode = mode === 'full' ? 'reduced' : 'full';
+        first = false;
+        change(1);
+      }
+      if (age === 0) controls();
+      if (mode === 'full') {
+        if (playing || age < P.slide) time += dt/1000;
+        bend += (pointer-bend) * (1-exp(-dt/120));
+        phase = .027*sin(1.6*time) + .015*sin(2.31*time) + .115*bend;
+      }
+      if (DPR !== pixelRatio()) resize();
+      else if (mode === 'full' || age <= Math.max(duration(), P.highlight)+dt) draw();
+      schedule();
+    }
+    function sync() {
+      cancelAnimationFrame(raf);
+      raf = 0;
+      last = performance.now();
+      draw();
+      schedule();
+    }
+    document.addEventListener('visibilitychange', sync);
+    reduced.addEventListener('change', () => {
+      if (reduced.matches) {
+        clearPreset();
+        playing = alternate = false;
+        mode = 'reduced';
+        age = Infinity;
+        pointer = bend = 0;
+      }
+      controls();
+      sync();
+    });
+    if (embed) window.addEventListener('message', e => {
+      if (e.source !== parent) return;
+      if (e.data?.fx === 'pause') suspended = true;
+      else if (e.data?.fx === 'play') suspended = false;
+      else return;
+      sync();
+    });
+    controls();
+    new ResizeObserver(resize).observe(demo);
+    resize();
+    schedule();
+    last = performance.now();
+  })();
+  </script>
+</body>
+
+</html>
