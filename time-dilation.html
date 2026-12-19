@@ -1,0 +1,598 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Time dilation – fx – Yanis</title>
+  <meta name="description" content="Move a clock closer to a heavy mass. Count its seconds against a distant clock, then compare hovering with orbiting." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
+</head>
+
+<body>
+  <main class="fx-shell fx-page">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 51 · Gravitation</p>
+    <h1 class="fx-title">Time dilation</h1>
+    <p class="fx-def">A&nbsp;clock close to a&nbsp;heavy mass, or moving fast, counts fewer seconds than a&nbsp;clock at rest far away. To anyone carrying it, it ticks as usual.</p>
+
+    <div class="fx-demo" id="demo">
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <canvas id="cv" role="slider" aria-label="Left clock radius in Schwarzschild radii" aria-orientation="vertical" tabindex="0" style="touch-action:none; cursor:ns-resize; outline-offset:-4px"></canvas>
+      <p class="fx-demo-note" id="note">Drag up or down to move the left clock.</p>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="effect" aria-pressed="true">Effect on</button>
+      <button class="fx-button" type="button" id="orbit" aria-pressed="false">Orbit</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section" id="cooking">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">2</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Leave the last few seconds in&nbsp;view.</strong> Watch the two ends. By the time the right clock sheds its seventh bead, the left has only just shed its second. You can see the difference even with the hands paused.</p><button class="fx-try" type="button" data-preset="count">Show me</button></li>
+            <li><p><strong class="lead">Change just the motion.</strong> Put both left clocks at the same radius, 1.6&nbsp;times the horizon radius. Let the first orbit while the second hovers. In eight distant seconds they count 2.00 and 4.90&nbsp;seconds. The weightless one falls behind.</p><button class="fx-try" type="button" data-preset="pair">Show me</button></li>
+          </ol>
+        </div>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">2</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Losing the previous tick.</strong> Give each bead half a&nbsp;distant second to live. Even on the right, the thread clears before the next tick. There’s no spacing left to&nbsp;read.</p><button class="fx-try" type="button" data-preset="brief">Show me</button></li>
+            <li><p><strong class="lead">Racing through the comparison.</strong> At 6× the right hand makes six turns a&nbsp;second. Try to follow one turn and catch the moment the bead comes off.</p><button class="fx-try" type="button" data-preset="rush">Show me</button></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section" id="how">
+      <h2 class="fx-h">What’s going on</h2>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+          <p>One turn takes one second on that clock. Each turn releases a&nbsp;bead. All the beads travel at the same speed along their threads, so a&nbsp;wide space between two beads means a&nbsp;long wait between ticks.</p>
+          <p>Each figure shows that clock’s own time, called <strong>proper time</strong> <span class="tex">\tau</span>. If you carry the left clock, your pulse and the clock keep their usual pace together. You only notice the lag when you compare counts with the clock on the right. Its reading is far-away time <span class="tex">t</span>.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Hold the clock still</h3>
+          <p>Imagine a&nbsp;spherical mass that doesn’t spin. Measure the radius from its centre in units of <span class="tex">R_s=2GM/c^2</span>, the horizon radius of a&nbsp;<a href="black-holes.html">black hole</a> of that mass. Outside the mass, general relativity gives this many seconds per distant second.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">h=\frac{d\tau}{dt}=\sqrt{1-\frac{R_s}{\knob{radius}{r}}}</div><p>At 10, 6, 3 and 1.5 times <span class="tex">R_s</span> a&nbsp;hovering clock counts 0.949, 0.913, 0.816 and 0.577&nbsp;seconds respectively.</p></div>
+          </div>
+          <p>You can only hover above the horizon, <span class="tex">r&gt;R_s</span>. At the horizon the formula gives zero, but holding still there would take infinite thrust. A&nbsp;falling clock crosses in finite time of its own. The distant time assigned to that crossing runs off to&nbsp;infinity.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Let it orbit</h3>
+          <p>First compare two clocks side by side as one passes the other. Speed alone slows the moving one in the local rest frame. Multiply that factor by the hovering rate to compare it with the distant clock.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">s=\sqrt{1-\frac{\knob{speed}{v}^2}{c^2}}</div><p>At 60% of the speed of light, the moving clock counts 0.8&nbsp;seconds per second on the nearby hovering clock.</p></div>
+            <div class="fx-eq"><div class="tex-d">\frac{\knob{speed}{v}}{c}=\sqrt{\frac{R_s}{2(\knob{radius}{r}-R_s)}}</div><p>In circular free fall, the radius fixes the speed measured by someone hovering there.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">\frac{d\tau}{dt}=h\,s=\sqrt{1-\frac{1.5\,R_s}{\knob{radius}{r}}}</div><p>At <span class="tex">6R_s</span>, a&nbsp;distant minute gives 54.77&nbsp;seconds hovering and 51.96&nbsp;seconds orbiting. Weightlessness leaves both effects in&nbsp;place.</p></div>
+          </div>
+          <p>The last formula needs a&nbsp;circular orbit above <span class="tex">1.5R_s</span>. At that radius only light can circle. The innermost stable circle is at <span class="tex">3R_s</span>. Between the two, a&nbsp;tiny nudge can send the clock off its path.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Light also takes time to get out</h3>
+          <p>Lower a&nbsp;source from <span class="tex">10R_s</span> to <span class="tex">6R_s</span>. Beyond the extra distance, gravity adds another <span class="tex">(R_s/c)\ln(9/5)</span> to the outward light trip. On the demo’s invented scale of <span class="tex">R_s/c=1</span>&nbsp;second, that’s 0.588&nbsp;seconds.</p>
+          <p>Once the source stays put, every pulse gets the same delay. It shifts the whole train of pulses once. The clock itself keeps losing 5.23&nbsp;seconds every distant minute. The change in light colour gets its own entry, fx&nbsp;52.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What clocks on Earth actually show</h3>
+          <p>Close to a&nbsp;black hole you could get gaps this big from gravity. Near Earth the rate changes by less than a&nbsp;billionth. In 2010, NIST raised one of two aluminium ion clocks by just 33&nbsp;cm and measured the higher clock running faster.</p>
+          <p>GPS compares the satellite with a&nbsp;clock at sea level. Take a&nbsp;circular orbit 26,562&nbsp;km from Earth’s centre. Multiply each fractional rate difference by the number of microseconds in a&nbsp;day.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">(6.96929-1.66970)\times 8.64</div><p><strong>Gravity gives +45.788&nbsp;µs/day.</strong> The sea level reference and the satellite’s gravitational loss are in parts per ten billion. The higher clock loses less.</p></div>
+            <div class="fx-eq"><div class="tex-d">-\frac{v^2}{2c^2}\times 86\,400\,000\,000</div><p><strong>Speed costs 7.213&nbsp;µs/day.</strong> At 3,873.83&nbsp;m/s the first correction to the speed factor is enough.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">45.788-7.213=+38.575</div><p>The satellite gains <strong>38.575&nbsp;µs/day</strong>. GPS clocks are set slightly slow before launch.</p></div>
+          </div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p>The right clock supplies one master time. The middle two hover at <span class="tex">1.6R_s</span> and <span class="tex">3R_s</span>. Drag or use the arrow keys to change the left radius. Save its reading each time the rate changes. Between changes, work from the master time. Adding a&nbsp;fixed amount per frame would make a&nbsp;120&nbsp;Hz screen run twice as fast as a&nbsp;60&nbsp;Hz one.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">\Delta t=\knob{playback}{p}\min(\Delta t_{\rm frame},0.05)</div><p>Use animation timestamps in seconds. Cap long gaps at 50&nbsp;ms before scaling playback.</p></div>
+            <div class="fx-eq"><div class="tex-d">\tau(t)=\tau_0+h\,s\,(t-t_0)</div><p>Keep the reading and master time at the last change. Two seconds at <span class="tex">10R_s</span> then two at <span class="tex">6R_s</span>, both hovering, give 3.723&nbsp;seconds. <strong>Effect off</strong> starts all four together at unit rate.</p></div>
+            <div class="fx-eq"><div class="tex-d">u=(t-t_{\rm tick})/\knob{memory}{L}</div><p>Save the exact master time of each whole second. The bead travels this fraction of its thread and fades over the last fifth.</p></div>
+          </div>
+          <dl class="fx-where">
+            <div><dt class="tex">G,M,c</dt><dd>Gravitational constant, central mass and speed of light.</dd></div>
+            <div><dt>Drawing</dt><dd>The rates follow the equations. Positions compress the distances. Dragging skips the trip between radii. Orbit shows the rate at a&nbsp;fixed spot. Colour hints at depth. Beads record emission times without light delay. At the end of a&nbsp;preview the beads gather and the hands return to zero.</dd></div>
+            <div><dt>Knobs</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="radius">r radius</button><button class="fx-var" type="button" data-knob="speed">v local speed</button><button class="fx-var" type="button" data-knob="playback">p playback</button><button class="fx-var" type="button" data-knob="memory">L thread time</button></dd></div>
+          </dl>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fx-section" id="sources">
+      <h2 class="fx-h">Sources</h2>
+      <ol class="fx-refs">
+        <li><a href="https://www.damtp.cam.ac.uk/user/tong/gr/grhtml/S6.html" target="_blank" rel="noopener">General Relativity, §6</a><span class="fx-src-host">David Tong, Cambridge</span><p>Time outside a&nbsp;spherical mass and what a&nbsp;falling observer experiences at the horizon.</p></li>
+        <li><a href="https://www.damtp.cam.ac.uk/user/tong/gr/grhtml/S1.html" target="_blank" rel="noopener">General Relativity, §1</a><span class="fx-src-host">David Tong, Cambridge</span><p>Where circular orbits lose stability and where light can circle.</p></li>
+        <li><a href="https://galileo.phys.virginia.edu/classes/252/srelwhat.html" target="_blank" rel="noopener">Special Relativity: What Time is it?</a><span class="fx-src-host">Michael Fowler, University of Virginia</span><p>The speed factor derived by timing light between two mirrors.</p></li>
+        <li><a href="https://www.nist.gov/news-events/news/2010/09/nist-pair-aluminum-atomic-clocks-reveal-einsteins-relativity-personal-scale" target="_blank" rel="noopener">Atomic clocks at different heights</a><span class="fx-src-host">NIST, 2010</span><p>The 33&nbsp;cm height test and a&nbsp;separate test with a&nbsp;moving ion.</p></li>
+        <li><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5253894/" target="_blank" rel="noopener">Relativity in the Global Positioning System</a><span class="fx-src-host">Neil Ashby, 2003</span><p>The sea level reference rate, satellite clock adjustment and signal delay.</p></li>
+        <li><a href="https://www.w3.org/TR/hr-time-3/" target="_blank" rel="noopener">High Resolution Time</a><span class="fx-src-host">W3C</span><p>A&nbsp;steady time source independent of adjustments to the system clock.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    Anticipation: absent on purpose, each hand marks an exact interval.
+    Attack and recovery: present, a tick lights the glass at once and fades exponentially.
+    Z axis: present, the held clock lifts and the travelling beads recede.
+    Material change: present, the moving hand lights the glass and the nearest pulse warms the limb.
+    Secondary motion: present, each turn releases a bead with its own lifetime.
+    Falloff: present, light softens away from each source and old beads fade.
+    Size: n/a, the clocks have identical dimensions for comparison.
+    Alive: present, each hand and bead comes from the clock history, periodic in the card.
+    Impact: absent on purpose, there is no collision to shake the frame.
+  --> */
+  (() => {
+    const KNOBS = [
+      { id: 'radius', sym: 'r', label: 'Left clock radius', min: 1.01, max: 10, step: .01, value: 1.1, unit: ' Rₛ',
+        does: 'Moves the left clock away from the mass as you raise it.', cause: 'The biggest change in rate comes just above the horizon. Orbit starts at 1.51 Rₛ or higher.' },
+      { id: 'speed', sym: 'v', label: 'Local speed', min: 0, max: .999, step: .001, value: 0, unit: ' c',
+        does: 'Set zero to hover or add speed to slow the left clock further.', cause: 'Orbit sets the speed for you. Move this slider to pick your own speed instead.' },
+      { id: 'playback', sym: 'p', label: 'Playback speed', min: .25, max: 6, step: .25, value: 1, unit: '×',
+        does: 'Speeds up the four clocks together.', cause: 'Slow them down to see a bead leave as the hand points up.' },
+      { id: 'memory', sym: 'L', label: 'Thread time', min: .5, max: 12, step: .5, value: 9, unit: ' s',
+        does: 'Fits this many distant seconds along each thread.', cause: 'A longer history packs the beads closer together.' }
+    ];
+    const PRESETS = {
+      count: { good: true, label: 'Seven ticks against two', knobs: { radius: 1.1, memory: 9 } },
+      pair: { good: true, label: 'Orbit beside hover', knobs: { radius: 1.6 }, orbit: true },
+      brief: { good: false, label: 'Too little history', knobs: { memory: .5 } },
+      rush: { good: false, label: 'Six turns a second', knobs: { playback: 6 } }
+    };
+    const P = {};
+    const demo = document.getElementById('demo');
+    const embed = document.documentElement.classList.contains('fx-embed');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const playBtn = document.getElementById('play');
+    const effectBtn = document.getElementById('effect');
+    const orbitBtn = document.getElementById('orbit');
+    const showing = document.getElementById('showing');
+    const knobsEl = document.getElementById('knobs');
+    const note = document.getElementById('note');
+    let playing = !reduced.matches, enabled = true, orbit = false, dragging = false;
+    let preset = null, waiting = false, auto = embed;
+    for (const k of KNOBS) {
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.dataset.knob = k.id;
+      row.innerHTML = `<span>${k.label} <i class="fx-sym">${k.sym}</i></span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}"><small class="fx-knob-why"><b>${k.does}</b> ${k.cause}</small>`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      k.input = input;
+      k.show = () => { P[k.id] = +input.value; out.textContent = P[k.id] + k.unit; };
+      k.show();
+      input.addEventListener('input', () => change(k.id, +input.value));
+      knobsEl.append(row);
+    }
+    const K = Object.fromEntries(KNOBS.map(k => [k.id, k]));
+    const setKnob = (id, v) => { K[id].input.value = v; K[id].show(); };
+    const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+    const hover = r => Math.sqrt(1 - 1/r);
+    const orbitSpeed = r => Math.sqrt(.5/(r-1));
+    const rates = [0, hover(1.6), hover(3), 1];
+    function rateOf(i) {
+      if (!enabled) return 1;
+      if (i) return rates[i];
+      if (orbit) return Math.sqrt(1 - 1.5/P.radius);
+      return hover(P.radius) * Math.sqrt(1 - P.speed*P.speed);
+    }
+
+    // Only the movable clock needs a new origin when its rate changes.
+    const pulses = [[],[],[],[]];
+    const STILL = 7.42, TRAVEL = .19;
+    let time = 0, origin = 0, saved = 0;
+    const looping = () => auto || !!preset;
+    const master = () => looping() ? Math.min(time, 9) : time;
+    const reading = (i,t) => i ? t*rateOf(i) : saved + (t-origin)*rateOf(0);
+    function record(from,to) {
+      for (let i=0; i<4; i++) {
+        const a = reading(i,from), b = reading(i,to);
+        for (let n=Math.floor(Math.max(a,b-K.memory.max))+1; n<=b; n++) {
+          pulses[i].push(from + (n-a)/rateOf(i));
+        }
+        // Retain the longest selectable history even when showing a short one.
+        while (pulses[i].length && pulses[i][0] < to-K.memory.max) pulses[i].shift();
+      }
+    }
+    function startAt(t) {
+      time = t;
+      origin = saved = 0;
+      for (const list of pulses) list.length = 0;
+      record(0,master());
+    }
+    function advance(dt) {
+      const from = master();
+      time += dt * P.playback;
+      // The card runs for nine seconds, then spends 900 ms gathering the beads.
+      if (looping() && time >= 9.9) startAt(time % 9.9);
+      else record(from,master());
+    }
+    function controls() {
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed', String(playing));
+      effectBtn.textContent = enabled ? 'Effect on' : 'Effect off';
+      effectBtn.setAttribute('aria-pressed', String(enabled));
+      orbitBtn.setAttribute('aria-pressed', String(orbit));
+      const minimum = orbit ? 1.51 : 1.01;
+      K.radius.input.min = minimum;
+      canvas.setAttribute('aria-valuemin', minimum);
+      canvas.setAttribute('aria-valuemax', K.radius.max);
+      canvas.setAttribute('aria-valuenow', P.radius);
+      canvas.setAttribute('aria-valuetext', P.radius + ' horizon radii, ' + rateOf(0).toFixed(3) + ' seconds per distant second');
+      note.textContent = !enabled ? 'All four clocks count together.' :
+        orbit ? 'Left clock in orbit. Drag up or down.' :
+        P.speed ? 'Left clock moving. Set speed to zero to hover.' :
+        'Drag up or down to move the left clock.';
+    }
+    function clearPreset() {
+      preset = null;
+      waiting = false;
+      showing.textContent = '';
+      showing.className = 'fx-showing';
+      document.querySelectorAll('.fx-try[aria-pressed="true"]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    }
+    function change(id, value) {
+      // Close the previous segment under its old rate before touching any controls.
+      const resume = waiting;
+      time = master();
+      saved = reading(0,time);
+      origin = time;
+      auto = false;
+      clearPreset();
+      if (id === 'speed') orbit = false;
+      if (id === 'orbit') {
+        orbit = value;
+        setKnob('speed', 0);
+      } else setKnob(id,value);
+      if (orbit) {
+        setKnob('radius', Math.max(1.51,P.radius));
+        setKnob('speed', orbitSpeed(P.radius).toFixed(3));
+      }
+
+      controls();
+      draw();
+      if (resume) sync();
+    }
+    function reset(id) {
+      clearPreset();
+      enabled = true;
+      const pr = PRESETS[id];
+      orbit = !!pr?.orbit;
+      K.radius.input.min = K.radius.min;
+      for (const k of KNOBS) setKnob(k.id, pr?.knobs[k.id] ?? k.value);
+      if (orbit) setKnob('speed', orbitSpeed(P.radius).toFixed(3));
+      if (pr) {
+        preset = id;
+        showing.className = 'fx-showing is-on ' + (pr.good ? 'is-good' : 'is-bad');
+        showing.textContent = pr.label;
+        playing = waiting = true;
+      }
+      startAt(playing ? 0 : STILL);
+      sync();
+      draw();
+    }
+    document.querySelectorAll('.fx-try').forEach(btn => btn.addEventListener('click', () => {
+      const id = btn.dataset.preset;
+      reset(preset === id ? null : id);
+      btn.setAttribute('aria-pressed', String(!!preset));
+      window.fxReveal?.(demo);
+      checkView();
+    }));
+    function checkView() {
+      if (!waiting) return;
+      const r = demo.getBoundingClientRect();
+      const visible = Math.min(r.bottom,innerHeight) - Math.max(r.top,0);
+      if (visible >= Math.min(r.height,innerHeight)-1) {
+        waiting = false;
+        sync();
+      }
+    }
+    window.addEventListener('scroll', checkView, { passive: true });
+    window.addEventListener('resize', checkView);
+    document.getElementById('reset').onclick = () => reset(null);
+    effectBtn.onclick = () => {
+      clearPreset();
+      enabled = !enabled;
+      startAt(playing ? 0 : STILL);
+      sync();
+      draw();
+    };
+    orbitBtn.onclick = () => change('orbit', !orbit);
+
+    // Canvas 2D keeps the paths, lights and four small glass lenses at output resolution without a shader.
+    const canvas = document.getElementById('cv');
+    const ctx = canvas.getContext('2d', { alpha: false });
+    const TAU = Math.PI * 2;
+    const { sin, cos, exp } = Math;
+    const white = [255, 255, 255];
+    const rgba = (c, a) => 'rgba(' + c + ',' + clamp(a, 0, 1) + ')';
+    const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+    const smooth = u => (u = clamp(u, 0, 1), u * u * (3 - 2 * u));
+    let W = 0, H = 0, DPR = 1;
+
+    function disc(x, y, r, colour) {
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, TAU);
+      ctx.fillStyle = colour;
+      ctx.fill();
+    }
+    function glow(x, y, r, colour, amount) {
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, rgba(colour, amount));
+      g.addColorStop(.22, rgba(colour, .67 * amount));
+      g.addColorStop(.50, rgba(colour, .21 * amount));
+      g.addColorStop(.78, rgba(colour, .032 * amount));
+      g.addColorStop(1, rgba(colour, 0));
+      ctx.fillStyle = g;
+      ctx.fillRect(x-r, y-r, 2*r, 2*r);
+    }
+    function mass(x, y, r, light, pulse) {
+      // A sliver of the limb scatters light back towards the lowest clock.
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(-.76);
+      const shade = ctx.createRadialGradient(0, 0, r, 0, 0, 2.2*r);
+      for (const u of [0, .01, .03, .06, .12, .2, .4, .65, 1]) {
+        shade.addColorStop(u, rgba(light, (.5*exp(-u*30) + .18*exp(-u*4)) * (1-u)));
+      }
+      disc(0, 0, 2.2*r, shade);
+      glow(.98*r, 0, .69*r, light, .21 + pulse*.1);
+      const dark = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+      dark.addColorStop(0, '#010205');
+      dark.addColorStop(.91, '#020206');
+      dark.addColorStop(.98, '#070609');
+      dark.addColorStop(1, rgba(mix([9,7,11],light,.2),1));
+      disc(0, 0, r, dark);
+      const rim = ctx.createLinearGradient(0, -r, 0, r);
+      for (let j = -10; j <= 10; j++) {
+        const t = j/10;
+        rim.addColorStop(.5 + t*.5, rgba(mix(light, white, .55*exp(-10*t*t)), .84*exp(-6*t*t)));
+      }
+      ctx.beginPath();
+      ctx.arc(0, 0, r, -1.55, 1.55);
+      ctx.strokeStyle = rim;
+      ctx.lineWidth = .011*r;
+      ctx.stroke();
+      ctx.restore();
+    }
+    function clock(x, y, r, angle, colour, hot, pulse, lift) {
+      ctx.save();
+      ctx.translate(x, y);
+      r *= 1 + .07*lift + .025*pulse;
+      glow(0, 0, 3.2*r, colour, .24 + .13*pulse);
+      glow(0, 0, 1.74*r, colour, .50);
+      // Dark centre, with light concentrated at grazing angles through the glass.
+      const body = ctx.createRadialGradient(0, -.11*r, 0, 0, 0, r);
+      for (const [u, f] of [[0,.16],[.46,.065],[.73,.14],[.89,.36],[.97,.66],[1,.94]]) {
+        body.addColorStop(u, rgba(mix([4,6,16],colour,f),1));
+      }
+      disc(0,0,r,body);
+      ctx.save();
+      ctx.clip();
+      ctx.globalCompositeOperation = 'lighter';
+      glow(-.47*r, -.81*r, .72*r, hot, .55);
+      glow(.45*r, .92*r, .63*r, colour, .75);
+      ctx.save();
+      ctx.rotate(-.58);
+      ctx.scale(1,.29);
+      glow(0, -2.8*r, .49*r, hot, .68);
+      glow(.1*r, 3.05*r, .58*r, hot, .52);
+      ctx.restore();
+      ctx.rotate(angle);
+      // A short afterimage sweeps round inside the lens.
+      const fan = ctx.createRadialGradient(0,0,0,0,0,r);
+      fan.addColorStop(0,rgba(colour,.04));
+      fan.addColorStop(.73,rgba(colour,.26));
+      fan.addColorStop(1,rgba(colour,0));
+      for (let j=0; j<12; j++) {
+        ctx.beginPath();
+        ctx.moveTo(0,0);
+        ctx.arc(0,0,r,-.11*(j+1),-.11*j);
+        ctx.fillStyle = fan;
+        ctx.globalAlpha = (1-j/12)**2;
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      glow(-.88*r,0,.55*r,colour,.38);
+      glow(.72*r,0,.69*r,colour,.7);
+      glow(.8*r,0,.3*r,hot,.64);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0,0);
+      ctx.lineTo(.81*r,0);
+      ctx.strokeStyle = rgba(colour,.5);
+      ctx.lineWidth = .15*r;
+      ctx.stroke();
+      ctx.strokeStyle = rgba(white,.96);
+      ctx.lineWidth = .064*r;
+      ctx.stroke();
+      glow(0,0,.4*r,colour,.66);
+      disc(0,0,.083*r,'#fff');
+      ctx.restore();
+      const glint = ctx.createLinearGradient(-r,-r,r,r);
+      glint.addColorStop(0,rgba(white,.95));
+      glint.addColorStop(.47,rgba(hot,.06));
+      glint.addColorStop(.86,rgba(hot,.69));
+      glint.addColorStop(1,rgba(white,.26));
+      ctx.beginPath();
+      ctx.arc(0,0,.985*r,0,TAU);
+      ctx.strokeStyle = glint;
+      ctx.lineWidth = .039*r;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function position(i) {
+      const u = (hover(P.radius) - hover(1.01)) / (hover(10) - hover(1.01));
+      const lift = embed ? 0 : Math.max(0, 35-H*.14);
+      return i ? { x: W*[0,.426,.63,.85][i], y: H*[0,.64,.60,.55][i]-lift }
+        : { x: W*(.207+.021*u), y: H*(.734-TRAVEL*u)-lift };
+    }
+
+    function draw() {
+      if (!W || !H) return;
+      ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+      ctx.fillStyle = '#05060b';
+      ctx.fillRect(0,0,W,H);
+      const R = Math.min(H, W/1.6)*.094;
+      const gather = looping() ? smooth((time-9)/.9) : 0;
+      const t = master();
+      const clocks = [0,1,2,3].map(i => {
+        const rate = rateOf(i);
+        const own = reading(i,t);
+        const last = pulses[i].at(-1);
+        const flash = last === undefined ? 0 : exp(-12*(time-last)) * (1-gather);
+        const cool = smooth((rate-.36)/.6);
+        const colour = mix([255,101,43],[64,158,255],cool);
+        const hot = mix([255,197,134],[202,243,255],cool);
+        return { ...position(i), rate, own, flash, colour, hot };
+      });
+      glow(.71*W, .48*H, .89*H, [41,91,160], .14);
+      mass(-.037*W, 1.057*H, .36*H, clocks[0].colour, clocks[0].flash);
+      for (let i=0; i<4; i++) {
+        const { x,y,rate,own,flash,colour,hot } = clocks[i];
+        // Circular arcs parameterised by distance so the same age takes the same length.
+        const start = .006 + .12*i + (i ? 0 : .16*smooth((hover(P.radius)-.45)/.5));
+        const bend = (.77 + .096*i)/(.60*H);
+        const path = d => ({
+          x: x + (cos(start+bend*d)-cos(start))/bend,
+          y: y - (sin(start+bend*d)-sin(start))/bend
+        });
+        const length = .535*H;
+        const end = path(R+length);
+        const line = ctx.createLinearGradient(x,y,end.x,end.y);
+        line.addColorStop(0, rgba(hot,.93));
+        line.addColorStop(.23, rgba(colour,.68));
+        line.addColorStop(.63, rgba(hot,.37));
+        line.addColorStop(1, rgba(colour,0));
+        ctx.beginPath();
+        ctx.moveTo(x,y);
+        for (let j=1; j<=48; j++) {
+          const a = path((R+length)*j/48);
+          ctx.lineTo(a.x,a.y);
+        }
+        ctx.strokeStyle = line;
+        ctx.lineWidth = Math.max(.86, R*.036);
+        ctx.stroke();
+        ctx.globalAlpha = .09;
+        ctx.lineWidth *= 4;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'lighter';
+        for (const born of pulses[i]) {
+          const u = (t-born)/P.memory;
+          if (u<0 || u>=1) continue;
+          const d = (R + u*length)*(1-gather);
+          const p = path(d);
+          const a = (1-smooth((u-.8)*5)) * (.68+.32*rate) * smooth(p.y/(.09*H));
+          const r = R*(.097+.029*rate)*(1-.37*u);
+          glow(p.x,p.y,6*r,colour,a*.52);
+          glow(p.x,p.y,2.6*r,hot,a*.86);
+          disc(p.x,p.y,r,rgba(hot,a));
+          disc(p.x,p.y,.59*r,rgba(white,a));
+        }
+        ctx.globalCompositeOperation = 'source-over';
+        const phase = own + (Math.ceil(own)-own)*gather;
+        clock(x,y,R,TAU*phase-Math.PI/2,colour,hot,flash,i===0 && dragging ? 1 : 0);
+        if (!embed) {
+          const font = clamp(H*.035,10,15);
+          ctx.font = '400 '+font+'px Inter, system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = rgba(white,.85);
+          ctx.fillText(own.toFixed(2)+' s', x, y+1.24*R+font, W*.162);
+        }
+      }
+    }
+    function resize() {
+      const rect = demo.getBoundingClientRect();
+      W = rect.width; H = rect.height;
+      if (!W || !H) return;
+      DPR = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+      draw();
+    }
+
+    let startY, startRate;
+    canvas.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0) return;
+      canvas.setPointerCapture(e.pointerId);
+      dragging = true;
+      startY = e.clientY;
+      startRate = hover(P.radius);
+      draw();
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (!dragging || !canvas.hasPointerCapture(e.pointerId)) return;
+      const delta = (startY-e.clientY) / (TRAVEL*H);
+      const h = clamp(startRate+delta*(hover(10)-hover(1.01)),hover(orbit ? 1.51 : 1.01),hover(10));
+      change('radius', +(1/(1-h*h)).toFixed(2));
+    });
+    canvas.addEventListener('lostpointercapture', () => { dragging = false; draw(); });
+    canvas.addEventListener('keydown', e => {
+      const step = e.shiftKey ? .1 : .01;
+      const moves = { ArrowUp: step, ArrowRight: step, ArrowDown: -step, ArrowLeft: -step,
+        Home: -10, End: 10, PageUp: 1, PageDown: -1 };
+      if (!Object.hasOwn(moves,e.key)) return;
+      e.preventDefault();
+      change('radius', +clamp(P.radius+moves[e.key],orbit ? 1.51 : 1.01,10).toFixed(2));
+    });
+
+    let raf = 0, last = 0;
+    function frame(now) {
+      const dt = clamp((now-last)/1000,0,.05);
+      last = now;
+      advance(dt);
+      if (DPR !== Math.min(2, window.devicePixelRatio || 1)) resize();
+      else draw();
+      raf = requestAnimationFrame(frame);
+    }
+    function sync() {
+      controls();
+      cancelAnimationFrame(raf);
+      if (playing && !waiting && !document.hidden) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    }
+    playBtn.onclick = () => { waiting = false; playing = !playing; sync(); };
+    document.addEventListener('visibilitychange', sync);
+    reduced.addEventListener('change', () => {
+      if (reduced.matches) { playing = waiting = false; sync(); }
+    });
+    if (embed) window.addEventListener('message', e => {
+      if (e.source !== parent) return;
+      if (e.data?.fx === 'pause') playing = false;
+      else if (e.data?.fx === 'play') playing = true;
+      else return;
+      sync();
+    });
+    startAt(STILL);
+    new ResizeObserver(resize).observe(demo);
+    resize();
+    sync();
+  })();
+  </script>
+</body>
+
+</html>
