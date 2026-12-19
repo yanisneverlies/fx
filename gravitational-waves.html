@@ -1,0 +1,639 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Gravitational waves – fx – Yanis</title>
+  <meta name="description" content="Watch two bodies spiral together and see how their gravitational waves stretch a ring of free particles." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
+</head>
+
+<body>
+  <main class="fx-shell fx-page">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 54 · Gravitation</p>
+    <h1 class="fx-title">Gravitational waves</h1>
+    <p class="fx-def">Ripples in space that stretch distances one way and squeeze them the other. As two heavy bodies spiral together, the ripples come faster and grow stronger until the bodies merge.</p>
+
+    <div class="fx-demo" id="demo">
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <canvas id="cv" role="slider" tabindex="0" aria-label="Time through the merger" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="cursor:ew-resize; touch-action:none; outline-offset:-4px"></canvas>
+      <p class="fx-demo-note">Drag or use the arrow keys to scrub.</p>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="effect" aria-pressed="true">Effect on</button>
+      <button class="fx-button" type="button" id="ring" aria-pressed="false">Particle ring</button>
+      <button class="fx-button" type="button" id="plus" aria-pressed="true">Plus (+)</button>
+      <button class="fx-button" type="button" id="cross" aria-pressed="true">Cross (×)</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section" id="cooking">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Use the spirals to show the source.</strong> The colours help you track one body. Follow blue once round and count two waves on the line below&nbsp;it.</p><button class="fx-try" type="button" data-preset="orbit">Show me</button></li>
+            <li><p><strong class="lead">Use the ring to show what arrives.</strong> The top slips inside the faint circle as the sides stretch out. Turn off Plus to see Cross alone, with the same motion turned by&nbsp;45°.</p><button class="fx-try" type="button" data-preset="straight">Show me</button></li>
+            <li><p><strong class="lead">Let one stretch take over from the other.</strong> Put Plus and Cross a&nbsp;quarter cycle apart. Follow one particle. The oval turns while the particle stays in its own small patch.</p><button class="fx-try" type="button" data-preset="roll">Show me</button></li>
+          </ol>
+        </div>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Barely moving.</strong> Even enlarged 5&nbsp;×&nbsp;10¹⁸ times, the ring changes radius by less than 1% at the peak. On a&nbsp;phone it can be less than a&nbsp;pixel.</p><button class="fx-try" type="button" data-preset="tiny">Show me</button></li>
+            <li><p><strong class="lead">Hitting the limit too early.</strong> Bring the pair closer and turn exaggeration right up. The trace gets faster but every crest before the merger is the same height.</p><button class="fx-try" type="button" data-preset="clipped">Show me</button></li>
+            <li><p><strong class="lead">A&nbsp;merger that won’t end.</strong> Stretch the decay from 4 to 24&nbsp;ms. Waves keep streaming out long after the two bodies have become one.</p><button class="fx-try" type="button" data-preset="linger">Show me</button></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section" id="how">
+      <h2 class="fx-h">What’s going on</h2>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+          <p>The pair loses energy to the waves. The orbit shrinks and speeds&nbsp;up. After half a&nbsp;turn the line through both bodies points the same way again, so the main wave repeats <strong>twice per orbit</strong>, <span class="tex">f=2f_{\rm orbit}</span>. That rise in frequency is the <strong>chirp</strong>. The waves travel through empty space. They aren’t sound, though you can play the signal through a&nbsp;speaker.</p>
+          <p>Switch to <strong>Particle ring</strong>. Now the wave comes straight towards you. Free particles move closer together along one diameter and further apart along the other. Nothing lifts out of the plane. A&nbsp;rubber sheet is only a&nbsp;picture.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">How LIGO measured the first wave</h3>
+          <p>Split a&nbsp;laser beam down two perpendicular arms, bounce it off suspended mirrors and bring the beams back together. A&nbsp;change in their relative travel times changes how the light interferes. LIGO reads that difference. Pushing all the mirrors the same way wouldn’t produce it.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">h=\frac{\Delta L}{L}</div><p><strong>Strain</strong> is a&nbsp;change in length divided by length. Here <span class="tex">\Delta L</span> is the difference between the two changes. For an&nbsp;aligned plus wave, each arm takes half, in opposite directions.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">10^{-21}\times 4000\,\mathrm m=4\times10^{-18}\,\mathrm m</div><p>Peak strain times arm length for GW150914, the first detection on 14&nbsp;September 2015.</p></div>
+          </div>
+          <p>General relativity predicts the waves travel at the speed of light. In 2017 gamma rays arrived 1.74&nbsp;s after the waves from a&nbsp;neutron star merger at least 26&nbsp;megaparsecs away. Allowing up to 10&nbsp;s for the source to emit the rays put the two speeds within a&nbsp;few parts in 10¹⁵.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">How fast does the pitch rise?</h3>
+          <p>GW150914 was detectable for about a&nbsp;fifth of a&nbsp;second. The signal climbed from 35&nbsp;Hz to its strongest point near 150&nbsp;Hz, then faded as it went on towards 250&nbsp;Hz.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">\knob{mass}{\mathcal M}=\frac{(m_1m_2)^{3/5}}{(m_1+m_2)^{1/5}}</div><p>One combination of the masses sets the early sweep, the <strong>chirp mass</strong>. The estimated 36 and 29 solar masses give 28.1 at the source. Allowing for cosmic expansion, use about 30 at the detector.</p></div>
+            <div class="fx-eq"><div class="tex-d">T=\frac{G\knob{mass}{\mathcal M}}{c^3},\qquad f=\frac{1}{\pi}\left(\frac{5}{256\,\tau\,T^{5/3}}\right)^{3/8}</div><p>Here <span class="tex">G</span> is the gravitational constant and <span class="tex">c</span> the speed of light. With 30 solar masses, <span class="tex">T</span> is 148&nbsp;microseconds. As the time left <span class="tex">\tau</span> falls from 0.170&nbsp;s to 0.00352&nbsp;s, the formula gives 35 to 150&nbsp;Hz in 8.7&nbsp;cycles.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">A=\frac{4c\,T^{5/3}(\pi f)^{2/3}}{\knob{distance}{D}}</div><p>Face on, at 410&nbsp;Mpc, the strain amplitude grows from <span class="tex">9.0\times10^{-22}</span> to <span class="tex">2.4\times10^{-21}</span>. Far from the source, double the distance and the amplitude halves.</p></div>
+          </div>
+          <p>The tilt of the orbit and the detector’s orientation help explain the smaller measured peak. These leading formulas assume a&nbsp;wide, slow orbit. They’re already rough here and fail at merger, where the frequency formula runs off to infinity.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">h(t)=h_0\,e^{-t/\knob{decay}{\tau_d}}\cos(2\pi f_r t)</div><p>The final black hole settles by ringing. For a&nbsp;remnant like this one, theory gives about 260&nbsp;Hz and a&nbsp;decay time of 4&nbsp;ms. After 12&nbsp;ms the envelope is down to 5%.</p></div>
+          </div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p>This is a&nbsp;drawing based on the formulas, with no recorded data. The default sweep takes 7.02&nbsp;s instead of 0.167&nbsp;s, about 42 times slower overall. Each second of signal gets 16 screen seconds, plus half a&nbsp;second per cycle. Even the last tone stays below two cycles a&nbsp;second.</p>
+          <p>The trace starts at 35&nbsp;Hz once the pair has drifted in. The orbit radius shrinks as <span class="tex">f^{-2/3}</span>, then the drawing closes the remaining gap. The amplitude rounds off just before 150&nbsp;Hz. The demo blends into a&nbsp;260&nbsp;Hz ringdown over 0.32 screen seconds and fades the tail before the next pair arrives. That join and the light around the bodies are shortcuts.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">H=\min(0.30,\knob{gain}{X} A)</div><p>Multiply strain by <span class="tex">1.25\times10^{20}</span> at the default setting. The example peaks at 0.296 on screen, enough to stretch a&nbsp;radius by nearly 15%.</p></div>
+            <div class="fx-eq"><div class="tex-d">h_+=H\cos\phi,\qquad h_\times=H\sin\phi</div><p>These two patterns are the <strong>polarisations</strong>. Cross has its axes turned 45° from Plus. The line plots Plus against screen time. Turn Plus off to read Cross.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">\delta x=\frac{h_+x+h_\times y}{2},\quad \delta y=\frac{h_\times x-h_+y}{2}</div><p>Apply these shifts to each point on the ring. Turn either pattern off to set its contribution to zero.</p></div>
+          </div>
+          <dl class="fx-where">
+            <div><dt class="tex">\phi</dt><dd>Wave phase. Two full turns for each orbit.</dd></div>
+            <div><dt class="tex">x,y</dt><dd>Rest position relative to the centre. Gold particles move outside the circle and blue ones inside.</dd></div>
+            <div><dt>Spirals</dt><dd>Each row of points gets a&nbsp;later, weaker copy of the stretch. The drawing lights the stretched parts. It compresses the spacing to fit the frame. Real waves are spaced <span class="tex">c/f</span> apart, much wider than the orbit.</dd></div>
+            <div><dt>Knobs</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="mass">ℳ chirp mass</button><button class="fx-var" type="button" data-knob="distance">D distance</button><button class="fx-var" type="button" data-knob="gain">X exaggeration</button><button class="fx-var" type="button" data-knob="decay">τ<sub>d</sub> ringdown time</button></dd></div>
+          </dl>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fx-section" id="sources">
+      <h2 class="fx-h">Sources</h2>
+      <ol class="fx-refs">
+        <li><a href="https://arxiv.org/abs/1602.03837" target="_blank" rel="noopener">Abbott et&nbsp;al., Observation of Gravitational Waves from a&nbsp;Binary Black Hole Merger</a><span class="fx-src-host">Physical Review Letters 2016</span><p>The first signal, its peak strain and how LIGO measured it.</p></li>
+        <li><a href="https://arxiv.org/abs/1608.01940" target="_blank" rel="noopener">Abbott et&nbsp;al., The basic physics of the binary black hole merger GW150914</a><span class="fx-src-host">Annalen der Physik 2017</span><p>The orbital frequency, chirp mass, distance law and ringdown estimate.</p></li>
+        <li><a href="https://arxiv.org/abs/gr-qc/0501041" target="_blank" rel="noopener">Flanagan and Hughes, The basics of gravitational wave theory</a><span class="fx-src-host">New Journal of Physics 2005</span><p>The two polarisations, free particles and face-on amplitude.</p></li>
+        <li><a href="https://arxiv.org/abs/1710.05834" target="_blank" rel="noopener">Abbott et&nbsp;al., Gravitational Waves and Gamma-rays from a&nbsp;Binary Neutron Star Merger</a><span class="fx-src-host">Astrophysical Journal Letters 2017</span><p>What the delay between GW170817 and its gamma-ray burst says about wave speed.</p></li>
+        <li><a href="https://www.einstein-online.info/en/spotlight/gw_waves/" target="_blank" rel="noopener">Pössel, The wave nature of simple gravitational waves</a><span class="fx-src-host">Einstein Online 2006</span><p>How to read the motion of a&nbsp;ring of free particles.</p></li>
+        <li><a href="https://www.ligo.caltech.edu/page/gw-sources" target="_blank" rel="noopener">LIGO Lab, Sources and Types of Gravitational Waves</a><span class="fx-src-host">Caltech</span><p>How a&nbsp;strain signal becomes an&nbsp;audible chirp.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    Anticipation: absent on purpose, the orbit only shrinks.
+    Attack and recovery: present, a quick plunge gives way to a slower exponential decay.
+    Z axis: absent on purpose, keep the distances in a single plane.
+    Material change: present, the wave displaces and lights the field itself.
+    Secondary motion: present, old crests travel on after the pair disappears.
+    Falloff: present, distant points respond later and more weakly.
+    Size: n/a, all the tracers are free test particles.
+    Alive: present, evaluate the chirp at each radius every frame, repeat exactly for recording.
+    Impact: absent on purpose, the merger swells smoothly without a flash or shake.
+  --> */
+  (() => {
+    const KNOBS = [
+      { id: 'mass', sym: 'ℳ', label: 'Chirp mass', min: 20, max: 45, step: 1, value: 30, unit: ' M☉',
+        does: 'Raise it for a shorter, stronger chirp.', cause: 'Both masses set how fast the pair loses orbital energy.' },
+      { id: 'distance', sym: 'D', label: 'Distance', min: 200, max: 1400, step: 10, value: 410, unit: ' Mpc',
+        does: 'Move twice as far away to halve the strain.', cause: 'The wave spreads out as it travels. Its timing stays the same here.' },
+      { id: 'gain', sym: 'X', label: 'Exaggeration', min: 0.05, max: 3, step: 0.05, value: 1.25, unit: ' × 10²⁰',
+        does: 'Enlarge the stretch on screen. The drawing stops at 0.30 strain.', cause: 'The real change is far too small to see.' },
+      { id: 'decay', sym: 'τ<sub>d</sub>', label: 'Ringdown time', min: 2, max: 24, step: 1, value: 4, unit: ' ms',
+        does: 'Decay time once the final tone settles. Each interval leaves 37% of the amplitude.', cause: 'The final black hole’s mass and spin set the decay.' },
+    ];
+    const P = {}, get = id => document.getElementById(id);
+    const demo = get('demo'), canvas = get('cv'), showing = get('showing');
+    const embed = document.documentElement.classList.contains('fx-embed');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const defaults = { effect: true, plus: true, cross: true, ring: false };
+    const view = { ...defaults };
+    const PI = Math.PI, TAU = 2 * PI;
+    const clamp = x => Math.min(1, Math.max(0, x));
+    function smooth(x) { x = clamp(x); return x*x*(3 - 2*x); }
+
+    // Screen seconds = 16 per signal second + half a second per wave cycle.
+    // For the inspiral N(f) = 8 f tau / 5 cycles remain before formal coalescence.
+    const intro = 2.05, start = 35, stop = 150, tone = 260;
+    const rate = f => f / (16 + 0.5*f);
+    function sweep(mass) {
+      const T = 4.9256e-6 * mass;
+      const tau = f => 5/256 * (PI*f)**(-8/3) * T**(-5/3);
+      const clock = f => (16 + 0.8*f) * tau(f);
+      const end = clock(stop), span = clock(start) - end;
+      return { T, span, end, tau0: tau(start), cycles: 1.6*stop*tau(stop) };
+    }
+    const tail = 12 - intro - sweep(30).span;
+    let model, peak, period, strength;
+    function calibrate() {
+      model = sweep(P.mass);
+      peak = intro + model.span;
+      period = peak + tail;
+      strength = 4 * 299792458 * model.T**(5/3) * PI**(2/3) /
+        (P.distance * 3.0857e22) * P.gain * 1e20;
+    }
+
+    // All times are absolute positions within the shot, including delayed samples.
+    function wave(t) {
+      if (t < 0) t += period;
+      const age = t - peak;
+      let f, phase, scale;
+      if (age <= 0) {
+        // Invert the screen clock using u = (35/f)^(1/3).
+        const target = (model.end + peak - Math.max(intro,t)) / model.tau0;
+        let u = (target / 44)**0.2;
+        for (let i = 0; i < 4; i++) {
+          const a = u*u*u, b = a*u*u;
+          u -= ((16*a+28)*b - target) * u / ((128*a+140)*b);
+        }
+        f = start / (u*u*u);
+        const remaining = 1.6*start*model.tau0*u**5 - model.cycles;
+        phase = TAU * (-remaining + Math.min(0, t-intro)*rate(start));
+        const rise = f**(2/3);
+        scale = (rise + (stop**(2/3)-rise)*smooth(1+age/0.16)) * smooth(t/intro);
+      } else {
+        // Integrate a smoothstep in displayed frequency. Ease the decay in too.
+        const join = 0.32, q = clamp(age/join);
+        const ramp = join*q*q*q*(1-0.5*q) + Math.max(0, age-join);
+        phase = TAU * (age*rate(stop) + (rate(tone)-rate(stop))*ramp);
+        const hz = rate(stop) + (rate(tone)-rate(stop))*smooth(q);
+        f = 16*hz/(1-0.5*hz);
+        scale = stop**(2/3) * Math.exp(-ramp / ((16 + 0.5*tone)*P.decay/1000)) * smooth((period-t)/0.65);
+      }
+      const h = view.effect ? Math.min(0.30, strength*scale) : 0;
+      const plus = view.plus ? h*Math.cos(phase) : 0;
+      const cross = view.cross ? h*Math.sin(phase) : 0;
+      return { f, phase, plus, cross };
+    }
+
+    // Canvas 2D lets a single point field supply both the pinpricks and their diffuse light.
+    const ctx = canvas.getContext('2d', { alpha: false });
+    let W, H, DPR, size, cx, cy, time = 4.4;
+    const dust = document.createElement('canvas'), mist = document.createElement('canvas');
+    const fine = dust.getContext('2d'), soft = mist.getContext('2d');
+    let particles, haze, rows, S;
+    function layer(c, w, h) {
+      c.canvas.width = w; c.canvas.height = h;
+      return { c, w, h, light: new Uint32Array(w*h), image: c.createImageData(w,h) };
+    }
+
+    function seedField() {
+      // Keep the fine pass close to the size of the visible field.
+      S = Math.min(560, Math.round(size*DPR));
+      particles = layer(fine, 2*Math.ceil(0.8*S), S);
+      haze = layer(soft, 164, 102);
+      rows = [];
+      let seed = 173;
+      const random = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296;
+      for (let i = 0; i < 78; i++) {
+        const r = 0.044 + i*0.009;
+        const n = Math.ceil(TAU*r / 0.0105);
+        const points = new Float32Array(n*3);
+        for (let j = 0; j < n; j++) {
+          const a = TAU*(j + 0.25*i + 0.45*random())/n;
+          points[3*j] = Math.cos(a);
+          points[3*j+1] = Math.sin(a);
+          points[3*j+2] = 0.46 + 1.10*random()**3;
+        }
+        rows.push({ r, points });
+      }
+    }
+
+    // Two channels in each uint. The upper 16 bits hold gold, the lower 16 ice.
+    function deposit(buf, k, l, ice, gold) {
+      buf[k] += (ice*l|0) + ((gold*l|0)<<16);
+    }
+    function splat(layer, x, y, ice, gold) {
+      const i = x|0, j = y|0, w = layer.w;
+      if (i < 1 || i >= w-1 || j < 1 || j >= layer.h-1) return;
+      const k = j*w+i, u = x-i, v = y-j, a = layer.light;
+      deposit(a,k,(1-u)*(1-v),ice,gold);
+      deposit(a,k+1,u*(1-v),ice,gold);
+      deposit(a,k+w,(1-u)*v,ice,gold);
+      deposit(a,k+w+1,u*v,ice,gold);
+    }
+    function expose(layer, gain) {
+      const data = layer.image.data, light = layer.light;
+      for (let i = 0; i < light.length; i++) {
+        const l = light[i], k = 4*i;
+        if (!l) { data[k+3] = 0; continue; }
+        const b = (l & 65535)*gain, g = (l >>> 16)*gain;
+        const wash = 0.33*(b*b+g*g)/255;
+        data[k] = g*1.14 + b*0.26 + wash;
+        data[k+1] = g*0.56 + b*0.64 + wash;
+        data[k+2] = g*0.17 + b*1.16 + wash;
+        data[k+3] = 255;
+      }
+      layer.c.putImageData(layer.image,0,0);
+    }
+
+    function delayed(t,r) {
+      return wave(t - 3.6*Math.max(0,r-0.135));
+    }
+    function field(t) {
+      particles.light.fill(0); haze.light.fill(0);
+      const energy = Math.max(0.6, (S/306)**1.55);
+      for (const {r,points} of rows) {
+        const w = delayed(t,r);
+        const a = Math.cos(w.phase/2), b = Math.sin(w.phase/2);
+        const fall = 1/(1+1.6*r), edge = smooth((0.727-r)/0.36)*smooth((r-0.05)/0.115);
+        const dx = w.plus*fall/2, dy = w.cross*fall/2;
+        for (let i = 0; i < points.length; i += 3) {
+          const u = points[i], v = points[i+1];
+          const xx = dx*u + dy*v, yy = dy*u - dx*v;
+          const x = r*(u+xx), y = r*(v+yy);
+          const fade = edge*smooth((0.498-Math.abs(y))/0.14);
+          const strain = 20*(u*xx + v*yy);
+          const crest = Math.max(0, strain);
+          const base = fade * points[i+2];
+          const l = base * 144*crest**3/(0.08+crest*crest);
+          const blue = clamp(0.5 + 0.55*(a*u+b*v));
+          const hot = Math.min(l, fade*280);
+          const gold = hot*(1-blue) + base*9, ice = hot*blue + base*21;
+          splat(particles, particles.w/2+x*S, S/2-y*S, ice*energy, gold*energy);
+          splat(haze, haze.w/2+x*102, haze.h/2-y*102, ice, gold);
+        }
+      }
+      // Resolve the lit axis more finely where adjacent rows bunch up.
+      if (view.plus && view.cross && view.effect) for (let j=0; j<420; j++) {
+        const r = 0.088 + 0.00128*j;
+        const w = delayed(t,r);
+        const p = Math.hypot(w.plus,w.cross);
+        const d = p/(2+3.2*r);
+        const fade = smooth((r-0.088)/0.075)*smooth((0.65-r)/0.39);
+        for (let k = -4; k<=4; k++) {
+          const theta = w.phase/2 + k*(0.091+0.049*Math.sin(23*r+k*0.25));
+          const u = Math.cos(theta), v = Math.sin(theta);
+          const x = r*(u + (w.plus*u+w.cross*v)/(2+3.2*r));
+          const y = r*(v + (w.cross*u-w.plus*v)/(2+3.2*r));
+          const l = fade * smooth((0.499-Math.abs(y))/0.14)*d*2300*(1-0.029*k*k)*(k%3 ? 0.29 : 1);
+          splat(particles,particles.w/2+x*S,S/2-y*S,l*energy,0);
+          splat(particles,particles.w/2-x*S,S/2+y*S,0,l*energy);
+        }
+      }
+      expose(particles,1);
+      expose(haze,0.48);
+      ctx.globalCompositeOperation = 'lighter';
+      for (const layer of [haze, particles]) {
+        const width = size*layer.w/layer.h;
+        ctx.drawImage(layer.c.canvas,cx-width/2,cy-size/2,width,size);
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    }
+
+    // Premultiplied light around a dark core. The halo reaches zero before the sprite boundary.
+    function makeBody(tint) {
+      const c = document.createElement('canvas'), n = 192;
+      c.width = c.height = n;
+      const brush = c.getContext('2d'), image = brush.createImageData(n,n);
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+        const x = (i+0.5-n/2)/12, y = (j+0.5-n/2)/12;
+        const r = Math.hypot(x,y), d = r-1;
+        const beam = 0.65 + 0.34 * (0.8*x-0.6*y)/r;
+        const light = (0.25*Math.exp(-r*r/16) + 0.71*Math.exp(-Math.abs(d)*1.25)
+          + 1.25*Math.exp(-d*d*22))*beam*smooth((8-r)/3)*smooth((d+0.29)/0.34);
+        const alpha = Math.max(smooth((1.14-r)/0.15), clamp(light));
+        const k = (j*n+i)*4;
+        for (let m = 0; m < 3; m++) {
+          image.data[k+m] = 3 + (tint[m]*light + 75*light**3)/(alpha || 1);
+        }
+        image.data[k+3] = 255*alpha;
+      }
+      brush.putImageData(image,0,0);
+      return c;
+    }
+    const cold = makeBody([50,156,255]), warm = makeBody([255,140,31]), remnant = makeBody([129,168,235]);
+    function body(sprite, x, y, r, angle, opacity) {
+      if (opacity <= 0) return;
+      ctx.save();
+      ctx.translate(cx+x*size,cy-y*size);
+      ctx.rotate(-angle);
+      ctx.globalAlpha = clamp(opacity);
+      const h = size*r*8;
+      ctx.drawImage(sprite,-h,-h,2*h,2*h);
+      ctx.restore();
+    }
+    function glow(x,y,r,colour,power) {
+      const g = ctx.createRadialGradient(x,y,0,x,y,r);
+      for (let i = 0; i <= 12; i++) {
+        g.addColorStop(i/12,'rgba('+colour+','+power*(1-i/12)**3+')');
+      }
+      ctx.fillStyle = g;
+      ctx.fillRect(x-r,y-r,2*r,2*r);
+    }
+    function binary(t,w) {
+      const age = t-peak, entry = smooth(t/intro);
+      const meet = smooth((age+0.39)/0.34);
+      const r = (0.162*(start/w.f)**(2/3) + 0.20*(1-entry))*(1-meet);
+      const angle = w.phase/2, x = r*Math.cos(angle), y = r*Math.sin(angle);
+      const swell = Math.exp(-((age/(age < 0 ? 0.32 : 0.77))**2))*smooth(period-t);
+      const merged = smooth((age+0.24)/0.19);
+      if (swell > 0.001 && view.effect) {
+        ctx.globalCompositeOperation = 'lighter';
+        glow(cx,cy,0.45*size,'109,161,245',0.48*swell);
+        ctx.globalCompositeOperation = 'source-over';
+      }
+      const radius = 0.044 + 0.006*meet + 0.018*merged;
+      body(cold,x,y,radius,angle,entry*(1-merged));
+      body(warm,-x,-y,radius,angle+PI,entry*(1-merged));
+      const old = t < intro ? 1-smooth(t/1.65) : 0;
+      body(remnant,0,0,0.055+0.017*swell,0.65,old*0.54+merged*(0.54+0.21*smooth((period-t)/tail)+0.25*swell));
+      // The two dark interiors coalesce before the last coloured light has faded.
+      if (merged > 0 && merged < 1) {
+        ctx.save();
+        ctx.translate(cx,cy);
+        ctx.rotate(-angle);
+        ctx.scale(1 + 0.54*(1-merged),1);
+        const core = size*0.068;
+        const g = ctx.createRadialGradient(0,0,0,0,0,core);
+        g.addColorStop(0,'#030509');
+        g.addColorStop(0.70,'#030509');
+        g.addColorStop(1,'rgba(3,5,9,0)');
+        ctx.globalAlpha = 4*merged*(1-merged);
+        ctx.fillStyle = g;
+        ctx.fillRect(-core,-core,2*core,2*core);
+        ctx.restore();
+      }
+    }
+
+    function ring(w) {
+      const R = size*0.365;
+      ctx.beginPath();
+      ctx.arc(cx,cy,R,0,TAU);
+      ctx.strokeStyle = 'rgba(156,198,255,0.24)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 48; i++) {
+        const a = TAU*i/48, u = Math.cos(a), v = Math.sin(a);
+        const dx = (w.plus*u+w.cross*v)/2, dy = (w.cross*u-w.plus*v)/2;
+        const x = cx+R*(u+dx), y = cy-R*(v+dy);
+        const p = clamp(0.5+4*(u*dx+v*dy));
+        const tint = [72+183*p,160+20*p,255-196*p].map(Math.round).join(',');
+        glow(x,y,0.078*size,tint,0.34);
+        glow(x,y,0.025*size,tint,1);
+        glow(x,y,0.010*size,'240,248,255',1);
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    }
+
+    function plot(w) {
+      const y = H*0.827, left = W*0.05, width = W-2*left;
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = 'rgba(153,187,244,0.19)';
+      ctx.beginPath(); ctx.moveTo(left,y); ctx.lineTo(left+width,y); ctx.stroke();
+      const usePlus = view.plus || !view.cross;
+      ctx.beginPath();
+      // Start at 35 Hz so the count excludes the incoming pair's fade-in.
+      const n = Math.ceil(width*Math.max(0,time-intro)/period);
+      for (let i = 0; n && i <= n; i++) {
+        const t = intro+(time-intro)*i/n;
+        const s = wave(t);
+        ctx.lineTo(left + width*t/period, y-H*0.209*(usePlus ? s.plus : s.cross));
+      }
+      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = '#a4d8ff';
+      ctx.stroke();
+      ctx.fillStyle = '#b3d8f7';
+      ctx.textAlign = 'right';
+      ctx.font = '11px Inter, system-ui, sans-serif';
+      const label = usePlus ? 'h₊' : 'h×';
+      ctx.fillText(label + (time >= intro && time < peak+1.8 ? '   '+Math.round(w.f)+' Hz' : ''), W-12, H-12);
+    }
+    function draw() {
+      if (!W || !H) return;
+      ctx.setTransform(DPR,0,0,DPR,0,0);
+      ctx.fillStyle = '#05070c';
+      ctx.fillRect(0,0,W,H);
+      const w = wave(time);
+      glow(cx,cy,size*0.63,'31,58,112',0.32);
+      if (view.ring) ring(w);
+      else { field(time); binary(time,w); }
+      if (!embed) plot(w);
+      canvas.setAttribute('aria-valuenow',Math.round(100*time/period));
+      const stage = time < intro ? 'Approach' : time < peak ? 'Inspiral' : 'Ringdown';
+      canvas.setAttribute('aria-valuetext',stage + ', ' + Math.round(w.f) + ' Hz, ' + time.toFixed(1) + ' seconds into loop');
+    }
+    function resize() {
+      const rect = demo.getBoundingClientRect();
+      W = rect.width; H = rect.height;
+      if (!W || !H) return;
+      DPR = Math.min(2,window.devicePixelRatio || 1);
+      canvas.width = Math.round(W*DPR); canvas.height = Math.round(H*DPR);
+      size = Math.min(W/1.5, H*(embed ? 1 : 0.77));
+      cx = W/2; cy = H*(embed ? 0.5 : 0.39);
+      seedField();
+      draw();
+    }
+    // Controls
+    const PRESETS = {
+      orbit: { good: true, label: 'Two waves per turn', knobs: {}, view: {} },
+      straight: { good: true, label: 'Plus alone', knobs: {}, view: { ring: true, cross: false } },
+      roll: { good: true, label: 'Both together', knobs: {}, view: { ring: true } },
+      tiny: { good: false, label: 'Too little stretch', knobs: { gain: 0.05 }, view: { ring: true } },
+      clipped: { good: false, label: 'No room to grow', knobs: { gain: 3, distance: 200 }, view: { ring: true } },
+      linger: { good: false, label: 'Slow decay', knobs: { decay: 24 }, view: {} },
+    };
+    let preset = null, playing = !reduced.matches, raf = 0, last = 0;
+    let waiting = false, dragging = false;
+    for (const k of KNOBS) {
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.dataset.knob = k.id;
+      row.innerHTML = `<span>${k.label} <i class="fx-sym">${k.sym}</i></span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}"><small class="fx-knob-why"><b>${k.does}</b> Real world: ${k.cause}</small>`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      k.set = v => {
+        input.value = v;
+        P[k.id] = +input.value;
+        out.textContent = P[k.id] + k.unit;
+      };
+      k.set(k.value);
+      input.addEventListener('input', () => {
+        clearPreset();
+        view.effect = true;
+        k.set(input.value);
+        const progress = time/period;
+        calibrate();
+        time = progress*period;
+        controls();
+      });
+      get('knobs').append(row);
+    }
+    function controls() {
+      for (const id in view) get(id).setAttribute('aria-pressed',String(view[id]));
+      get('effect').textContent = view.effect ? 'Effect on' : 'Effect off';
+      draw();
+      sync();
+    }
+    function clearPreset() {
+      preset = null;
+      waiting = false;
+      showing.textContent = '';
+      showing.className = 'fx-showing';
+      document.querySelectorAll('.fx-try').forEach(b => b.setAttribute('aria-pressed','false'));
+    }
+    function reset(pr) {
+      clearPreset();
+      for (const k of KNOBS) k.set(pr?.knobs[k.id] ?? k.value);
+      Object.assign(view,defaults,pr?.view);
+      calibrate();
+      time = 4.4;
+    }
+    for (const id in view) get(id).onclick = () => {
+      clearPreset();
+      view[id] = !view[id];
+      if (id === 'plus' || id === 'cross') {
+        if (!view.plus && !view.cross) view[id === 'plus' ? 'cross' : 'plus'] = true;
+        view.effect = true;
+      }
+      controls();
+    };
+    get('reset').onclick = () => { reset(); controls(); };
+    get('play').onclick = () => { playing = !playing; sync(); };
+
+    function ready() {
+      if (!waiting) return;
+      const r = demo.getBoundingClientRect();
+      const visible = Math.min(innerHeight,r.bottom) - Math.max(0,r.top);
+      if (visible < Math.min(innerHeight,r.height)-2) return;
+      waiting = false;
+      sync();
+    }
+    window.addEventListener('scroll',ready,{passive:true});
+    window.addEventListener('resize',ready);
+    document.querySelectorAll('.fx-try').forEach(btn => btn.addEventListener('click', () => {
+      const id = btn.dataset.preset, pr = preset === id ? null : PRESETS[id];
+      reset(pr);
+      if (pr) {
+        preset = id;
+        time = pr === PRESETS.linger ? peak-1.4 : intro;
+        playing = true;
+        waiting = true;
+        btn.setAttribute('aria-pressed','true');
+        showing.textContent = pr.label;
+        showing.className = 'fx-showing is-on ' + (pr.good ? 'is-good' : 'is-bad');
+      }
+      controls();
+      window.fxReveal(demo);
+      ready();
+    }));
+
+    function seek(t) {
+      time = Math.min(period,Math.max(0,t));
+      draw();
+    }
+    function scrub(e) {
+      const x = (e.clientX-canvas.getBoundingClientRect().left)/W;
+      seek(period*(embed ? x : (x-0.05)/0.90));
+    }
+    canvas.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0) return;
+      canvas.setPointerCapture(e.pointerId);
+      dragging = true;
+      sync();
+      scrub(e);
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (dragging && canvas.hasPointerCapture(e.pointerId)) scrub(e);
+    });
+    canvas.addEventListener('lostpointercapture', () => { dragging = false; sync(); });
+    canvas.addEventListener('keydown', e => {
+      const step = e.shiftKey ? 0.5 : 1/30;
+      const positions = { ArrowRight: time+step, ArrowUp: time+step, ArrowLeft: time-step,
+        ArrowDown: time-step, Home: 0, End: period, PageUp: time+1, PageDown: time-1 };
+      if (e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        if (!e.repeat) get('play').click();
+      } else if (Object.hasOwn(positions,e.key)) {
+        e.preventDefault();
+        playing = false;
+        sync();
+        seek(positions[e.key]);
+      }
+    });
+
+    function frame(now) {
+      time = (time + Math.min(0.05,Math.max(0,(now-last)/1000))) % period;
+      last = now;
+      if (DPR !== Math.min(2,window.devicePixelRatio || 1)) resize();
+      else draw();
+      raf = requestAnimationFrame(frame);
+    }
+    function sync() {
+      get('play').textContent = playing ? 'Pause' : 'Play';
+      get('play').setAttribute('aria-pressed', String(playing));
+      cancelAnimationFrame(raf);
+      if (playing && !document.hidden && !waiting && !dragging) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    }
+    document.addEventListener('visibilitychange', sync);
+    reduced.addEventListener('change', () => {
+      if (reduced.matches) { playing = false; sync(); }
+    });
+    if (embed) window.addEventListener('message', e => {
+      if (e.source !== parent) return;
+      if (e.data?.fx === 'pause') playing = false;
+      else if (e.data?.fx === 'play') playing = true;
+      else return;
+      sync();
+    });
+
+    calibrate();
+    new ResizeObserver(resize).observe(demo);
+    resize();
+    sync();
+  })();
+  </script>
+</body>
+
+</html>
