@@ -112,7 +112,7 @@
           </div>
           <dl class="fx-where">
             <div><dt class="tex">G,M,c</dt><dd>Gravitational constant, central mass and speed of light.</dd></div>
-            <div><dt>Drawing</dt><dd>The rates follow the equations. Positions compress the distances. Dragging skips the trip between radii. Orbit shows the rate at a&nbsp;fixed spot. Colour hints at depth. Beads record emission times without light delay. At the end of a&nbsp;preview the beads gather and the hands return to zero.</dd></div>
+            <div><dt>Drawing</dt><dd>The rates follow the equations. Positions compress the distances. Dragging skips the trip between radii. Orbit shows the rate at a&nbsp;fixed spot. Colour follows the rate: orange for slow, blue for fast. Beads record emission times without light delay. At the end of a&nbsp;preview the beads gather and the hands finish their turn.</dd></div>
             <div><dt>Knobs</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="radius">r radius</button><button class="fx-var" type="button" data-knob="speed">v local speed</button><button class="fx-var" type="button" data-knob="playback">p playback</button><button class="fx-var" type="button" data-knob="memory">L thread time</button></dd></div>
           </dl>
         </li>
@@ -151,7 +151,7 @@
       { id: 'speed', sym: 'v', label: 'Local speed', min: 0, max: .999, step: .001, value: 0, unit: ' c',
         does: 'Set zero to hover or add speed to slow the left clock further.', cause: 'Orbit sets the speed for you. Move this slider to pick your own speed instead.' },
       { id: 'playback', sym: 'p', label: 'Playback speed', min: .25, max: 6, step: .25, value: 1, unit: '×',
-        does: 'Speeds up the four clocks together.', cause: 'Slow them down to see a bead leave as the hand points up.' },
+        does: 'Changes the pace of all four clocks together.', cause: 'Slow them down to see a bead leave as the hand points up.' },
       { id: 'memory', sym: 'L', label: 'Thread time', min: .5, max: 12, step: .5, value: 9, unit: ' s',
         does: 'Fits this many distant seconds along each thread.', cause: 'A longer history packs the beads closer together.' }
     ];
