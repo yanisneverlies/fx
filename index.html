@@ -82,7 +82,7 @@
       { g: 'light', sym: 'Em', name: 'Emissive light', n: 25, slug: 'emissive-light', line: 'A glowing object stays bright in the dark, and lights up whatever is near it.' },
       { g: 'light', sym: 'Rl', name: 'Rim light', n: 26, slug: 'rim-light', line: 'A light from behind draws a bright edge, so a dark shape stands out from a dark background.' },
       { g: 'light', sym: 'Sc', name: 'Specular highlights', n: 27, slug: 'specular-highlights', line: 'The bright patch where a surface mirrors a light, sharp when polished and soft when rough.' },
-      { g: 'light', sym: 'Ke', name: 'Colour temperature' },
+      { g: 'light', sym: 'Ke', name: 'Colour temperature', n: 28, slug: 'colour-temperature', line: 'How warm or cool a light looks, and how the camera’s idea of white changes it.' },
       { g: 'light', sym: 'Gr', name: 'God rays', n: 12, slug: 'god-rays', line: 'Beams of light through gaps, made visible by dust and haze in the air.' },
       // post-processing
       { g: 'post', sym: 'Hs', name: 'Heat shimmer', n: 1, slug: 'heat-shimmer', line: 'The wobble above a hot road. Warm air bends light, and it keeps moving.' },
@@ -97,8 +97,8 @@
       { g: 'vfx', sym: 'Rp', name: 'Ripples', n: 8, slug: 'ripples', line: 'Rings from a drop spread, cross, bounce off the walls and bend what’s underneath.' },
       { g: 'vfx', sym: 'Ps', name: 'Particle systems', n: 14, slug: 'particles', line: 'Thousands of tiny short-lived sprites that together read as fire, sparks or snow.' },
       { g: 'vfx', sym: 'De', name: 'Debris' },
-      { g: 'vfx', sym: 'Im', name: 'Impact effects' },
-      { g: 'vfx', sym: 'Fm', name: 'Flow maps' },
+      { g: 'vfx', sym: 'Im', name: 'Impact effects', n: 30, slug: 'impact-effects', line: 'A flash, a ring, sparks and smoke that show where a hit landed and how hard.' },
+      { g: 'vfx', sym: 'Fm', name: 'Flow maps', n: 31, slug: 'flow-maps', line: 'A hidden map of arrows that tells a texture which way to move, so water can split round a stone.' },
       { g: 'vfx', sym: 'Sx', name: 'Screen-space effects', n: 21, slug: 'screen-space-effects', line: 'Shadows, reflections and ambient darkening worked out from the finished image rather than the 3D scene.' },
       // composition
       { g: 'comp', sym: 'Vh', name: 'Value hierarchy', n: 45, slug: 'value-hierarchy', line: 'Lightness, not colour, tells the eye where to go: a few value groups, and the biggest jump on the subject.' },
