@@ -49,6 +49,7 @@
       { id: 'post', name: 'Post-processing', line: 'Done to the finished frame, the way a lens or a film stock would.' },
       { id: 'vfx',  name: 'VFX',             line: 'Things that happen in the scene: water, sparks, debris.' },
       { id: 'comp', name: 'Composition',     line: 'Where the eye lands first, and why.' },
+      { id: 'grav', name: 'Gravitation',     line: 'What heavy things do to light, time and whatever comes near.' },
     ];
     const E = [
       // web motion
@@ -74,9 +75,9 @@
       { g: 'game', sym: 'Ec', name: 'Easing curves', n: 20, slug: 'easing-curves', line: 'How speed changes over a move: the curve that makes a slide feel heavy, snappy or lazy.' },
       { g: 'game', sym: 'Hi', name: 'Hit stop', n: 16, slug: 'hit-stop', line: 'Freeze the action for a few frames on impact so the hit feels heavy.' },
       { g: 'game', sym: 'Sk', name: 'Screen shake', n: 13, slug: 'screen-shake', line: 'A short, decaying jolt of the whole view that sells an impact.' },
-      { g: 'game', sym: 'Cl', name: 'Camera lag' },
-      { g: 'game', sym: 'Rc', name: 'Responsive controls' },
-      { g: 'game', sym: 'Ju', name: 'Juice' },
+      { g: 'game', sym: 'Cl', name: 'Camera lag', n: 42, slug: 'camera-lag', line: 'Let the subject move first and the view catch up, so a turn feels fast.' },
+      { g: 'game', sym: 'Rc', name: 'Responsive controls', n: 43, slug: 'responsive-controls', line: 'The jump starts the moment you press, and a press a few frames early or late still counts.' },
+      { g: 'game', sym: 'Ju', name: 'Juice', n: 44, slug: 'juice', line: 'Small responses stacked on one plain action, so a single bounce feels like an event.' },
       // light
       { g: 'light', sym: 'Fr', name: 'Fresnel', n: 7, slug: 'fresnel', line: 'Every surface turns into a mirror at a low enough angle. That’s why the edges of glass and water shine.' },
       { g: 'light', sym: 'Em', name: 'Emissive light', n: 25, slug: 'emissive-light', line: 'A glowing object stays bright in the dark, and lights up whatever is near it.' },
@@ -96,7 +97,7 @@
       // vfx
       { g: 'vfx', sym: 'Rp', name: 'Ripples', n: 8, slug: 'ripples', line: 'Rings from a drop spread, cross, bounce off the walls and bend what’s underneath.' },
       { g: 'vfx', sym: 'Ps', name: 'Particle systems', n: 14, slug: 'particles', line: 'Thousands of tiny short-lived sprites that together read as fire, sparks or snow.' },
-      { g: 'vfx', sym: 'De', name: 'Debris' },
+      { g: 'vfx', sym: 'De', name: 'Debris', n: 29, slug: 'debris', line: 'The solid pieces a hit leaves behind: each one tumbles, bounces, slides and comes to rest.' },
       { g: 'vfx', sym: 'Im', name: 'Impact effects', n: 30, slug: 'impact-effects', line: 'A flash, a ring, sparks and smoke that show where a hit landed and how hard.' },
       { g: 'vfx', sym: 'Fm', name: 'Flow maps', n: 31, slug: 'flow-maps', line: 'A hidden map of arrows that tells a texture which way to move, so water can split round a stone.' },
       { g: 'vfx', sym: 'Sx', name: 'Screen-space effects', n: 21, slug: 'screen-space-effects', line: 'Shadows, reflections and ambient darkening worked out from the finished image rather than the 3D scene.' },
@@ -104,6 +105,19 @@
       { g: 'comp', sym: 'Vh', name: 'Value hierarchy', n: 45, slug: 'value-hierarchy', line: 'Lightness, not colour, tells the eye where to go: a few value groups, and the biggest jump on the subject.' },
       { g: 'comp', sym: 'Si', name: 'Silhouette', n: 46, slug: 'silhouette', line: 'Fill the character solid black. If you can still tell who it is, the outline is doing the work.' },
       { g: 'comp', sym: 'Ll', name: 'Leading lines', n: 47, slug: 'leading-lines', line: 'Lines carry the eye to where they meet, so put the subject there, not beside it.' },
+      // gravitation
+      { g: 'grav', sym: 'Gl', name: 'Gravitational lensing', n: 48, slug: 'gravitational-lensing', line: 'A heavy mass bends the light behind it into arcs, copies and sometimes a full ring.' },
+      { g: 'grav', sym: 'Bh', name: 'Black holes', n: 49, slug: 'black-holes', line: 'A shadow no light gets out of, with the whole sky folded round its edge.' },
+      { g: 'grav', sym: 'Ad', name: 'Accretion disk' },
+      { g: 'grav', sym: 'Td', name: 'Time dilation' },
+      { g: 'grav', sym: 'Rs', name: 'Gravitational redshift' },
+      { g: 'grav', sym: 'Tf', name: 'Tidal forces' },
+      { g: 'grav', sym: 'Gw', name: 'Gravitational waves' },
+      { g: 'grav', sym: 'Op', name: 'Orbital precession' },
+      { g: 'grav', sym: 'Fd', name: 'Frame dragging' },
+      { g: 'grav', sym: 'Ga', name: 'Gravity assist' },
+      { g: 'grav', sym: 'Wh', name: 'Wormholes' },
+      { g: 'grav', sym: 'Ws', name: 'White holes' },
     ];
     const nb = (s) => s.replace(/ (\S{1,2}) /g, ' $1 ');
     const pad = (n) => String(n).padStart(2, '0');
