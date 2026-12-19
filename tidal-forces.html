@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tidal forces – fx – Yanis</title>
+  <meta name="description" content="Why a close pass stretches a star into two streams. Change the distance and see what survives." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
+</head>
+
+<body>
+  <main class="fx-shell fx-page">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 53 · Gravitation</p>
+    <h1 class="fx-title">Tidal forces</h1>
+    <p class="fx-def">Gravity pulls harder on the near side of a&nbsp;body than on the far side. That difference stretches the body towards the mass, squeezes it from the sides and can tear it&nbsp;apart.</p>
+
+    <div class="fx-demo" id="demo">
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <canvas id="cv" tabindex="0" role="slider" aria-label="Closest pass of the star around the black mass" aria-valuemin="2.5" aria-valuemax="6" aria-valuenow="3.2" aria-describedby="note" style="touch-action:none;cursor:ew-resize;outline-offset:-4px"></canvas>
+      <p class="fx-demo-note" id="note">Drag or use the arrow keys. Left brings the star closer.</p>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="effect" aria-pressed="true">Effect on</button>
+      <button class="fx-button" type="button" id="gravity" aria-pressed="true">Self-gravity</button>
+      <button class="fx-button" type="button" id="arrows" aria-pressed="false">Stretch and squeeze</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section" id="cooking">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Give the two ends different speeds.</strong> Use this for a&nbsp;loose body skimming a&nbsp;heavy one. At 3.2&nbsp;star radii, watch the end nearest the black mass. It gets round the bend while the far end is still coming&nbsp;in.</p><button class="fx-try" type="button" data-preset="arc">Show me</button></li>
+            <li><p><strong class="lead">Leave a&nbsp;heart in the stream.</strong> Try 3.8&nbsp;radii. The bright knot between the two tails lets you follow the original star. Ease the pass inwards until the knot goes&nbsp;too.</p><button class="fx-try" type="button" data-preset="core">Show me</button></li>
+            <li><p><strong class="lead">Let a&nbsp;wide pass survive.</strong> At 5.4&nbsp;radii the star stays whole. Follow the long arrows. The direction of stretch turns with the star, even when the change in shape is&nbsp;small.</p><button class="fx-try" type="button" data-preset="whole">Show me</button></li>
+          </ol>
+        </div>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">One pull for every grain.</strong> Take the same close turn with the effect off. The path still bends. The star stays round.</p><button class="fx-try" type="button" data-preset="uniform">Show me</button></li>
+            <li><p><strong class="lead">Nothing holding the star together.</strong> Switch off self-gravity and even the wide pass tears it apart. You lose the moment when a&nbsp;near miss becomes a&nbsp;breakup.</p><button class="fx-try" type="button" data-preset="loose">Show me</button></li>
+            <li><p><strong class="lead">Smearing out the turn.</strong> A&nbsp;240&nbsp;ms exposure draws long straight streaks across the bend. At 45&nbsp;ms you can pick out grains changing direction.</p><button class="fx-try" type="button" data-preset="smear">Show me</button></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section" id="how">
+      <h2 class="fx-h">What’s going on</h2>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+          <p>Fall with the middle of the star. The near edge falls faster than you do. You fall faster than the far edge. From where you sit, <strong>both edges move away</strong>. That’s the tide.</p>
+          <p>It’s also why the Moon gives Earth two tidal bulges, one facing it and one facing away. Earth’s gravity is far too strong for the Moon to lift the sea straight up. Water flows sideways towards the bulges. Coasts and the shape of the seabed change when and how high the tide comes&nbsp;in.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Subtract two pulls</h3>
+          <p>Newton’s law gives the acceleration towards a&nbsp;mass <span class="tex">\knob{mass}{M}</span> at distance <span class="tex">r</span>. Put a&nbsp;second grain a&nbsp;short distance <span class="tex">d</span> closer.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">a(r)=\frac{G\knob{mass}{M}}{r^2}</div><p><span class="tex">G</span> is the gravitational constant. Double the distance and the pull drops to a&nbsp;quarter.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">a(r-d)-a(r)=\frac{G\knob{mass}{M}}{(r-d)^2}-\frac{G\knob{mass}{M}}{r^2}\approx\frac{2G\knob{mass}{M}d}{r^3}</div><p><strong>Stretch.</strong> Double the distance and the tide drops to an&nbsp;eighth.</p></div>
+            <div class="fx-eq"><div class="tex-d">\Delta a_\perp\approx-\frac{G\knob{mass}{M}d}{r^3}</div><p><strong>Squeeze.</strong> Put the grains side by side instead. Their pulls point slightly inwards, so the squeeze is half as strong as the stretch.</p></div>
+          </div>
+          <p>Both estimates need <span class="tex">d\ll r</span>. For the Moon, use <span class="tex">GM=4.90\times10^{12}\,\mathrm{m^3/s^2}</span> and <span class="tex">r=384\,400\,\mathrm{km}</span>. It pulls Earth’s centre at <span class="tex">3.32\times10^{-5}\,\mathrm{m/s^2}</span>. Across one Earth radius, 6,371&nbsp;km, the stretch is only <span class="tex">1.10\times10^{-6}\,\mathrm{m/s^2}</span> and the squeeze <span class="tex">5.50\times10^{-7}\,\mathrm{m/s^2}</span>.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">When a&nbsp;moon comes apart</h3>
+          <p>Compare the stretch from the centre to the surface with the moon’s own gravity there. The distance from the planet’s centre where loose material can come free is called the <strong>Roche limit</strong>.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">r_\mathrm{rigid}=R\sqrt[3]{2\rho/\rho_m}</div><p>A&nbsp;spherical moon that keeps its shape. A&nbsp;loose surface rock has only gravity holding it&nbsp;down.</p></div>
+            <div class="fx-eq"><div class="tex-d">r_\mathrm{fluid}\approx2.44R\sqrt[3]{\rho/\rho_m}</div><p>A&nbsp;fluid moon on a&nbsp;circular orbit, keeping one face inwards. It stretches first, so the ends can come loose farther&nbsp;out.</p></div>
+          </div>
+          <p>Take Earth’s radius <span class="tex">R</span> and mean density <span class="tex">\rho=5\,514\,\mathrm{kg/m^3}</span>. Give the moon a&nbsp;density <span class="tex">\rho_m=3\,344\,\mathrm{kg/m^3}</span>. The two theoretical limits are <strong>9,483&nbsp;km</strong> and <strong>18,365&nbsp;km</strong>. At 15,290&nbsp;km the spherical model keeps its rocks. The fluid one breaks&nbsp;up.</p>
+          <p>Bound debris on smaller circular orbits laps the rest. Over time it can spread into a&nbsp;ring. Other fragments fall back. In 1992 Jupiter tore comet Shoemaker-Levy&nbsp;9 into a&nbsp;string of pieces. Astronomers later watched them hit Jupiter.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">A star passing a&nbsp;black hole</h3>
+          <p>For one close pass, compare the tide with the star’s own gravity again. This gives a&nbsp;rough <strong>disruption radius</strong>. How much of the core survives depends on how the mass is packed inside the&nbsp;star.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">r_t\sim R_\star\sqrt[3]{\knob{mass}{M}/M_\star}</div><p>A&nbsp;hole a&nbsp;million times as massive as the star can tear it apart about 100&nbsp;star radii out.</p></div>
+          </div>
+          <p>Fall feet first and your feet pull away from your head. That’s <strong>spaghettification</strong>. For a&nbsp;straight fall from rest far away, relativity gives the same local radial stretch at the horizon of a&nbsp;non-spinning <a href="black-holes.html">black hole</a>.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq is-result"><div class="tex-d">R_s=\frac{2G\knob{mass}{M}}{c^2},\qquad \Delta a=\frac{c^2d}{R_s^2}</div><p>The horizon radius <span class="tex">R_s</span> grows with mass. At that radius the stretch falls with the <strong>square of the mass</strong>. Here <span class="tex">c</span> is the speed of&nbsp;light.</p></div>
+          </div>
+          <p>Take someone 2&nbsp;m tall. At 10&nbsp;solar masses the horizon is 29.53&nbsp;km out and the head-to-foot difference is <span class="tex">2.06\times10^8\,\mathrm{m/s^2}</span>. At a&nbsp;million solar masses it’s 2.953&nbsp;million km out and the difference is just <span class="tex">0.0206\,\mathrm{m/s^2}</span>.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">How to simulate the grains</h3>
+          <p>Once the stream is long, calculate the pull at each grain. Soften it over a&nbsp;small distance <span class="tex">\varepsilon</span> so a&nbsp;close pair can’t give each other a&nbsp;huge kick in one step.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">\mathbf a=-\frac{Gm\mathbf r}{(r^2+\varepsilon^2)^{3/2}}</div><p>Plummer softening. Measure <span class="tex">\mathbf r</span> from the pulling mass <span class="tex">m</span> to the grain. You lose detail below the softening length.</p></div>
+          </div>
+          <p>Add the central pull and the pulls from the other grains. That last sum gives <strong>self-gravity</strong>. For 2,000 grains it costs 1,999,000 pairs per step. Grouping distant grains in a&nbsp;tree brings the typical cost down from <span class="tex">O(N^2)</span> to <span class="tex">O(N\log N)</span>.</p>
+          <p>Use <strong>leapfrog</strong>. Give the velocities half a&nbsp;step of acceleration. Move all the grains a&nbsp;full step. Recompute the pulls and give the other half kick. Start with a&nbsp;fixed step of 1/64 of the shortest expected orbital period. Halve it and check that the breakup still happens in the same place.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p>This is an&nbsp;art model. It puts 12,800 grains on slices through a&nbsp;star. The middle follows an&nbsp;ellipse. The ends stretch out and the sides draw in. The arrows show these directions at the middle of the star. A&nbsp;rule stands in for self-gravity.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">S=\frac{\knob{mass}{M}}{\knob{bind}{B}}\left(\frac{4}{\knob{pass}{q}}\right)^3</div><p>Compare the peak tide with binding. Below 0.5 everything holds. At 1.75 even the centre lets go. The cutoffs are for this picture.</p></div>
+            <div class="fx-eq"><div class="tex-d">\Delta\phi=1.19\,u\left(f^{-3/2}-1\right)</div><p>Give each loose slice its own ellipse. A&nbsp;smaller orbit gains ground. A&nbsp;larger one loses it. The demo speeds up that drift by 19%.</p></div>
+          </div>
+          <dl class="fx-where">
+            <div><dt class="tex">\knob{pass}{q}</dt><dd><button class="fx-var" type="button" data-knob="pass">Closest pass</button> in star radii. The camera pulls back a&nbsp;little for wider turns.</dd></div>
+            <div><dt class="tex">\knob{mass}{M},\knob{bind}{B}</dt><dd><button class="fx-var" type="button" data-knob="mass">Mass</button> and <button class="fx-var" type="button" data-knob="bind">binding</button> are multipliers. The replay keeps the same timing. Turning off self-gravity frees every slice. Turning off the effect keeps them all together.</dd></div>
+            <div><dt class="tex">u,f</dt><dd>Measure each orbit by a&nbsp;clock that turns once per lap. <span class="tex">u</span> counts radians on the original clock starting 0.98&nbsp;radians before the turn. <span class="tex">\Delta\phi</span> is the shift on the new clock. <span class="tex">f</span> is the ratio of new to original orbit size, measured along the long axis.</dd></div>
+            <div><dt class="tex">\knob{exposure}{T}</dt><dd>Draw each grain back towards its position <button class="fx-var" type="button" data-knob="exposure">T milliseconds</button> ago. Add the light before rolling off the highlights. The glow and the black disc are drawn for contrast.</dd></div>
+          </dl>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fx-section" id="sources">
+      <h2 class="fx-h">Sources</h2>
+      <ol class="fx-refs">
+        <li><a href="https://science.nasa.gov/moon/tides/" target="_blank" rel="noopener">Tides</a><span class="fx-src-host">NASA Science</span><p>The two bulges and the way water flows towards them.</p></li>
+        <li><a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html" target="_blank" rel="noopener">Williams, Moon Fact Sheet</a><span class="fx-src-host">NASA Goddard, 2024</span><p>Earth and Moon radii, densities, lunar gravity and orbital distance.</p></li>
+        <li><a href="https://en.wikipedia.org/wiki/Roche_limit" target="_blank" rel="noopener">Roche limit</a><span class="fx-src-host">wikipedia.org</span><p>Rigid and fluid estimates, planetary rings and the breakup of Shoemaker-Levy&nbsp;9.</p></li>
+        <li><a href="https://link.springer.com/article/10.1007/s11214-021-00818-7" target="_blank" rel="noopener">Rossi et&nbsp;al., The Process of Stellar Tidal Disruption by Supermassive Black Holes</a><span class="fx-src-host">Space Science Reviews, 2021</span><p>The disruption radius in equation&nbsp;1 and why some cores survive a&nbsp;pass.</p></li>
+        <li><a href="https://imagine.gsfc.nasa.gov/educators/blackholes/imagine/page8.html" target="_blank" rel="noopener">The Anatomy of Black Holes</a><span class="fx-src-host">NASA Goddard, 2015</span><p>Why the stretch at the horizon is gentler for a&nbsp;larger black hole.</p></li>
+        <li><a href="https://ar5iv.labs.arxiv.org/html/astro-ph/0003162" target="_blank" rel="noopener">Springel, Yoshida and White, GADGET</a><span class="fx-src-host">arXiv astro-ph/0003162</span><p>Leapfrog integration, gravitational softening and grouping particles in a&nbsp;tree.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    Anticipation: absent on purpose, gravity gives no reverse windup.
+    Attack and recovery: present, a fast stretch at the turn unwinds into a slow arc.
+    Z axis: present, the inclined orbit changes apparent size and light with depth.
+    Material change: present, the star deforms and its light travels round the dark rim.
+    Secondary motion: present, loose sparks flare and fade along the stream.
+    Falloff: present, inverse-cube forcing weakens on the wide part of the orbit.
+    Size: n/a, the grains sample one body and have no individual size or drag.
+    Alive: present, orbits and grain light evolve from seeded phases for an exact replay.
+    Impact: n/a, a flyby has no collision.
+  --> */
+  (() => {
+    const KNOBS = [
+      { id: 'pass', sym: 'q', label: 'Closest pass', min: 2.5, max: 6, step: 0.05, value: 3.2, unit: ' R★',
+        does: 'Drag right to give the star more room.', cause: 'Measured between the two centres at the turn, in star radii.' },
+      { id: 'mass', sym: 'M', label: 'Central mass', min: 0.25, max: 3, step: 0.05, value: 1, unit: '×',
+        does: 'Raise this to strip more layers on the same path.', cause: 'Twice the mass gives twice the difference in pull.' },
+      { id: 'bind', sym: 'B', label: 'Binding', min: 0.25, max: 3, step: 0.05, value: 1, unit: '×',
+        does: 'Turn it up to keep the core together with self-gravity on.', cause: 'A denser star holds on more tightly.' },
+      { id: 'exposure', sym: 'T', label: 'Exposure', min: 0, max: 240, step: 5, value: 45, unit: ' ms',
+        does: 'Lengthen each spark along its path.', cause: 'How long the shutter stays open.' }
+    ];
+    const PRESETS = {
+      arc: { good: true, label: 'Two streams', knobs: {} },
+      core: { good: true, label: 'A surviving core', knobs: {pass: 3.8} },
+      whole: { good: true, label: 'A wide pass', knobs: {pass: 5.4}, arrows: true },
+      uniform: { good: false, label: 'One shared pull', knobs: {}, effect: false },
+      loose: { good: false, label: 'No binding', knobs: {pass: 5.4}, gravity: false },
+      smear: { good: false, label: 'Long exposure', knobs: {exposure: 240} }
+    };
+    const P = Object.fromEntries(KNOBS.map(k => [k.id, k.value]));
+    let effect = true, gravity = true, arrows = false;
+    // 300 clock steps of 33 ms, or 297 frames at 30 fps.
+    const period = 9.9, overlap = 1.7;
+    const clamp = x => Math.max(0, Math.min(1, x));
+    function smooth(a, b, x) {
+      const t = clamp((x-a)/(b-a));
+      return t*t*(3-2*t);
+    }
+    const TAU = 2*Math.PI;
+    const count = 12800;
+    // Fixed initial conditions. Keep the same grains when comparing two passes.
+    let seed = 179;
+    function random() {
+      seed = (Math.imul(seed,1664525)+1013904223) >>> 0;
+      return seed / 4294967296;
+    }
+    const star = new Float32Array(count*6);
+    for (let i=0; i<star.length; i+=6) {
+      const u = 2*random()-1, phi = TAU*random();
+      const r = Math.pow(random(), .76) * (.89 + .11*random());
+      const w = r*Math.sqrt(1-u*u);
+      star[i] = r*u;
+      star[i+1] = w*Math.cos(phi);
+      star[i+2] = w*Math.sin(phi);
+      star[i+3] = .034 + 2.08*random()**6;
+      star[i+4] = TAU*random();
+      star[i+5] = random();
+    }
+
+    // Orbit in units of the star radius. Solve E - e sin E = mean anomaly.
+    function orbit(mean, a, e, out) {
+      let E = mean;
+      for (let j=0; j<4; j++) E -= (E-e*Math.sin(E)-mean)/(1-e*Math.cos(E));
+      out[0] = a*Math.sqrt(1-e*e)*Math.sin(E);
+      out[1] = a*(Math.cos(E)-e);
+      out[2] = a*(1-e*Math.cos(E));
+    }
+    const centre = [0,0,0], point = [0,0,0];
+    const layers = 320, stride = 6;
+    const paths = [new Float32Array((layers+1)*stride),new Float32Array((layers+1)*stride)];
+    // Each slice has a centre line, two transverse axes and a width.
+    function trace(t, path) {
+      const q = P.pass, a = (q+7)/2, e = 1-q/a;
+      const mean = (t-3.795)*.6;
+      orbit(mean,a,e,centre);
+      const r = centre[2], nx = centre[0]/r, ny = centre[1]/r;
+      const peak = !effect ? 0 : gravity ? P.mass*(4/q)**3/P.bind : Infinity;
+      const tide = peak*(q/r)**3;
+      const strain = Number.isFinite(tide) ? tide*tide/(.8+tide*tide) : 1;
+      // s runs from the near tip (-1) through the core (0) to the far tip (+1).
+      // Make the tips yield first, then accumulate a Kepler-like phase lead.
+      const age = 1.19*Math.max(0,mean+.98);
+      for (let i=0; i<=layers; i++) {
+        const s = 2*i/layers-1, j = stride*i;
+        const loss = smooth(1.35-.85*Math.abs(s),1.75-.85*Math.abs(s),peak);
+        const free = loss * smooth(-1.1-.37*Math.abs(s),.24-.65*Math.abs(s),mean);
+        const size = 1 + s*(.575-.12*s*s)*free;
+        const shift = age*(size**-1.5-1);
+        orbit(mean+shift,a*size,e*(1-.59*Math.max(0,-s)*free),point);
+        const d = s*(1+1.42*strain)*(1-free);
+        path[j] = point[0] + nx*d;
+        path[j+1] = point[1] + ny*d;
+        path[j+2] = point[0]/point[2];
+        path[j+3] = point[1]/point[2];
+        path[j+4] = (1-.45*strain)*(1-free) + .39*free;
+        path[j+5] = free;
+      }
+      return strain;
+    }
+
+    let width, height, unit, cx, cy;
+    const tilt = .49, roll = -.24, co = Math.cos(roll), si = Math.sin(roll);
+    const pos = [0,0,0], prev = [0,0,0];
+    function project(x,y,z,out) {
+      const v = tilt*y+.872*z, depth = .872*y-tilt*z;
+      const scale = 1/(1-.022*depth);
+      out[0] = cx+unit*(co*x-si*v)*scale;
+      out[1] = cy+unit*(si*x+co*v)*scale;
+      out[2] = scale;
+    }
+    function grain(path,j,f,u,v,out) {
+      const k=j+stride;
+      const w = (path[j+4]*(1-f) + path[k+4]*f) * (1 + path[j+5]*(u*u+v*v)*1.95);
+      const x = path[j]*(1-f)+path[k]*f + path[j+3]*w*u;
+      const y = path[j+1]*(1-f)+path[k+1]*f - path[j+2]*w*u;
+      project(x,y,w*v,out);
+    }
+
+    // Plain canvas. Floating point light buffers keep the heart from clipping
+    // and let thousands of streaks share two bloom passes without draw calls.
+    let light, near, far;
+    function field(w,h) {
+      return {w,h,data:new Float32Array(w*h),tmp:new Float32Array(w*h)};
+    }
+    function setup(w,h) {
+      width=w; height=h;
+      cx=w*.5; cy=h*.54;
+      light = new Float32Array(w*h);
+      near = field((w>>2)+2,(h>>2)+2);
+      far = field((w>>4)+3,(h>>4)+3);
+    }
+    function splat(data,w,x,y,power) {
+      const col = x|0, row = y|0, n = row*w+col;
+      const f = x-col, g = y-row;
+      data[n] += power*(1-f)*(1-g);
+      data[n+1] += power*f*(1-g);
+      data[n+w] += power*(1-f)*g;
+      data[n+w+1] += power*f*g;
+    }
+    let shineX, shineY, shine;
+    function pass(t,alpha) {
+      const exposure = P.exposure*.001;
+      trace(t-exposure,paths[1]);
+      const strain = trace(t,paths[0]);
+      project(centre[0],centre[1],0,pos);
+      const dx = pos[0]-cx, dy = pos[1]-cy, r = Math.hypot(dx,dy);
+      shineX += alpha*dx/r; shineY += alpha*dy/r;
+      shine += alpha*strain;
+      const pixel = height/230, power = alpha*pixel*pixel;
+      for (let i=0; i<star.length; i+=6) {
+        const a = clamp(.5+.5*star[i])*layers;
+        const j = Math.min(layers-1,a|0), f = a-j, offset = j*stride;
+        const u = star[i+1], v = star[i+2];
+        grain(paths[0],offset,f,u,v,pos);
+        grain(paths[1],offset,f,u,v,prev);
+        const x = pos[0], y = pos[1], vx = prev[0]-x, vy = prev[1]-y;
+        if (x<2 || x>=width-3 || y<2 || y>=height-3) continue;
+        const free = paths[0][offset+5];
+        const flicker = 1+.33*Math.sin(t*(2+star[i+5]*4)+star[i+4]);
+        const intensity = power*star[i+3]*pos[2]*flicker*(.26+free*(.41+Math.max(0,-star[i])*.95));
+        splat(near.data,near.w,x/4,y/4,intensity/16);
+        splat(far.data,far.w,x/16,y/16,intensity/256);
+        const n = Math.min(70,1+(Math.max(Math.abs(vx),Math.abs(vy))*1.25|0));
+        const step = intensity/(1+.39*Math.max(Math.abs(vx),Math.abs(vy))/pixel);
+        for (let l=0; l<n; l++) {
+          const xx = x + vx*(l/n), yy = y + vy*(l/n);
+          if (xx<0 || xx>=width-1 || yy<0 || yy>=height-1) break;
+          splat(light,width,xx,yy,step);
+        }
+      }
+    }
+    function blur({w,h,data,tmp},radius) {
+      for (let pass=0; pass<6; pass++) {
+        const src = pass%2 ? tmp : data, dst = pass%2 ? data : tmp;
+        for (let i=0; i<h; i++) {
+          let sum=0;
+          for (let j=-radius; j<w; j++) {
+            if (j+radius<w) sum+=src[i*w+j+radius];
+            if (j>radius) sum-=src[i*w+j-radius-1];
+            if (j>=0) dst[j*h+i]=sum/(2*radius+1);
+          }
+        }
+        const swap=w; w=h; h=swap;
+      }
+    }
+    const palette = new Uint32Array(32768);
+    for (let i=0;i<palette.length;i++) {
+      const l = i/512;
+      const r = 6+249*l/(.18+l), g = 6+249*l/(.96+l), b = 11+244*l/(3.5+l);
+      palette[i] = (255<<24) | (b<<16) | (g<<8) | r;
+    }
+    // Combine the soft light on the quarter-size grid. Interpolate once
+    // per four pixels, leaving the narrow streaks at full resolution.
+    function composite(pixels) {
+      const small = near.data, wide = far.data, w = near.w;
+      for (let i=0,y=0; y<near.h; y++) {
+        const g = (y&3)*.25;
+        for (let x=0;x<w;x++,i++) {
+          const j = (y>>2)*far.w+(x>>2), f = (x&3)*.25;
+          const h = (wide[j]*(1-f)+wide[j+1]*f)*(1-g)+(wide[j+far.w]*(1-f)+wide[j+far.w+1]*f)*g;
+          small[i] = (small[i]*.59+h*.31)*512;
+        }
+      }
+      for (let y=0;y<height;y++) {
+        let i = y*width;
+        const g = (y&3)*.25;
+        let j = (y>>2)*w;
+        let left = small[j]*(1-g)+small[j+w]*g;
+        for (let x=0;x<width;x+=4,i+=4) {
+          j++;
+          const right = small[j]*(1-g)+small[j+w]*g;
+          const inc = (right-left)*.25;
+          if (right<.5 && left<.5 && light[i]+light[i+1]+light[i+2]+light[i+3]===0) {
+            pixels[i]=pixels[i+1]=pixels[i+2]=pixels[i+3]=palette[0];
+            left = right;
+            continue;
+          }
+          pixels[i] = palette[Math.min(32767,(light[i]*512+left)|0)];
+          pixels[i+1] = palette[Math.min(32767,(light[i+1]*512+left+inc)|0)];
+          pixels[i+2] = palette[Math.min(32767,(light[i+2]*512+left+inc*2)|0)];
+          pixels[i+3] = palette[Math.min(32767,(light[i+3]*512+left+inc*3)|0)];
+          left = right;
+        }
+      }
+    }
+    const falloff = new Float32Array(4097);
+    for (let i=0;i<falloff.length;i++) {
+      const edge = Math.max(0,i/1024-1);
+      falloff[i] = (Math.exp(-edge*28)+.25*Math.exp(-edge*4)+.085*Math.exp(-edge*1.5))*(1-smooth(2,3,edge));
+    }
+    function render(time, pixels) {
+      unit = Math.min(width/16,height/10)*1.065/(1+.11*Math.max(0,P.pass-3.2));
+      light.fill(0); near.data.fill(0); far.data.fill(0);
+      shineX=shineY=shine=0;
+      // Overlap the outgoing stream with the next approach in linear light.
+      const mix = smooth(0,overlap,time);
+      if (mix<1) pass(time+period,1-mix);
+      if (mix>0) pass(time,mix);
+      blur(near,Math.max(1,Math.round(height*.017/4)));
+      blur(far,Math.max(1,Math.round(height*.071/16)));
+      composite(pixels);
+      // Light on the black mass follows the passing star.
+      const radius = unit*.81;
+      for (let y=Math.max(0,cy-4*radius|0);y<Math.min(height,cy+4*radius);y++) {
+        for (let x=Math.max(0,cx-4*radius|0);x<Math.min(width,cx+4*radius);x++) {
+          const dx = (x-cx)/radius, dy = (y-cy)/radius, d = Math.sqrt(dx*dx+dy*dy);
+          if (d>4) continue;
+          if (d<1-.6/radius) { pixels[y*width+x]=0xff020202; continue; }
+          const face = .5+.5*(dx*shineX+dy*shineY)/Math.max(d,.01);
+          const rim = (.09+(.62+shine)*face*face) * falloff[d*1024|0];
+          const i = y*width+x;
+          const m = smooth(-.6,.6,(d-1)*radius);
+          const p = pixels[i], v = palette[Math.min(32767,rim*512|0)];
+          if (v===palette[0] && m===1) continue;
+          const red = 2+m*(253-(261-(v&255))*(255-(p&255))/255);
+          const green = 2+m*(253-(261-((v>>8)&255))*(255-((p>>8)&255))/255);
+          const blue = 2+m*(253-(266-((v>>16)&255))*(255-((p>>16)&255))/255);
+          pixels[i] = (255<<24)|(blue<<16)|(green<<8)|red;
+        }
+      }
+    }
+
+    // Controls
+    const byId = id => document.getElementById(id);
+    const demo = byId('demo'), canvas = byId('cv'), ctx = canvas.getContext('2d', {alpha:false});
+    const embed = document.documentElement.classList.contains('fx-embed');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const showing = byId('showing'), play = byId('play');
+    const buttons = [...document.querySelectorAll('.fx-try')];
+    let playing = !reduced.matches, waiting = false, preset = null;
+    let time = playing ? 3.55 : 8.85;
+    let raf = 0, last = 0, dpr = 0, frameImage, pixels;
+
+    // Schematic in the plane of the screen, centred on the reference orbit.
+    function vectors(t, alpha) {
+      trace(t,paths[0]);
+      project(centre[0],centre[1],0,pos);
+      const phi = Math.atan2(pos[1]-cy,pos[0]-cx);
+      ctx.save();
+      ctx.translate(pos[0],pos[1]);
+      ctx.rotate(phi);
+      ctx.scale(unit,unit);
+      ctx.strokeStyle = 'rgba(255,248,220,'+(.66*alpha)+')';
+      ctx.lineWidth = .055;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      for (let i=0;i<4;i++) {
+        const start = i%2 ? 1.55 : 1.03, end = i%2 ? 1.14 : 1.85;
+        const tail = end+(i%2 ? .15 : -.19);
+        ctx.moveTo(start,0); ctx.lineTo(end,0);
+        ctx.moveTo(tail,.13); ctx.lineTo(end,0); ctx.lineTo(tail,-.13);
+        ctx.rotate(Math.PI/2);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+    function draw() {
+      if (!pixels) return;
+      render(time,pixels);
+      ctx.putImageData(frameImage,0,0);
+      if (effect && arrows) {
+        const mix = smooth(0,overlap,time);
+        if (mix<1) vectors(time+period,1-mix);
+        if (mix>0) vectors(time,mix);
+      }
+    }
+    const density = () => Math.min(2,window.devicePixelRatio || 1);
+    function resize() {
+      const {width:w,height:h} = demo.getBoundingClientRect();
+      if (!w || !h) return;
+      dpr = density();
+      const scale = Math.min(dpr,896/w,560/h);
+      const x = Math.max(4,4*Math.round(w*scale/4)), y = Math.max(1,Math.round(h*scale));
+      if (width===x && height===y) return;
+      canvas.width = x; canvas.height = y;
+      setup(x,y);
+      frameImage = ctx.createImageData(x,y);
+      pixels = new Uint32Array(frameImage.data.buffer);
+      draw();
+    }
+    function inView() {
+      const box = demo.getBoundingClientRect();
+      return Math.min(innerHeight,box.bottom)-Math.max(0,box.top) >= Math.min(box.height,innerHeight)-2;
+    }
+    function frame(now) {
+      const dt = Math.max(0,Math.min(50,now-last));
+      last = now;
+      if (waiting && inView()) waiting = false;
+      if (!waiting) time = (time+dt*.001)%period;
+      if (dpr!==density()) resize();
+      if (!waiting) draw();
+      raf = requestAnimationFrame(frame);
+    }
+    function sync() {
+      play.textContent = playing ? 'Pause' : 'Play';
+      play.setAttribute('aria-pressed',String(playing));
+      cancelAnimationFrame(raf);
+      if (playing && !document.hidden) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    }
+    function controls() {
+      byId('effect').textContent = effect ? 'Effect on' : 'Effect off';
+      byId('effect').setAttribute('aria-pressed',String(effect));
+      byId('gravity').setAttribute('aria-pressed',String(gravity));
+      byId('arrows').setAttribute('aria-pressed',String(arrows));
+      byId('arrows').disabled = !effect;
+      byId('gravity').disabled = !effect;
+      canvas.setAttribute('aria-valuenow',P.pass);
+      canvas.setAttribute('aria-valuetext',P.pass+' star radii');
+      const pr = PRESETS[preset];
+      showing.textContent = pr ? pr.label : '';
+      showing.className = 'fx-showing' + (pr ? ' is-on '+(pr.good ? 'is-good' : 'is-bad') : '');
+      buttons.forEach(btn => btn.setAttribute('aria-pressed',String(btn.dataset.preset===preset)));
+    }
+    function change() {
+      preset = null;
+      waiting = false;
+      controls();
+      if (!playing) draw();
+    }
+    for (const k of KNOBS) {
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.dataset.knob = k.id;
+      row.innerHTML = `<span>${k.label} <i class="fx-sym">${k.sym}</i></span><output></output><input aria-label="${k.label}" type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}"><small class="fx-knob-why"><b>${k.does}</b> ${k.cause}</small>`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      k.set = value => {
+        input.value = value;
+        P[k.id] = +input.value;
+        out.textContent = P[k.id]+k.unit;
+      };
+      input.addEventListener('input', () => { k.set(input.value); change(); });
+      k.set(k.value);
+      byId('knobs').append(row);
+    }
+    const distance = KNOBS.find(k => k.id==='pass');
+    function steer(e) {
+      const box = canvas.getBoundingClientRect();
+      const f = clamp((e.clientX-box.left)/box.width);
+      distance.set(distance.min+f*(distance.max-distance.min));
+      change();
+    }
+    canvas.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button!==0) return;
+      canvas.setPointerCapture(e.pointerId);
+      steer(e);
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (canvas.hasPointerCapture(e.pointerId)) steer(e);
+    });
+    canvas.addEventListener('keydown', e => {
+      const step = distance.step;
+      const keys = { ArrowLeft:-step, ArrowDown:-step, ArrowRight:step, ArrowUp:step,
+        Home:distance.min-P.pass, End:distance.max-P.pass, PageUp:.5, PageDown:-.5 };
+      if (!Object.hasOwn(keys,e.key)) return;
+      e.preventDefault();
+      distance.set(P.pass+keys[e.key]);
+      change();
+    });
+    function reset(id=null) {
+      preset = id;
+      const pr = PRESETS[id];
+      for (const k of KNOBS) k.set(pr?.knobs[k.id] ?? k.value);
+      effect = pr?.effect ?? true;
+      gravity = pr?.gravity ?? true;
+      arrows = pr?.arrows ?? false;
+      time = pr || playing ? 1.75 : 8.85;
+      waiting = !!pr && !inView();
+      if (pr) playing = true;
+      controls();
+      draw();
+      sync();
+    }
+    buttons.forEach(btn => btn.addEventListener('click', () => {
+      reset(preset===btn.dataset.preset ? null : btn.dataset.preset);
+      window.fxReveal?.(demo);
+    }));
+    byId('reset').onclick = () => reset();
+    byId('effect').onclick = () => { effect = !effect; change(); };
+    byId('gravity').onclick = () => { gravity = !gravity; change(); };
+    byId('arrows').onclick = () => { arrows = !arrows; change(); };
+    play.onclick = () => { waiting = false; playing = !playing; sync(); };
+    document.addEventListener('visibilitychange',sync);
+    reduced.addEventListener('change', () => {
+      if (reduced.matches) { playing = false; sync(); }
+    });
+    if (embed) window.addEventListener('message', e => {
+      if (e.source!==parent) return;
+      if (e.data?.fx==='pause') playing = false;
+      else if (e.data?.fx==='play') playing = true;
+      else return;
+      sync();
+    });
+    controls();
+    new ResizeObserver(resize).observe(demo);
+    resize();
+    sync();
+  })();
+  </script>
+</body>
+
+</html>
