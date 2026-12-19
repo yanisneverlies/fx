@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Gravitational lensing – fx – Yanis</title>
+  <meta name="description" content="Drag an unseen mass across a field of galaxies. Watch two images of a spiral stretch into arcs and meet in an Einstein ring." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
+</head>
+
+<body>
+  <main class="fx-shell fx-page">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 48 · Gravitation</p>
+    <h1 class="fx-title">Gravitational lensing</h1>
+    <p class="fx-def">Gravity bends light, so a&nbsp;mass between you and a&nbsp;distant galaxy can shift, stretch and even copy its image. Line them up and the copies can meet in an&nbsp;Einstein ring.</p>
+
+    <div class="fx-demo" id="demo">
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <canvas id="gl" tabindex="0" aria-label="An unseen mass stretches a blue spiral into two arcs. Drag or use the arrow keys to place the mass. Press Play to resume its drift." style="cursor:crosshair; touch-action:none; outline-offset:-4px"></canvas>
+      <p class="fx-demo-note">Drag the mass or use the arrow keys.</p>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="effect" aria-pressed="true">Effect on</button>
+      <button class="fx-button" type="button" id="ring" aria-pressed="false">Einstein ring</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section" id="cooking">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Pass over the brightest point.</strong> Watch the white centre of the spiral. For a&nbsp;moment you can see it all the way round the ring. The blue arms make a&nbsp;wider, softer band.</p><button class="fx-try" type="button" data-preset="cross">Show me</button></li>
+            <li><p><strong class="lead">Miss by a&nbsp;little.</strong> Leave 6% of the frame height between the mass and the spiral at their closest. You can follow the two bright tips as they swing past each&nbsp;other.</p><button class="fx-try" type="button" data-preset="near">Show me</button></li>
+            <li><p><strong class="lead">Give the eye a&nbsp;second galaxy to follow.</strong> Look just right of the blue spiral with the effect off. That little amber smudge makes both of the long amber arcs on the next pass.</p><button class="fx-try" type="button" data-preset="amber">Show me</button></li>
+          </ol>
+        </div>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Cropping the join.</strong> Set the radius to&nbsp;55% of the frame height. The top and bottom fall outside the frame just when you want to see the circle close.</p><button class="fx-try" type="button" data-preset="crop">Show me</button></li>
+            <li><p><strong class="lead">Losing the copy in the original.</strong> Shrink the radius to&nbsp;7% and give the spiral room to spread. Its arms wrap over the tiny ring. It’s hard to tell which way the light bent.</p><button class="fx-try" type="button" data-preset="small">Show me</button></li>
+            <li><p><strong class="lead">Rushing past a&nbsp;tiny source.</strong> Run the whole pass in&nbsp;2&nbsp;s. The white centre spreads into a&nbsp;ring and shrinks back to two points before you can follow either&nbsp;one.</p><button class="fx-try" type="button" data-preset="rush">Show me</button></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section" id="how">
+      <h2 class="fx-h">What’s going on</h2>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+          <p>Light from one spot in the spiral can reach you round either side of the mass. Your eye traces each ray back in a&nbsp;straight line. The rays arrive from different directions, so you see the same spot twice.</p>
+          <p>Press <strong>Einstein ring</strong>. Now light from the centre can reach you from every direction round the mass. Nudge the mass with an&nbsp;arrow key and watch the ring pull apart.</p>
+          <p>That’s <strong>strong lensing</strong>. You can pick out arcs or whole extra images. In <strong>weak lensing</strong> you see a&nbsp;slight stretch. To tell it apart from the shapes galaxies already have, astronomers look for a&nbsp;shared pattern across many of&nbsp;them.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">How far does a&nbsp;ray turn?</h3>
+          <p>Imagine the ray carried straight on. Call the distance it would miss the mass by <span class="tex">b</span>. Halve that distance and a&nbsp;point mass bends the ray twice as far, as long as gravity is weak along the path.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">R_S=\frac{2GM}{c^2}</div><p>The Schwarzschild radius sets a&nbsp;length scale for mass <span class="tex">M</span>. Here <span class="tex">G</span> is the gravitational constant and <span class="tex">c</span> the speed of&nbsp;light.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">\hat\alpha \simeq \frac{2R_S}{b}=\frac{4GM}{c^2 b}</div><p>The bend in radians. A&nbsp;Newtonian calculation for a&nbsp;particle travelling at <span class="tex">c</span> gives <span class="tex">R_S/b</span>. In general relativity the curvature of space adds as much again.</p></div>
+          </div>
+          <p>At the Sun’s edge the prediction is about 1.75&nbsp;arcseconds. An&nbsp;arcsecond is 1/3,600 of a&nbsp;degree. Astronomers measured the shift in the positions of distant radio sources as the Sun passed near them in the sky. The shift agreed with the full bend.</p>
+          <p>Compare <a href="refraction.html">fx 24 · Refraction</a>. A&nbsp;ray straight down the axis of a&nbsp;convex glass lens goes straight through. Glass can also separate colours. A&nbsp;point mass bends nearby rays more strongly than distant ones and, in a&nbsp;vacuum, bends every colour the same way.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Where that rule breaks</h3>
+          <p>The approximation needs <span class="tex">R_S/b\ll 1</span>. Accuracy falls away gradually. Even at <span class="tex">b=10R_S</span> the ratio is already a&nbsp;tenth. Strong lensing can happen well within the weak field because a&nbsp;small turn has a&nbsp;long way to act.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">b_{\rm cr}=\frac{3\sqrt{3}}{2}R_S\approx 2.598R_S</div><p>There is a&nbsp;sharp limit for capture. For a&nbsp;non-rotating black hole, a&nbsp;ray arriving from far away with <span class="tex">b&lt;b_{\rm cr}</span> falls&nbsp;in.</p></div>
+          </div>
+          <p>At the limit the ray approaches a&nbsp;circular orbit at <span class="tex">1.5R_S</span>. Just above it, light can loop round the hole before escaping. The simple formula would give only 44° at the limit. That’s where you need the full curved path.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">From a&nbsp;bend to a&nbsp;ring</h3>
+          <p>Most of the turn happens near the mass. When that region is small compared with the distances on either side, treat the whole bend as one turn on a&nbsp;thin sheet. Measure both directions on the sky from the lens.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">\vec\beta=\vec\theta-\frac{D_{ds}}{D_s}\,\hat{\vec\alpha}</div><p>The thin-lens equation. Start at the image you see, <span class="tex">\vec\theta</span>. Subtract the bend scaled by distance to find the true source, <span class="tex">\vec\beta</span>.</p></div>
+            <div class="fx-eq"><div class="tex-d">\beta=\theta-\frac{\knob{radius}{\theta_E}^2}{\theta}</div><p>For a&nbsp;point mass, use <span class="tex">b\simeq D_d|\theta|</span> and measure along the line through the source and lens. A&nbsp;negative angle means the other side.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">\knob{radius}{\theta_E}=\sqrt{\frac{4GM}{c^2}\frac{D_{ds}}{D_dD_s}}</div><p>Set <span class="tex">\beta=0</span>. Every direction at this distance from the lens maps to the source. That distance is the <strong>Einstein radius</strong>.</p></div>
+          </div>
+          <p>Use angular diameter distances from you to the lens <span class="tex">D_d</span>, you to the source <span class="tex">D_s</span> and the lens to the source <span class="tex">D_{ds}</span>. In an&nbsp;expanding universe you generally can’t get the third by subtracting the first two.</p>
+          <p><strong>Worked example.</strong> Take 100&nbsp;billion solar masses. That gives <span class="tex">2R_S\simeq5.90\times10^{14}</span>&nbsp;m. For a&nbsp;geometry with <span class="tex">D_dD_s/D_{ds}=1</span>&nbsp;gigaparsec, divide by <span class="tex">3.086\times10^{25}</span>&nbsp;m and take the square root. The radius is <span class="tex">4.37\times10^{-6}</span>&nbsp;radians, or 0.902&nbsp;arcseconds.</p>
+          <p><strong>Observed ring.</strong> Euclid saw a&nbsp;complete ring of radius 2.5&nbsp;arcseconds around the centre of NGC&nbsp;6505. At the galaxy that’s 2.1&nbsp;kiloparsecs. The team inferred about 153&nbsp;billion solar masses inside the ring.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Where the extra light comes from</h3>
+          <p>Move a&nbsp;point source off centre. The equation now has two solutions. One image sits outside the ring. The other sits inside, on the opposite side. Look at the spiral and you’ll see its arms wind the other way in the inner image.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">\theta_\pm=\frac{\beta\pm\sqrt{\beta^2+4\knob{radius}{\theta_E}^2}}{2}</div><p>At a&nbsp;source offset of 1.5&nbsp;Einstein radii the images land at&nbsp;2 and −0.5 in the same units.</p></div>
+            <div class="fx-eq"><div class="tex-d">u=\frac{\beta}{\knob{radius}{\theta_E}},\qquad \mu=\frac{u^2+2}{u\sqrt{u^2+4}}</div><p>Both images together deliver <span class="tex">\mu</span> times the original light. At <span class="tex">u=1.5</span> that’s about 13% extra. At <span class="tex">u=2</span> it’s down to&nbsp;6%.</p></div>
+            <div class="fx-eq"><div class="tex-d">|\mu_\pm|=\frac{\mu\pm1}{2}</div><p>At <span class="tex">u=1</span> the outer image brings in 1.171 times the original light and the inner one 0.171. Together they give&nbsp;1.342.</p></div>
+          </div>
+          <p>Each patch keeps its <strong>surface brightness</strong>. You get more light because it covers more sky. At perfect alignment the formula predicts infinite magnification for a&nbsp;single point. A&nbsp;real galaxy has width, so only a&nbsp;small part lines up exactly and the total stays finite.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What if the mass is a&nbsp;galaxy?</h3>
+          <p>For a&nbsp;round lens, count only the mass inside a&nbsp;circle of radius <span class="tex">b</span> as seen along the line of sight. Move the ray closer and the circle gets smaller. Now the amount of mass doing the bending changes too.</p>
+          <p>In one simple galaxy model the mass inside grows in proportion to the radius. That cancels the <span class="tex">1/b</span> in the bend. This <strong>singular isothermal sphere</strong> gives just one image for a&nbsp;source outside its Einstein radius. Give the galaxy a&nbsp;smooth core instead and a&nbsp;faint third image can appear near the centre.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p>The shader uses the <strong>point mass</strong>. Start with a&nbsp;pixel on screen and ask which part of the original sky belongs there. Each pixel gets one answer. Several pixels can get the same answer.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">\vec d=\vec p-\vec L</div><p>Measure from the moving lens to the pixel, in units of frame height. The spiral stays at the centre of the sky.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">\vec q=\vec L+\vec d\left(1-\frac{\knob{radius}{\theta_E}^2}{|\vec d|^2}\right)</div><p>Read all three colours at <span class="tex">\vec q</span>. With a&nbsp;100&nbsp;px radius, pixels 200&nbsp;px left and 50&nbsp;px right of the lens both read 150&nbsp;px left. The stretch already accounts for the extra light.</p></div>
+            <div class="fx-eq"><div class="tex-d">\vec p_{\rm spiral}=\knob{size}{s}\,\vec p_{\rm cloud}</div><p>Build the spiral from clouds of light. Multiply their positions and widths by the source size. A&nbsp;setting of 10.5% means a&nbsp;scale of&nbsp;0.105.</p></div>
+            <div class="fx-eq"><div class="tex-d">\phi=2\pi\left(\frac{t}{\knob{period}{T}}-0.08\right),\quad \min|\vec L|=\knob{miss}{m}</div><p>One trip takes <span class="tex">\knob{period}{T}</span> seconds. The path comes closest at <span class="tex">\phi=0</span>, then curves away more slowly. Dragging takes over until you press Play.</p></div>
+          </div>
+          <dl class="fx-where">
+            <div><dt class="tex">\vec L</dt><dd>Lens position. The <button class="fx-var" type="button" data-knob="miss">closest approach</button> shifts the whole path sideways. Set it to zero for the ring.</dd></div>
+            <div><dt class="tex">\vec q</dt><dd>A&nbsp;position in a&nbsp;texture of stars and soft ellipses. Two winding trails of ellipses make the spiral. <button class="fx-var" type="button" data-knob="size">Source size</button> scales that spiral alone.</dd></div>
+            <div><dt>Knobs</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="radius">θᴇ radius</button><button class="fx-var" type="button" data-knob="size">s source size</button><button class="fx-var" type="button" data-knob="miss">m closest approach</button><button class="fx-var" type="button" data-knob="period">T loop time</button></dd></div>
+          </dl>
+          <p style="margin-top:0.75rem">The sky, scale and speed are invented. Real galaxy lenses change far more slowly. The shader averages fine detail where a&nbsp;pixel covers a&nbsp;large patch of sky. Very near the centre the lookup runs off the map, so the sky fades to its base colour and the shader guards the division. There’s no black hole simulation here.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fx-section" id="sources">
+      <h2 class="fx-h">Sources</h2>
+      <ol class="fx-refs">
+        <li><a href="https://arxiv.org/pdf/astro-ph/9606001" target="_blank" rel="noopener">Narayan &amp; Bartelmann, Lectures on Gravitational Lensing</a><span class="fx-src-host">arXiv 1997</span><p>The doubled bend, thin lens, image positions, brightness and galaxy models.</p></li>
+        <li><a href="https://arxiv.org/pdf/0904.3992" target="_blank" rel="noopener">Fomalont et&nbsp;al., Progress in Measurements of the Gravitational Bending of Radio Waves Using the VLBA</a><span class="fx-src-host">arXiv 2009</span><p>Radio measurements of the Sun’s deflection of light.</p></li>
+        <li><a href="https://arxiv.org/pdf/1909.05732" target="_blank" rel="noopener">Poutanen, Accurate analytic formula for light bending in Schwarzschild metric</a><span class="fx-src-host">A&amp;A 2020</span><p>The photon orbit and the capture limit for a&nbsp;non-rotating black hole.</p></li>
+        <li><a href="https://arxiv.org/pdf/2502.06505" target="_blank" rel="noopener">O’Riordan et&nbsp;al., Euclid: A complete Einstein ring in NGC 6505</a><span class="fx-src-host">A&amp;A 2025</span><p>The measured ring radius and the inferred mass inside&nbsp;it.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    Anticipation: absent on purpose, the mass drifts without winding up.
+    Attack and recovery: present, a faster approach and a slower departure stretch the peak unevenly.
+    Z axis: absent on purpose, the observer and both distance planes stay fixed.
+    Material change: present, every ray samples the displaced sky.
+    Secondary motion: present, smaller galaxies briefly fan into arcs of their own.
+    Falloff: present, a point mass deflects distant rays less.
+    Size: present, compact knots peak more sharply than the diffuse arms.
+    Alive: present, the lens equation runs afresh for every pixel, with a periodic path for recording.
+    Impact: n/a, nothing collides.
+  --> */
+  (() => {
+    const KNOBS = [
+      { id: 'radius', sym: 'θᴇ', label: 'Einstein radius', min: 7, max: 55, step: 0.5, value: 30, unit: ' %',
+        does: 'Ring radius as a percentage of frame height. A larger ring pulls the two images further apart.', cause: 'At fixed distances, four times the mass doubles the radius.' },
+      { id: 'size', sym: 's', label: 'Source size', min: 3, max: 24, step: 0.5, value: 10.5, unit: ' %',
+        does: 'Scale of the blue spiral as a percentage of frame height. Smaller spirals make thinner arcs.', cause: 'The angle the galaxy takes up before lensing.' },
+      { id: 'miss', sym: 'm', label: 'Closest approach', min: 0, max: 34, step: 0.5, value: 0, unit: ' %',
+        does: 'Smallest gap between the drifting mass and the spiral centre, as a percentage of frame height.', cause: 'How closely the two line up from where you stand.' },
+      { id: 'period', sym: 'T', label: 'Loop time', min: 2, max: 20, step: 0.1, value: 9.9, unit: ' s',
+        does: 'Time for one trip. Turn it up to follow a single knot of light.', cause: 'Relative motion across the line of sight sets the pace.' },
+    ];
+    const PRESETS = {
+      cross: { good: true, label: 'Through the centre', knobs: {}, start: 0.94 },
+      near:  { good: true, label: 'A near miss', knobs: { miss: 6, size: 8 }, start: 0.98 },
+      amber: { good: true, label: 'The amber galaxy', knobs: { period: 13 }, start: 0.33 },
+      crop:  { good: false, label: 'Cropping the join', knobs: { radius: 55 }, start: 0.98 },
+      small: { good: false, label: 'A tiny ring', knobs: { radius: 7, size: 18 }, start: 0.98 },
+      rush:  { good: false, label: 'Too fast', knobs: { period: 2, size: 3 }, start: 0.9 },
+    };
+    const demo = document.getElementById('demo');
+    const canvas = document.getElementById('gl');
+    const embed = document.documentElement.classList.contains('fx-embed');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const playBtn = document.getElementById('play');
+    const effectBtn = document.getElementById('effect');
+    const ringBtn = document.getElementById('ring');
+    const showing = document.getElementById('showing');
+    const knobsEl = document.getElementById('knobs');
+    const P = {};
+    let playing = !reduced.matches, enabled = true, ring = false, preset = null;
+    let manual = null, phase = 0, waiting = false, parentPaused = false;
+    for (const k of KNOBS) {
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.dataset.knob = k.id;
+      row.innerHTML = `<span>${k.label}${k.sym ? ` <i class="fx-sym">${k.sym}</i>` : ''}</span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}"><small class="fx-knob-why"><b>${k.does}</b> Real world: ${k.cause}</small>`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      k.set = value => {
+        input.value = value;
+        P[k.id] = +input.value;
+        out.textContent = P[k.id] + k.unit;
+        input.setAttribute('aria-valuetext', out.textContent);
+      };
+      k.set(k.value);
+      input.addEventListener('input', () => {
+        k.set(input.value);
+        clearPreset();
+        if (k.id === 'miss') { release = manual = null; ring = false; phase = 0.08; }
+        if (k.id !== 'size') enabled = true;
+        sync();
+        draw();
+      });
+      knobsEl.append(row);
+    }
+
+    // WebGL2 filters the inverse sky lookup for every pixel in a single pass.
+    const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false });
+    if (!gl) {
+      demo.querySelector('.fx-demo-note').textContent = 'This demo needs WebGL2.';
+      document.querySelectorAll('.fx-button, .fx-try, .fx-knob input').forEach(el => { el.disabled = true; });
+      return;
+    }
+
+    // Each instance is a soft ellipse. Sizes and positions are in frame heights.
+    function sky() {
+      const points = [];
+      let seed = 84117;
+      function random() {
+        seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+        return seed / 4294967296;
+      }
+      const normal = () => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(6.283185 * random());
+      const ice = [0.43, 0.77, 1], pearl = [0.86, 0.94, 1], peach = [1, 0.59, 0.36];
+      function cloud(x, y, w, h, angle, colour, strength) {
+        points.push(x, y, w, h, Math.cos(angle), Math.sin(angle),
+          colour[0]*strength, colour[1]*strength, colour[2]*strength);
+      }
+      // Fine grains interspersed with a few stars whose light spreads further.
+      for (let i = 0; i < 1520; i++) {
+        const x = 2.4*random()-1.2, y = 1.8*random()-0.9;
+        const t = random()**6;
+        const w = 0.00085 + 0.0015*t;
+        const colour = random() < 0.16 ? peach : pearl;
+        cloud(x,y,w,w,0,colour,0.084 + 0.73*t);
+        if (t > 0.4) cloud(x,y,w*3,w*3,0,colour,0.07*t);
+      }
+      function ellipse(x, y, radius, ratio, angle, tint, power) {
+        const w = radius, h = radius*ratio;
+        cloud(x,y,2*w,2*h,angle,tint,0.05*power);
+        cloud(x,y,w,h,angle,tint,0.16*power);
+        cloud(x,y,w*0.46,h*0.46,angle,tint,0.34*power);
+        cloud(x,y,w*0.155,h*0.21,angle,[1,0.9,0.8],0.59*power);
+      }
+      ellipse(-0.49, 0.19,0.047,0.37,-0.65,peach,1.12);
+      ellipse( 0.54,-0.22,0.039,0.49, 0.89,ice,0.74);
+      ellipse( 0.36, 0.25,0.028,0.61,-0.38,peach,0.62);
+      ellipse(-0.37,-0.26,0.023,0.42, 0.65,ice,0.53);
+      ellipse(-0.18, 0.16,0.017,0.52, 1.03,ice,0.55);
+      ellipse( 0.155, 0.019,0.027,0.47,-0.42,peach,1.17);
+      ellipse(-0.085,-0.13,0.014,0.45,0.19,peach,0.58);
+      for (let i = 0; i < 86; i++) {
+        const x = 2.25*random()-1.125, y = 1.7*random()-0.85;
+        if (Math.hypot(x,y) < 0.24) continue;
+        ellipse(x,y,0.005+0.013*random(),0.26+0.61*random(),3*random(),
+          random() < 0.52 ? peach : ice,0.13+0.33*random());
+      }
+
+      const count = points.length / 9;
+      // A tilted spiral. The arms have a diffuse base, broken clouds and pinpricks of light.
+      const tilt = 0.59, c = Math.cos(tilt), s = Math.sin(tilt);
+      const blue = [0.21,0.49,1];
+      cloud(0,0,1.24,0.94,tilt,blue,0.089);
+      cloud(0,0,0.71,0.43,tilt,blue,0.18);
+      cloud(0,0,0.39,0.24,tilt,ice,0.25);
+      for (let arm = 0; arm < 2; arm++) {
+        for (let j = 0; j < 920; j++) {
+          const f = random();
+          const r = 0.21 + 1.26*f;
+          const a = arm*Math.PI + 2.95*Math.log(r+0.25) + 0.45 + 0.12*Math.sin(10*f+arm);
+          const broad = j < 200;
+          const angle = a + normal() * (broad ? 0.26 : 0.191);
+          const x = r*Math.cos(angle), y = 0.62*r*Math.sin(angle);
+          const size = broad ? 0.092 : 0.006+0.031*random()**2;
+          const l = (1-f**2) * (0.72+0.28*Math.sin(43*f+arm));
+          cloud(c*x-s*y,s*x+c*y,size,size*0.72,angle+tilt+1,
+            broad ? blue : (random() < 0.24 ? pearl : ice), l*(broad ? 0.026 : 0.15));
+        }
+      }
+      cloud(0,0,0.22,0.155,tilt,[0.76,0.85,1],0.29);
+      cloud(0,0,0.089,0.081,tilt,[1,0.87,0.69],0.74);
+      cloud(0,0,0.038,0.035,tilt,[1,1,1],0.48);
+      return { data: new Float32Array(points), count };
+    }
+
+    function program(vertex, fragment) {
+      const pr = gl.createProgram();
+      for (const [type, src] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
+        const shader = gl.createShader(type);
+        gl.shaderSource(shader, src);
+        gl.compileShader(shader);
+        gl.attachShader(pr, shader);
+        gl.deleteShader(shader);
+      }
+      gl.linkProgram(pr);
+      if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) {
+        throw new Error([gl.getProgramInfoLog(pr), ...gl.getAttachedShaders(pr).map(sh => gl.getShaderInfoLog(sh))].join('\n'));
+      }
+      return pr;
+    }
+
+    // Bake the sky only on load and when the spiral changes size.
+    const paint = program(`#version 300 es
+      layout(location=0) in vec4 shape;
+      layout(location=1) in vec2 axis;
+      layout(location=2) in vec3 light;
+      layout(location=3) in vec2 corner;
+      uniform int firstArm;
+      uniform float size;
+      out vec2 local;
+      out vec3 colour;
+      void main() {
+        local = corner * 4.;
+        mat2 rotation = mat2(axis, vec2(-axis.y, axis.x));
+        vec2 p = shape.xy + rotation * (shape.zw * local);
+        if (gl_InstanceID >= firstArm) p *= size;
+        gl_Position = vec4(p / vec2(1.2, 0.9), 0., 1.);
+        colour = light;
+      }`, `#version 300 es
+      precision highp float;
+      in vec2 local;
+      in vec3 colour;
+      out vec4 frag;
+      void main() {
+        float r2 = dot(local, local);
+        float w = exp(-0.5*r2) * (1. - smoothstep(12., 16., r2));
+        frag = vec4(colour*w, 1.);
+      }`);
+
+    const lens = program(`#version 300 es
+      layout(location=3) in vec2 corner;
+      void main() { gl_Position = vec4(corner, 0., 1.); }`, `#version 300 es
+      precision highp float;
+      uniform sampler2D field;
+      uniform vec2 res, centre;
+      uniform float radius;
+      out vec4 frag;
+      void main() {
+        vec2 p = (gl_FragCoord.xy - 0.5*res)/res.y;
+        vec2 d = p - centre;
+        float r2 = dot(d,d);
+        float guard = 1. / (res.y*res.y);
+        vec2 q = p - d * (radius*radius / max(r2, guard));
+        // Beyond the finite field we only know the sky floor. Fade before the
+        // texture boundary, including the subpixel neighbourhood of the pole.
+        vec2 fade = 1. - smoothstep(vec2(0.96,0.69), vec2(1.18,0.88), abs(q));
+        float visible = radius > 0. ? smoothstep(0., guard, r2) : 1.;
+        vec3 light = texture(field, 0.5 + q/vec2(2.4,1.8)).rgb;
+        frag = vec4(vec3(4.,6.,11.)/255. + light * fade.x * fade.y * visible, 1.);
+      }`);
+
+    const uniform = (pr, name) => gl.getUniformLocation(pr, name);
+    const res = uniform(lens, 'res'), centre = uniform(lens, 'centre'), radius = uniform(lens, 'radius');
+    const scale = uniform(paint, 'size');
+    const { data, count } = sky();
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    for (const [loc, length, start] of [[0,4,0],[1,2,4],[2,3,6]]) {
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, length, gl.FLOAT, false, 36, start*4);
+      gl.vertexAttribDivisor(loc, 1);
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+    for (const array of [vao, null]) {
+      gl.bindVertexArray(array);
+      gl.enableVertexAttribArray(3);
+      gl.vertexAttribPointer(3, 2, gl.FLOAT, false, 0, 0);
+    }
+    gl.useProgram(paint);
+    gl.uniform1i(uniform(paint, 'firstArm'), count);
+    const texture = gl.createTexture();
+    const fieldW = embed ? 1280 : 2048, fieldH = fieldW * 0.75;
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texStorage2D(gl.TEXTURE_2D, 1 + Math.floor(Math.log2(fieldW)), gl.RGBA8, fieldW, fieldH);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    for (const wrap of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
+      gl.texParameteri(gl.TEXTURE_2D, wrap, gl.CLAMP_TO_EDGE);
+    const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+    if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT,
+      Math.min(4, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+    const target = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.disable(gl.DITHER);
+    let bakedSize = 0;
+    function bake() {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+      gl.viewport(0, 0, fieldW, fieldH);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.useProgram(paint);
+      gl.uniform1f(scale, P.size / 100);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE);
+      gl.bindVertexArray(vao);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, data.length / 9);
+      gl.bindVertexArray(null);
+      gl.disable(gl.BLEND);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.useProgram(lens);
+      gl.uniform1i(uniform(lens, 'field'), 0);
+      bakedSize = P.size;
+    }
+
+    function orbit(t, miss) {
+      const phase = 2*Math.PI*(t - 0.08);
+      const a = phase + 0.24*(Math.cos(phase)-1);
+      const x = 0.124*Math.sin(a)*(1 - 0.4*Math.cos(a));
+      const y = 0.046*(1 - Math.cos(a)) + miss;
+      return [Math.cos(0.45)*x + Math.sin(0.45)*y, -Math.sin(0.45)*x + Math.cos(0.45)*y];
+    }
+
+    let W = 0, H = 0, DPR = 1;
+    let release = null, elapsed = 0;
+    function position() {
+      if (ring) return [0,0];
+      if (manual) return manual;
+      const pos = orbit(phase, P.miss/100);
+      if (!release) return pos;
+      const u = Math.min(1, elapsed/0.72);
+      const mix = u*u*(3-2*u);
+      return pos.map((x,i) => release[i] + (x-release[i])*mix);
+    }
+    function draw() {
+      if (!W || !H || gl.isContextLost()) return;
+      if (bakedSize !== P.size) bake();
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.uniform2f(res, canvas.width, canvas.height);
+      gl.uniform2f(centre, ...position());
+      gl.uniform1f(radius, enabled ? P.radius / 100 : 0);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    function resize() {
+      const rect = demo.getBoundingClientRect();
+      W = rect.width; H = rect.height;
+      if (!W || !H) return;
+      DPR = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.max(1, Math.round(W*DPR));
+      canvas.height = Math.max(1, Math.round(H*DPR));
+      draw();
+    }
+
+    let raf = 0, last = 0;
+    function frame(now) {
+      const dt = Math.max(0, Math.min(0.05, (now-last)/1000));
+      last = now;
+      phase = (phase + dt/P.period) % 1;
+      if (release && (elapsed += dt) >= 0.72) release = null;
+      if (DPR !== Math.min(2, window.devicePixelRatio || 1)) resize();
+      else draw();
+      raf = requestAnimationFrame(frame);
+    }
+    function sync() {
+      const moving = playing && !ring && enabled;
+      playBtn.textContent = moving ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed', String(moving));
+      effectBtn.textContent = enabled ? 'Effect on' : 'Effect off';
+      effectBtn.setAttribute('aria-pressed', String(enabled));
+      ringBtn.setAttribute('aria-pressed', String(ring));
+      cancelAnimationFrame(raf);
+      if (moving && !document.hidden && !parentPaused && !waiting) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    }
+    function resume() {
+      if (manual || ring) {
+        release = position();
+        elapsed = 0;
+      }
+      manual = null;
+      ring = false;
+      playing = enabled = true;
+      sync();
+    }
+    playBtn.onclick = () => {
+      if (playing && !ring && enabled) { playing = false; sync(); }
+      else resume();
+      draw();
+    };
+    effectBtn.onclick = () => {
+      enabled = !enabled;
+      sync();
+      draw();
+    };
+    ringBtn.onclick = () => {
+      clearPreset();
+      ring = !ring;
+      enabled = true;
+      sync();
+      draw();
+    };
+
+    // Let the reveal finish before spending any of the preset's lead-in.
+    function checkView() {
+      const r = demo.getBoundingClientRect();
+      const visible = Math.min(r.bottom, innerHeight) - Math.max(0, r.top);
+      if (visible < Math.min(r.height, innerHeight) - 2) return;
+      stopWaiting();
+      sync();
+    }
+    function stopWaiting() {
+      waiting = false;
+      window.removeEventListener('scroll', checkView);
+      window.removeEventListener('resize', checkView);
+    }
+    function clearPreset() {
+      stopWaiting();
+      preset = null;
+      showing.textContent = '';
+      showing.className = 'fx-showing';
+      document.querySelectorAll('.fx-try[aria-pressed="true"]').forEach(b => b.setAttribute('aria-pressed','false'));
+    }
+    function reset(id = null) {
+      clearPreset();
+      const pr = PRESETS[id];
+      for (const k of KNOBS) k.set(pr?.knobs[k.id] ?? k.value);
+      enabled = true;
+      ring = false;
+      release = manual = null;
+      phase = pr?.start ?? 0;
+      playing = !reduced.matches;
+      if (pr) {
+        preset = id;
+        showing.textContent = pr.label;
+        showing.className = 'fx-showing is-on ' + (pr.good ? 'is-good' : 'is-bad');
+        playing = waiting = true;
+        window.addEventListener('scroll', checkView, { passive: true });
+        window.addEventListener('resize', checkView);
+      }
+      sync();
+      draw();
+    }
+    document.querySelectorAll('.fx-try').forEach(btn => btn.addEventListener('click', () => {
+      const id = btn.dataset.preset;
+      reset(preset === id ? null : id);
+      btn.setAttribute('aria-pressed', String(preset === id));
+      window.fxReveal?.(demo);
+      if (waiting) checkView();
+    }));
+    document.getElementById('reset').onclick = () => reset();
+
+    // Leave the mass where it was placed so the next comparison uses the same sky.
+    function place(x,y) {
+      if (!manual || ring || waiting) clearPreset();
+      release = null;
+      manual = [Math.max(-W/(2*H), Math.min(W/(2*H), x)), Math.max(-0.5, Math.min(0.5,y))];
+      playing = ring = false;
+      enabled = true;
+      sync();
+      draw();
+    }
+    function point(e) {
+      const r = canvas.getBoundingClientRect();
+      place((e.clientX-r.left-r.width/2)/r.height, 0.5-(e.clientY-r.top)/r.height);
+    }
+    canvas.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0) return;
+      canvas.setPointerCapture(e.pointerId);
+      canvas.focus({ preventScroll: true });
+      point(e);
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (e.isPrimary && canvas.hasPointerCapture(e.pointerId)) point(e);
+    });
+    canvas.addEventListener('lostpointercapture', () => {
+      if (embed && !reduced.matches) resume();
+    });
+    canvas.addEventListener('keydown', e => {
+      const delta = { ArrowUp:[0,1], ArrowDown:[0,-1], ArrowLeft:[-1,0], ArrowRight:[1,0] }[e.key];
+      if (!delta) return;
+      e.preventDefault();
+      const [x,y] = position();
+      const step = e.shiftKey ? 0.05 : 0.01;
+      place(x+delta[0]*step, y+delta[1]*step);
+    });
+    if (embed) {
+      canvas.addEventListener('blur', () => { if (manual && !reduced.matches) resume(); });
+      window.addEventListener('message', e => {
+        if (e.source !== parent) return;
+        if (e.data?.fx === 'pause') parentPaused = true;
+        else if (e.data?.fx === 'play') parentPaused = false;
+        else return;
+        sync();
+      });
+    }
+    document.addEventListener('visibilitychange', sync);
+    reduced.addEventListener('change', () => {
+      if (reduced.matches) { playing = false; sync(); }
+    });
+    new ResizeObserver(resize).observe(demo);
+    resize();
+    sync();
+  })();
+  </script>
+</body>
+
+</html>
