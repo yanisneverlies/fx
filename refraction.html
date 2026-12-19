@@ -13,9 +13,9 @@
   <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
   <link rel="stylesheet" href="../../styles.css" />
   <link rel="stylesheet" href="vendor/katex/katex.min.css" />
-  <link rel="stylesheet" href="fx.css?v=7" />
+  <link rel="stylesheet" href="fx.css?v=8" />
   <script defer src="vendor/katex/katex.min.js"></script>
-  <script defer src="fx-page.js"></script>
+  <script defer src="fx-page.js?v=8"></script>
 </head>
 
 <body>
@@ -26,7 +26,7 @@
     <h1 class="fx-title">Refraction</h1>
     <p class="fx-def">Light bends when it crosses at an&nbsp;angle from air into glass or&nbsp;water. That bend shifts what you see behind the glass and can even turn it upside&nbsp;down.</p>
 
-    <div class="fx-demo" id="demo">
+    <div class="fx-demo" id="demo" data-stills>
       <p class="fx-showing" id="showing" aria-live="polite"></p>
       <canvas id="gl" tabindex="0" aria-label="Glass over blue and amber threads of light. Drag or use the arrow keys to move the glass." style="cursor:grab; touch-action:none; outline-offset:-4px"></canvas>
       <p class="fx-demo-note">Drag the glass or use the arrow keys.</p>

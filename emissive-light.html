@@ -13,9 +13,9 @@
   <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
   <link rel="stylesheet" href="../../styles.css" />
   <link rel="stylesheet" href="vendor/katex/katex.min.css" />
-  <link rel="stylesheet" href="fx.css?v=7" />
+  <link rel="stylesheet" href="fx.css?v=8" />
   <script defer src="vendor/katex/katex.min.js"></script>
-  <script defer src="fx-page.js"></script>
+  <script defer src="fx-page.js?v=8"></script>
 </head>
 
 <body>
@@ -26,7 +26,7 @@
     <h1 class="fx-title">Emissive light</h1>
     <p class="fx-def">An&nbsp;emissive surface gives off its own light. A&nbsp;neon tube stays bright in a&nbsp;dark room, and the wall beside it lights up wherever that light lands.</p>
 
-    <div class="fx-demo" id="demo">
+    <div class="fx-demo" id="demo" data-stills>
       <p class="fx-showing" id="showing" aria-live="polite"></p>
       <canvas id="gl" tabindex="0" role="group" aria-label="A hot ring above rough stone. Use the arrow keys to move it sideways, up or down." style="cursor:grab; touch-action:none; outline-offset:-4px"></canvas>
       <p class="fx-demo-note">Drag or use the arrow keys to move the&nbsp;ring.</p>

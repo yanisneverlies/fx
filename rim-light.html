@@ -13,9 +13,9 @@
   <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
   <link rel="stylesheet" href="../../styles.css" />
   <link rel="stylesheet" href="vendor/katex/katex.min.css" />
-  <link rel="stylesheet" href="fx.css?v=7" />
+  <link rel="stylesheet" href="fx.css?v=8" />
   <script defer src="vendor/katex/katex.min.js"></script>
-  <script defer src="fx-page.js"></script>
+  <script defer src="fx-page.js?v=8"></script>
 </head>
 
 <body>
@@ -26,7 +26,7 @@
     <h1 class="fx-title">Rim light</h1>
     <p class="fx-def">Light from behind catches the edge of a&nbsp;subject. That narrow strip of light lets you pick out a&nbsp;dark shape against a&nbsp;dark background.</p>
 
-    <div class="fx-demo" id="demo">
+    <div class="fx-demo" id="demo" data-stills>
       <p class="fx-showing" id="showing" aria-live="polite"></p>
       <canvas id="gl" tabindex="0" role="group" aria-label="Backlight on a dark trefoil knot. Left and right move the lamp around the knot. Up and down change its tilt." style="cursor:grab; touch-action:none; outline-offset:-4px"></canvas>
       <p class="fx-demo-note">Drag or use the arrow keys to move the&nbsp;lamp.</p>

@@ -13,9 +13,9 @@
   <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
   <link rel="stylesheet" href="../../styles.css" />
   <link rel="stylesheet" href="vendor/katex/katex.min.css" />
-  <link rel="stylesheet" href="fx.css?v=7" />
+  <link rel="stylesheet" href="fx.css?v=8" />
   <script defer src="vendor/katex/katex.min.js"></script>
-  <script defer src="fx-page.js"></script>
+  <script defer src="fx-page.js?v=8"></script>
 </head>
 
 <body>
@@ -26,7 +26,7 @@
     <h1 class="fx-title">Depth of field and bokeh</h1>
     <p class="fx-def">Only one distance is in&nbsp;perfect focus. The range around it that still looks sharp is the <strong>depth of&nbsp;field</strong>, and the way the blur looks outside that range is called <strong>bokeh</strong>.</p>
 
-    <div class="fx-demo" id="demo">
+    <div class="fx-demo" id="demo" data-stills>
       <p class="fx-showing" id="showing" aria-live="polite"></p>
       <canvas id="cv" aria-label="A twisting ribbon of lights runs from near blue points on the left to distant amber points on the right. Drag across it or use Focus distance to bring each part into focus."></canvas>
       <p class="fx-demo-note">Drag to focus. Near on the left, far on the right.</p>
