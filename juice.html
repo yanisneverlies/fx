@@ -103,12 +103,12 @@
         </li>
         <li class="fx-step">
           <h3 class="fx-step-h">What the demo actually computes</h3>
-          <p>The liquid is an illusion. The demo animates a&nbsp;few shapes and lights them from inside. Hit strength starts at a&nbsp;quarter. Hold for 0.8&nbsp;s to lift the ball and throw at full strength. The automatic bounce follows a&nbsp;parabola.</p>
+          <p>The liquid is an illusion. The demo animates a&nbsp;few shapes and lights them from inside. A&nbsp;quick tap hits at a&nbsp;quarter strength. Hold for 0.8&nbsp;s to lift the ball and throw at full strength. The automatic bounce hits at 88% and follows a&nbsp;parabola.</p>
           <div class="fx-eqs">
-            <div class="fx-eq"><div class="tex-d">u=\frac{t-p}{T-p},\qquad y=4H\,u(1-u)</div><p>Hold the ball down for <span class="tex">p</span> seconds, then use the remaining time to reach height <span class="tex">H</span> and come back. The next automatic hit still lands after <span class="tex">T=0.99</span> seconds.</p></div>
+            <div class="fx-eq"><div class="tex-d">u=\frac{t-p}{T-p},\qquad y=4H\,u(1-u)\quad(t\ge p)</div><p>Hold the ball down for <span class="tex">p</span> seconds, then use the remaining time to reach height <span class="tex">H</span> and come back. The next automatic hit still lands after <span class="tex">T=0.99</span> seconds.</p></div>
           </div>
           <p>Widen the ball and divide its height by the same factor. A&nbsp;fading wobble takes over as the squash wears off. The membrane dips under the ball and sends a&nbsp;wave outwards. The wave bends the reflection. Each drop gets a&nbsp;new height and angle on each hit. Smaller drops tend to fly further.</p>
-          <p>Each layer fades in over its own part of the slider. Above 80% the squash, spray and pause keep growing. The two demos with alternating heights change one rule. One scales the landing with the fall. The other treats every landing as a&nbsp;full hit.</p>
+          <p>Each layer fades in over its own part of the slider. Above 80% the squash, spray and pause keep growing. The two demos with alternating heights change one rule. One gives the low fall a&nbsp;quarter-strength hit and the high fall a&nbsp;full one. The other treats every landing as a&nbsp;full hit.</p>
           <dl class="fx-where" style="margin-block:1rem">
             <div><dt class="tex">t_h,d_i</dt><dd>Time of contact and length of each response, in seconds.</dd></div>
             <div><dt class="tex">s,A</dt><dd>Hit strength from 0 to 1 and the extra width as a&nbsp;fraction of the resting width.</dd></div>
