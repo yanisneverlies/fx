@@ -290,7 +290,7 @@
           const u = points[i], v = points[i+1];
           const xx = dx*u + dy*v, yy = dy*u - dx*v;
           const x = r*(u+xx), y = r*(v+yy);
-          const fade = edge*smooth((0.498-Math.abs(y))/0.14);
+          const fade = edge*smooth((1-Math.hypot(x/0.76,y/0.495))/0.42);
           const strain = 20*(u*xx + v*yy);
           const crest = Math.max(0, strain);
           const base = fade * points[i+2];
@@ -308,13 +308,13 @@
         const w = delayed(t,r);
         const p = Math.hypot(w.plus,w.cross);
         const d = p/(2+3.2*r);
-        const fade = smooth((r-0.088)/0.075)*smooth((0.65-r)/0.39);
+        const fade = smooth((r-0.13)/0.13)*smooth((0.65-r)/0.39);
         for (let k = -4; k<=4; k++) {
           const theta = w.phase/2 + k*(0.091+0.049*Math.sin(23*r+k*0.25));
           const u = Math.cos(theta), v = Math.sin(theta);
           const x = r*(u + (w.plus*u+w.cross*v)/(2+3.2*r));
           const y = r*(v + (w.cross*u-w.plus*v)/(2+3.2*r));
-          const l = fade * smooth((0.499-Math.abs(y))/0.14)*d*2300*(1-0.029*k*k)*(k%3 ? 0.29 : 1);
+          const l = fade * smooth((1-Math.hypot(x/0.76,y/0.495))/0.42)*d*2300*(1-0.029*k*k)*(k%3 ? 0.29 : 1);
           splat(particles,particles.w/2+x*S,S/2-y*S,l*energy,0);
           splat(particles,particles.w/2-x*S,S/2+y*S,0,l*energy);
         }
