@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Gravitational redshift – fx – Yanis</title>
+  <meta name="description" content="Move a lamp closer to a heavy mass. Watch its waves stretch and compare the light beside the lamp with what reaches a distant eye." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
+  <style>
+    #cv { cursor: ew-resize; outline-offset: -4px; touch-action: none; }
+    .readings { margin-top: 1rem; display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; align-items: center; }
+    .reading { display: flex; align-items: center; gap: .6rem; font-size: .75rem; color: var(--muted); }
+    .reading output { display: block; color: var(--text); font-variant-numeric: tabular-nums; font-size: .875rem; }
+    .reading i { width: 2rem; height: 2rem; border-radius: 50%; box-shadow: 0 0 0 1px var(--line); }
+    .reading:last-child { margin-left: auto; text-align: right; }
+    @media (max-width: 32rem) {
+      .readings { gap: .65rem 1rem; }
+      .reading:last-child { margin-left: 0; text-align: left; }
+      .reading:last-child output { display: inline; }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="fx-shell fx-page">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 52 · Gravitation</p>
+    <h1 class="fx-title">Gravitational redshift</h1>
+    <p class="fx-def">Light that climbs away from a&nbsp;heavy mass arrives with its waves stretched out. A&nbsp;distant eye sees a&nbsp;redder, dimmer lamp, even though the light beside the lamp hasn’t&nbsp;changed.</p>
+
+    <div class="fx-demo" id="demo">
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <canvas id="cv" tabindex="0" role="slider" aria-label="Lamp distance from the centre of the mass" aria-valuemin="1.5" aria-valuemax="10" aria-valuenow="1.65" aria-describedby="note"></canvas>
+      <p class="fx-demo-note" id="note">Drag or use arrow keys. Shell colours exaggerated.</p>
+    </div>
+
+    <div class="readings">
+      <div class="reading"><i id="near"></i><div>At the lamp<output id="source"></output></div></div>
+      <div class="reading"><i id="far"></i><div>Far away<output id="arrival"></output></div></div>
+      <div class="reading"><div>Total surface brightness far away <output id="power"></output></div></div>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="effect" aria-pressed="true">Effect on</button>
+      <button class="fx-button" type="button" id="line" aria-pressed="false">Single colour</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section" id="cooking">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Keep the source in sight.</strong> Watch the blue-white point beside the black disc. Each shell leaves it the same colour. Compare the tight gaps at the lamp with the wider ones out in the&nbsp;red.</p><button class="fx-try" type="button" data-preset="close">Show me</button></li>
+            <li><p><strong class="lead">Use one colour to see the stretch.</strong> Start with green at 550&nbsp;nm. At six times the Schwarzschild radius, you get orange at 602.495&nbsp;nm. Turn the effect off to see the same green all the way&nbsp;out.</p><button class="fx-try" type="button" data-preset="green">Show me</button></li>
+            <li><p><strong class="lead">Use a&nbsp;hot lamp for a&nbsp;star.</strong> Compare the swatches. Hold a&nbsp;5,800&nbsp;K lamp at three radii. From far away, its light looks like it came from a&nbsp;4,736&nbsp;K surface.</p><button class="fx-try" type="button" data-preset="star">Show me</button></li>
+          </ol>
+        </div>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">2</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Starting too close.</strong> The green shells barely leave the lamp before they disappear. At 1.5&nbsp;radii, 550&nbsp;nm arrives at 952.628&nbsp;nm. That’s infrared. Painting it red would invent light you could&nbsp;see.</p><button class="fx-try" type="button" data-preset="dark">Show me</button></li>
+            <li><p><strong class="lead">Leaving too few crests to compare.</strong> Spread the shells too far apart and the last one fades before you can judge the gap. Bring the spacing back down to&nbsp;7.8%.</p><button class="fx-try" type="button" data-preset="sparse">Show me</button></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section" id="how">
+      <h2 class="fx-h">What’s going on</h2>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+          <p>Hold the lamp still. Count the crests it sends out in a&nbsp;second. Now count them far away. The clock out there runs faster (fx&nbsp;51), so fewer crests fit into each of its seconds. That count is the <strong>frequency</strong>.</p>
+          <p>Both observers measure light passing at the same speed. If fewer crests pass each second, they must be further apart. That gap is the <strong>wavelength</strong>. Photons don’t slow down on the way&nbsp;up.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">How much longer?</h3>
+          <p>For a&nbsp;round mass that doesn’t spin, measure the lamp’s distance from the centre in units of the Schwarzschild radius <span class="tex">r_s=2GM/c^2</span>. Call that number <span class="tex">\knob{radius}{R}</span>. The theory below assumes the receiver is at rest very far away. No lamp can hover at or inside <span class="tex">R=1</span>.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">\nu=\frac{c}{\lambda},\qquad F=1+z=\frac{\lambda_\infty}{\knob{wave}{\lambda_e}}=\frac{\nu_e}{\nu_\infty}</div><p>Double the wavelength and you halve the frequency. The redshift <span class="tex">z</span> is the fractional increase in wavelength.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">F=\frac{1}{\sqrt{1-1/\knob{radius}{R}}}</div><p>At <span class="tex">R=6</span>, the stretch is 1.095445. Multiply 550&nbsp;nm by that to get 602.495&nbsp;nm. The count drops from 545 to 498&nbsp;trillion crests per second.</p></div>
+            <div class="fx-eq"><div class="tex-d">\knob{radius}{R}=\frac{1}{1-(1+z)^{-2}}</div><p>Work backwards from a&nbsp;known line. A&nbsp;10% increase gives <span class="tex">z=0.1</span>, so the lamp sits at 5.762&nbsp;radii.</p></div>
+            <div class="fx-eq"><div class="tex-d">z\approx\frac{1}{2\knob{radius}{R}}=\frac{GM}{rc^2}</div><p>This shortcut works in weak gravity. It underestimates the shift by 0.75% at 100&nbsp;radii, 7.57% at&nbsp;10, 25.8% at&nbsp;3 and 54.5% at&nbsp;1.5.</p></div>
+          </div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Where you can measure it</h3>
+          <p>Over just 22.5&nbsp;m, Pound and Rebka measured a&nbsp;shift that agreed within 10% with the prediction of about 2.5&nbsp;parts in a&nbsp;thousand million million.</p>
+          <p>Sunlight reflected off the Moon shows a&nbsp;solar shift of about two parts per million. For Sirius&nbsp;B, a&nbsp;white dwarf, Hubble measured about 269&nbsp;parts per million. Even that moves a&nbsp;550&nbsp;nm line by just 0.148&nbsp;nm. A&nbsp;red star usually has a&nbsp;cool surface. Holding a&nbsp;lamp this close to a&nbsp;<a href="black-holes.html">black hole</a> is a&nbsp;thought experiment.</p>
+          <p>Stop a&nbsp;receding lamp and the redshift from its motion goes away. That’s the Doppler effect, also at work in moving gas (fx&nbsp;50). The gravitational shift stays. Light travelling across an&nbsp;expanding universe stretches as space expands. That’s cosmological redshift. When several apply, multiply their stretch factors.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Why the light fades</h3>
+          <p>Each photon arrives with less energy and fewer arrive per second. Together those effects divide escaping power by <span class="tex">F^2</span>. Surface brightness measures light per patch of sky. The change in the spread of the rays costs another factor of <span class="tex">F^2</span>.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">\frac{I_\infty}{I_e}=\frac{1}{F^4}</div><p>For one distant eye, total surface brightness falls to 69.4% at six radii. That counts infrared too. Visible light can fade faster.</p></div>
+            <div class="fx-eq"><div class="tex-d">T_\infty=\frac{\knob{temp}{T}}{F}</div><p>A&nbsp;hot surface with an&nbsp;ideal thermal spectrum, a&nbsp;blackbody, keeps the same kind of spectrum. White light turns warm, then red, then too faint to see. Only a&nbsp;single line walks through the rainbow.</p></div>
+          </div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p>Each position is a&nbsp;new stationary lamp. The swatches start from its original spectrum every time. For a&nbsp;single line, multiply the wavelength by <span class="tex">F</span> and divide the surface brightness by <span class="tex">F^4</span>. The display fades the line out between 680 and 700&nbsp;nm. Human sensitivity tails off gradually.</p>
+          <p>For a&nbsp;hot lamp, sample Planck’s curve every 5&nbsp;nm from 360 to 830&nbsp;nm. For either lamp, weight each wavelength with three curves that model human colour vision, using Wyman, Sloan and Shirley’s 2013 fit. Sum each curve separately. Convert the three totals (XYZ) to linear RGB, clip colours the screen can’t show and apply the sRGB curve. Both swatches use the same exposure, set by the lamp.</p>
+          <p>The shells are a&nbsp;drawing. The shader compresses distances, bends the rims by eye and exaggerates the thermal colours from ice blue to ember. It dims that palette by <span class="tex">1/\sqrt f</span> and single colours by <span class="tex">1/f^2</span> in screen space. Use the swatches for colour and the percentage for total brightness.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">f(d)=1+z\min(d/0.78,1)</div><p>Spread the climb over 78% of the frame height along the outgoing direction. The stretch grows linearly here. Only the endpoints use the physical ratio.</p></div>
+            <div class="fx-eq"><div class="tex-d">N(d)=\int_0^d\frac{100\,du}{\knob{spacing}{p}\,f(u)}</div><p>Count the gaps from the lamp, then move the crests through that count at a&nbsp;rate proportional to <span class="tex">1/F</span>. Each new gap starts at <span class="tex">\knob{spacing}{p}</span> per cent of the frame height. The drawing magnifies the waves and slows the clock. Small shifts in phase make the rims flex.</p></div>
+          </div>
+          <dl class="fx-where">
+            <div><dt class="tex">e,\infty</dt><dd>Beside the lamp and very far away.</dd></div>
+            <div><dt class="tex">G,M,c</dt><dd>Gravitational constant, mass and speed of light.</dd></div>
+            <div><dt class="tex">r,d</dt><dd>Physical radius from the centre, and drawn distance from the lamp in frame heights.</dd></div>
+            <div><dt>Knobs</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="radius">R distance</button><button class="fx-var" type="button" data-knob="temp">T temperature</button><button class="fx-var" type="button" data-knob="wave">λₑ wavelength</button><button class="fx-var" type="button" data-knob="spacing">p spacing</button></dd></div>
+          </dl>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fx-section" id="sources">
+      <h2 class="fx-h">Sources</h2>
+      <ol class="fx-refs">
+        <li><a href="https://en.wikipedia.org/wiki/Gravitational_redshift" target="_blank" rel="noopener">Gravitational redshift</a><span class="fx-src-host">Wikipedia</span><p>The static wavelength ratio and its weak-field approximation.</p></li>
+        <li><a href="https://en.wikipedia.org/wiki/Pound–Rebka_experiment" target="_blank" rel="noopener">Pound–Rebka experiment</a><span class="fx-src-host">Wikipedia</span><p>The height of the experiment and the size of the measured shift.</p></li>
+        <li><a href="https://ar5iv.labs.arxiv.org/html/1809.01240" target="_blank" rel="noopener">The gravitational redshift of Sirius B</a><span class="fx-src-host">Joyce et al., 2018</span><p>Hubble’s comparison of the two stars in the Sirius system.</p></li>
+        <li><a href="https://ar5iv.labs.arxiv.org/html/2009.10558" target="_blank" rel="noopener">The solar gravitational redshift from HARPS-LFC Moon spectra</a><span class="fx-src-host">González Hernández et al., 2020</span><p>Solar line shifts measured in moonlight.</p></li>
+        <li><a href="https://en.wikipedia.org/wiki/Redshift" target="_blank" rel="noopener">Redshift</a><span class="fx-src-host">Wikipedia</span><p>Combining shifts and changing the apparent temperature of a&nbsp;blackbody.</p></li>
+        <li><a href="https://cie.co.at/datatable/cie-1931-colour-matching-functions-2-degree-observer" target="_blank" rel="noopener">CIE 1931 colour-matching functions, 2 degree observer</a><span class="fx-src-host">CIE, 2019</span><p>The standard observer approximated in the colour calculation.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    Anticipation: absent on purpose, the lamp follows the hand directly.
+    Attack and recovery: present, a narrow leading face gives way to a long luminous tail.
+    Z axis: present, expanding shell rims catch light as their faces turn away.
+    Material change: present, the lamp lights the near limb and the shells tint the haze.
+    Secondary motion: present, glints drift along the curved faces and fade with them.
+    Falloff: present, the shells broaden, dim and spread apart as they climb.
+    Size: n/a, one lamp and one fixed mass.
+    Alive: present, phase and moving highlights are computed per pixel on a periodic clock.
+    Impact: n/a, the lamp never touches the mass.
+  --> */
+  (() => {
+    const KNOBS = [
+      { id: 'radius', sym: 'R', label: 'Distance from centre', min: 1.5, max: 10, step: .01, value: 1.65, unit: ' rₛ',
+        does: 'Move the lamp out in Schwarzschild radii.', cause: 'Further out, the light has less climbing to do. Watch the two swatches come together.' },
+      { id: 'spacing', sym: 'p', label: 'Crest spacing', min: 4, max: 24, step: .1, value: 7.8, unit: '%',
+        does: 'Magnify the waves as they leave the lamp.', cause: 'Larger gaps fit fewer crests on screen. The measured shift stays the same.' },
+      { id: 'temp', sym: 'T', label: 'Lamp temperature', min: 3000, max: 11000, step: 100, value: 8200, unit: ' K',
+        does: 'Switch to a hot surface and set its temperature.', cause: 'Raise this for a bluer white. The whole range of colours shifts together.' },
+      { id: 'wave', sym: 'λₑ', label: 'Wavelength', min: 420, max: 650, step: 1, value: 550, unit: ' nm',
+        does: 'Switch to a single colour and set its wavelength.', cause: 'Start nearer red and the light slips into infrared sooner.' }
+    ];
+    const PRESETS = {
+      close: { good: true, label: 'Light leaving the lamp', knobs: { radius: 1.65 } },
+      green: { good: true, label: 'Green to orange', knobs: { radius: 6, wave: 550 }, line: true },
+      star: { good: true, label: 'A cooler white', knobs: { radius: 3, temp: 5800 } },
+      dark: { good: false, label: 'Lost to infrared', knobs: { radius: 1.5, wave: 550 }, line: true },
+      sparse: { good: false, label: 'Too few crests', knobs: { spacing: 24 } }
+    };
+    const get = id => document.getElementById(id);
+    const demo = get('demo'), canvas = get('cv'), showing = get('showing');
+    const embed = document.documentElement.classList.contains('fx-embed');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+    const TAU = 2 * Math.PI, period = 9900;
+    const stretchAt = R => 1 / Math.sqrt(1 - 1/R);
+    const distance = R => .28 + .47 * (1 - 1.5/R);
+    const angle = .215;
+    const P = Object.fromEntries(KNOBS.map(k => [k.id, k.value]));
+    const K = Object.fromEntries(KNOBS.map(k => [k.id, k]));
+    let enabled = true, line = false, playing = !reduced.matches;
+    let preset = null, reveal = null, raf = 0, last = 0;
+    let elapsed = 0, phase = 0, auto = embed, pointer = null;
+
+    // Wyman, Sloan & Shirley (2013), eq. 4, as in colour-temperature.html.
+    function observer(nm) {
+      const g = (centre, left, right) => {
+        const x = (nm-centre) * (nm < centre ? left : right);
+        return Math.exp(-.5*x*x);
+      };
+      return [
+        .362*g(442,.0624,.0374) + 1.056*g(599.8,.0264,.0323) - .065*g(501.1,.049,.0382),
+        .821*g(568.8,.0213,.0247) + .286*g(530.9,.0613,.0322),
+        1.217*g(437,.0845,.0278) + .681*g(459,.0385,.0725)
+      ];
+    }
+    function rgb([x,y,z]) {
+      return [
+        3.24097*x - 1.53738*y - .49861*z,
+        -.96924*x + 1.87597*y + .04156*z,
+        .05563*x - .20398*y + 1.05697*z
+      ].map(v => Math.max(0, v));
+    }
+    const encode = v => v <= .0031308 ? 12.92*v : 1.055*Math.pow(v,1/2.4)-.055;
+    function spectral(nm) {
+      const visibility = clamp((700-nm)/20, 0, 1);
+      return rgb(observer(nm)).map(v => v * visibility);
+    }
+    const samples = [];
+    for (let nm = 360; nm <= 830; nm += 5) samples.push([nm, observer(nm)]);
+    function blackbody(T) {
+      const xyz = [0,0,0];
+      for (const [nm, weights] of samples) {
+        // A common scale cancels in the exposure shared by the two swatches.
+        const energy = (550/nm)**5 / Math.expm1(14387768.775/(nm*T));
+        for (let i = 0; i < 3; i++) xyz[i] += energy * weights[i];
+      }
+      return rgb(xyz);
+    }
+    function readings(F) {
+      const local = line ? spectral(P.wave) : blackbody(P.temp);
+      const far = line ? spectral(P.wave * F).map(v => v/F**4) : blackbody(P.temp/F);
+      const peak = Math.max(...local);
+      const colour = channels => 'rgb(' + channels.map(c => Math.round(255 * encode(Math.min(1,c/peak)))).join(',') + ')';
+      get('near').style.backgroundColor = colour(local);
+      get('far').style.backgroundColor = colour(far);
+      get('source').textContent = line ? P.wave + ' nm' : P.temp + ' K';
+      get('arrival').textContent = line ? (P.wave*F).toFixed(3) + ' nm' : Math.round(P.temp/F) + ' K';
+      get('power').textContent = (100/F**4).toFixed(1) + '%';
+    }
+
+    // One WebGL2 pass evaluates curved phase, spectral colour and soft falloff per pixel.
+    const gl = canvas.getContext('webgl2', { alpha: false, depth: false, antialias: false });
+    if (!gl) {
+      get('note').textContent = 'This demo needs WebGL2.';
+      document.querySelectorAll('.fx-button, .fx-try').forEach(b => b.disabled = true);
+      canvas.removeAttribute('tabindex');
+      return;
+    }
+    const VS = `#version 300 es
+    void main() {
+      vec2 p = gl_VertexID==0 ? vec2(-1.) : gl_VertexID==1 ? vec2(3.,-1.) : vec2(-1.,3.);
+      gl_Position = vec4(p,0.,1.);
+    }`;
+    const FS = `#version 300 es
+    precision highp float;
+    uniform vec2 size, axis;
+    uniform float offset, stretch, pitch, turns, crests, bias, wavelength;
+    uniform sampler2D spectrum;
+    out vec4 frag;
+
+    vec3 lineColour(float nm) {
+      return texture(spectrum,vec2((nm-420.+.5)/281.,.5)).rgb;
+    }
+    vec3 heat(float u) {
+      vec3 blue = mix(vec3(.11,.31,1.),vec3(.21,.53,1.),smoothstep(-.24,0.,u));
+      vec3 col = mix(blue,vec3(1.,.89,.72),smoothstep(.05,.39,u));
+      col = mix(col,vec3(1.,.38,.095),smoothstep(.36,.73,u));
+      return mix(col,vec3(.91,.065,.02),smoothstep(.65,.98,u));
+    }
+
+    void main() {
+      float px = 1./min(size.y,size.x/1.6);
+      vec2 p = (gl_FragCoord.xy-size*.5)*px+vec2(.477,.078);
+      float x = dot(p,axis)-offset;
+      float y = dot(p,vec2(-axis.y,axis.x));
+      float r = length(p);
+      float m = r - .224;
+      float l = length(vec2(x,y));
+      float c = x/max(l,.00001);
+      float s = y/max(l,.00001);
+      float facing = (x+offset)/max(r,.00001);
+      float edge = max(0.,m);
+      float lit = exp(-5.*(1.-facing) - 5.*max(0.,offset-.33));
+      float halo = (.089+.47*lit)*exp(-edge*9.) + (.12+.72*lit)*exp(-edge*120.);
+      float rim = (.17+.52*lit)*exp(-edge*520.);
+      float mask = smoothstep(-px,px,m);
+
+      // Shells open away from the mass. Compress the returning edges.
+      float d = l * (1. + .62*(1.-c)) + .034*(1.-c)*exp(-edge*6.)*smoothstep(0.,.2,l);
+      float a = (stretch-1.)/.78;
+      float h = min(d,.78);
+      float f = 1.+a*h;
+      float travel = a>.0001 ? log(f)/a + (d-h)/f : d;
+      float phase = travel/pitch - crests + .19;
+      float t = 6.2831853*turns;
+      float drift = .5*sin(6.*s+3.*c-t*2.+d*11.) + .5*sin(9.*c-3.*s+t+d*18.);
+      float sweep = smoothstep(-.89,.73,c) * (1.-smoothstep(.155,.46,abs(y)));
+      float windowLight = (1.-smoothstep(.58,1.04,d))*smoothstep(.008,.066,d);
+      float curl = sin(3.*s+2.*c-4.*d+t)+.45*sin(5.*s+3.*d-2.*t);
+      float wave = fract(phase+.5+.07*curl*d)-.5;
+      float width = .056+.053*d+.026*drift;
+      float tail = fract(wave+.72)-.72;
+      float skin = exp(-wave*wave/(width*width));
+      float light = .45*skin + .56*exp(tail*(tail<0. ? 4.9 : -12.))*(1.-smoothstep(.17,.28,tail))*(smoothstep(-.72,-.51,tail));
+      float strand = sin(32.*s+24.*d+t*3.+4.*curl)*sin(13.*s+5.*d-t);
+      light += .042*exp(-abs(wave)*5.)*strand;
+      float gleam = .72 + .24*drift + .22*sin(4.*s+t+5.*d)+.18*curl;
+      float brightness = sweep*windowLight*(.088+.25*exp(-d*3.) + light*gleam*(1.-.16*d));
+      float core = 1.88*exp(-l*l*2150.)+.78*exp(-l*23.)+.13*exp(-l*7.);
+      float tint = (f-1.)/.55 + bias;
+      vec3 lamp = heat(bias);
+      vec3 shell = heat(tint)*(1.1/sqrt(f));
+      vec3 hot = vec3(1.);
+      if (wavelength>0.) {
+        lamp = lineColour(wavelength);
+        hot = lamp;
+        shell = lineColour(wavelength*f)/(f*f);
+      }
+      vec2 sep = min(gl_FragCoord.xy,size-gl_FragCoord.xy)*px;
+      float fade = smoothstep(0.,.12,sep.y)*smoothstep(0.,.13,sep.x);
+      vec3 glow = lamp*(halo+.68*core) + hot*rim + shell*brightness;
+      vec3 scene = vec3(.009) + mask*(vec3(.014,.018,.026)+fade*glow) + fade*core*hot*.55;
+      float grain = fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
+      frag = vec4(scene+grain/255.,1.);
+    }`;
+
+    const program = gl.createProgram();
+    for (const [type, source] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader));
+      gl.attachShader(program, shader);
+    }
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+    gl.useProgram(program);
+    const U = {};
+    for (const name of ['size','axis','offset','stretch','pitch','turns','crests','bias','wavelength','spectrum']) {
+      U[name] = gl.getUniformLocation(program,name);
+    }
+    gl.uniform2f(U.axis, Math.cos(angle), Math.sin(angle));
+    // A one-nanometre strip for the drawing. Clamp beyond its black end.
+    const strip = new Uint8Array(281*4);
+    for (let i = 0; i <= 280; i++) {
+      const channels = spectral(420+i).map(c => Math.round(255*encode(Math.min(1,c/1.5))));
+      strip.set([...channels,255], 4*i);
+    }
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,281,1,0,gl.RGBA,gl.UNSIGNED_BYTE,strip);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.uniform1i(U.spectrum,0);
+
+    // One radial excursion and exactly sixteen crests in 300 recording ticks.
+    // Integrate the sinusoidal frequency ratio analytically to close the loop.
+    const start = Math.acos((1/stretchAt(1.65)-.68)/.10);
+    function tour(t) {
+      const a = start + TAU*t;
+      const ratio = .68 + .10*Math.cos(a);
+      return {
+        radius: 1/(1-ratio*ratio),
+        cycles: 16*(t + .10*(Math.sin(a)-Math.sin(start))/(.68*TAU))
+      };
+    }
+    const dpr = () => Math.min(2, window.devicePixelRatio || 1);
+    let DPR = 1;
+    function draw() {
+      const turns = elapsed/period;
+      const pose = auto ? tour(turns) : { radius: P.radius, cycles: phase };
+      gl.uniform2f(U.size, canvas.width, canvas.height);
+      gl.uniform1f(U.offset, distance(pose.radius));
+      gl.uniform1f(U.stretch, enabled ? stretchAt(pose.radius) : 1);
+      gl.uniform1f(U.pitch, P.spacing/100);
+      gl.uniform1f(U.turns, turns);
+      gl.uniform1f(U.crests, pose.cycles);
+      gl.uniform1f(U.bias, (8200-P.temp)/12000);
+      gl.uniform1f(U.wavelength, line ? P.wave : 0);
+      gl.drawArrays(gl.TRIANGLES,0,3);
+    }
+    function resize() {
+      const rect = demo.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      DPR = dpr();
+      canvas.width = Math.round(rect.width*DPR);
+      canvas.height = Math.round(rect.height*DPR);
+      gl.viewport(0,0,canvas.width,canvas.height);
+      draw();
+    }
+    function frame(now) {
+      const dt = clamp(now-last, 0, 50);
+      last = now;
+      elapsed = (elapsed+dt)%period;
+      if (!auto) {
+        const F = enabled ? stretchAt(P.radius) : 1;
+        phase = (phase + 16*dt/(period*.68*F))%1;
+      }
+      if (DPR !== dpr()) resize();
+      else draw();
+      raf = requestAnimationFrame(frame);
+    }
+    function sync() {
+      cancelAnimationFrame(raf);
+      get('play').textContent = playing ? 'Pause' : 'Play';
+      get('play').setAttribute('aria-pressed', String(playing));
+      if (playing && !document.hidden && !reveal) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    }
+
+    function setKnob(id, value) {
+      const k = K[id];
+      k.input.value = value;
+      P[id] = +k.input.value;
+      k.out.textContent = P[id] + k.unit;
+    }
+    function controls() {
+      canvas.setAttribute('aria-valuenow', String(P.radius));
+      canvas.setAttribute('aria-valuetext', P.radius + ' Schwarzschild radii');
+      get('effect').textContent = enabled ? 'Effect on' : 'Effect off';
+      get('effect').setAttribute('aria-pressed', String(enabled));
+      get('line').setAttribute('aria-pressed', String(line));
+      if (!embed) readings(enabled ? stretchAt(P.radius) : 1);
+      draw();
+    }
+    function clearPreset() {
+      if (reveal) {
+        reveal.disconnect();
+        reveal = null;
+        sync();
+      }
+      preset = null;
+      showing.className = 'fx-showing';
+      showing.textContent = '';
+      document.querySelectorAll('.fx-try').forEach(b => b.setAttribute('aria-pressed','false'));
+    }
+    for (const k of KNOBS) {
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.dataset.knob = k.id;
+      row.innerHTML = `<span>${k.label} <i class="fx-sym">${k.sym}</i></span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}"><small class="fx-knob-why"><b>${k.does}</b> ${k.cause}</small>`;
+      k.input = row.querySelector('input');
+      k.out = row.querySelector('output');
+      k.input.oninput = () => {
+        clearPreset();
+        setKnob(k.id, k.input.value);
+        if (k.id === 'temp' || k.id === 'wave') line = k.id === 'wave';
+        controls();
+      };
+      setKnob(k.id,k.value);
+      get('knobs').append(row);
+    }
+    function reset() {
+      clearPreset();
+      phase = elapsed = 0;
+      enabled = true;
+      line = false;
+      for (const k of KNOBS) setKnob(k.id, k.value);
+    }
+    get('reset').onclick = () => { reset(); controls(); };
+    get('line').onclick = () => { clearPreset(); line = !line; controls(); };
+    get('effect').onclick = () => { clearPreset(); enabled = !enabled; controls(); };
+    get('play').onclick = () => { playing = !playing; sync(); };
+    document.querySelectorAll('.fx-try').forEach(btn => btn.onclick = () => {
+      const id = btn.dataset.preset, pr = PRESETS[id];
+      const active = preset === id;
+      reset();
+      if (active) {
+        controls();
+        window.fxReveal(demo);
+        return;
+      }
+      preset = id;
+      btn.setAttribute('aria-pressed','true');
+      // Wait until the full demo (or the available viewport) has arrived.
+      const threshold = .99 * Math.min(1, innerHeight/demo.getBoundingClientRect().height);
+      reveal = new IntersectionObserver((entries, observer) => {
+        if (reveal !== observer || !entries.some(e => e.intersectionRatio >= threshold)) return;
+        observer.disconnect();
+        reveal = null;
+        for (const [key,value] of Object.entries(pr.knobs)) setKnob(key,value);
+        line = !!pr.line;
+        showing.textContent = pr.label;
+        showing.className = 'fx-showing is-on ' + (pr.good ? 'is-good' : 'is-bad');
+        playing = true;
+        controls();
+        sync();
+      }, { threshold });
+      sync();
+      reveal.observe(demo);
+      window.fxReveal(demo);
+    });
+
+    function takeOver() {
+      clearPreset();
+      if (auto) {
+        const pose = tour(elapsed/period);
+        phase = pose.cycles%1;
+        setKnob('radius',pose.radius);
+        auto = false;
+      }
+    }
+    function moveTo(R) {
+      setKnob('radius',clamp(R,1.5,10).toFixed(2));
+      controls();
+    }
+    function drag(clientX) {
+      const offset = pointer.offset + (clientX-pointer.x)/pointer.scale;
+      moveTo(1.5/(1-(clamp(offset,.28,distance(10))-.28)/.47));
+    }
+    canvas.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0) return;
+      takeOver();
+      canvas.setPointerCapture(e.pointerId);
+      const rect = canvas.getBoundingClientRect();
+      const span = Math.min(rect.height,rect.width/1.6);
+      const scale = span*Math.cos(angle);
+      const hit = (e.clientX-rect.left-rect.width/2+.477*span)/scale;
+      const offset = distance(P.radius);
+      pointer = { id: e.pointerId, x: e.clientX, scale, offset: Math.abs(hit-offset)<.055 ? offset : clamp(hit,.28,distance(10)) };
+      drag(e.clientX);
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (pointer?.id === e.pointerId) drag(e.clientX);
+    });
+    canvas.addEventListener('lostpointercapture', () => { pointer = null; });
+    canvas.addEventListener('keydown', e => {
+      const step = e.shiftKey ? .01 : .1;
+      const delta = { ArrowRight: step, ArrowUp: step, ArrowLeft: -step, ArrowDown: -step, Home: -10, End: 10 };
+      if (!Object.hasOwn(delta,e.key)) return;
+      e.preventDefault();
+      takeOver();
+      moveTo(P.radius + delta[e.key]);
+    });
+    document.addEventListener('visibilitychange', sync);
+    reduced.addEventListener('change', () => {
+      if (reduced.matches) { playing = false; sync(); }
+    });
+    if (embed) window.addEventListener('message', e => {
+      if (e.source !== parent) return;
+      if (e.data?.fx === 'pause') playing = false;
+      else if (e.data?.fx === 'play') playing = true;
+      else return;
+      sync();
+    });
+    new ResizeObserver(resize).observe(demo);
+    resize();
+    controls();
+    sync();
+  })();
+  </script>
+</body>
+
+</html>
