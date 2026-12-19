@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Wormholes – fx – Yanis</title>
+  <meta name="description" content="Orbit a hypothetical wormhole and travel through it. Trace which rays bring you light from the other sky." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
+</head>
+
+<body>
+  <main class="fx-shell fx-page">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 58 · Gravitation</p>
+    <h1 class="fx-title">Wormholes</h1>
+    <p class="fx-def">A&nbsp;wormhole is a&nbsp;hypothetical tunnel between distant places, with each mouth showing the other place’s sky inside a&nbsp;sphere. Nobody has seen one or knows how to supply enough negative energy to hold one open.</p>
+
+    <div class="fx-demo" id="demo">
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <canvas id="gl" tabindex="0" aria-label="Orbit the wormhole with the arrow keys. The amber sky inside the mouth surrounds you after you cross. Use Distance to travel by hand." style="cursor:grab; touch-action:none; outline-offset:-4px"></canvas>
+      <p class="fx-demo-note">Drag or use arrow keys to orbit. Slide Distance to cross.</p>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="effect" aria-pressed="true">Lensing on</button>
+      <button class="fx-button" type="button" id="auto" aria-pressed="true">Auto flight</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section" id="cooking">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Give each sky its own colour.</strong> Watch the amber cloud grow past the corners. When you look back, the blue sky you left fits inside the mouth.</p><button class="fx-try" type="button" data-preset="flight">Show me</button></li>
+            <li><p><strong class="lead">Keep the tunnel short.</strong> Try the dimensions from <em>Interstellar</em>. With just 10&nbsp;m to cross between the mouths, you can follow one bright star nearly to the edge.</p><button class="fx-try" type="button" data-preset="film">Show me</button></li>
+            <li><p><strong class="lead">Leave stars outside the mouth.</strong> Look just past the blue edge. A&nbsp;star can slide along the curve while its neighbours barely move.</p><button class="fx-try" type="button" data-preset="bend">Show me</button></li>
+          </ol>
+        </div>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Cutting a&nbsp;circle out of the sky.</strong> Stars disappear at the edge without changing course. Turn lensing back on and watch the cloud wrap around the sides.</p><button class="fx-try" type="button" data-preset="flat">Show me</button></li>
+            <li><p><strong class="lead">Too many copies.</strong> Stretch the tunnel to 4&nbsp;km. Light can wind round so many times that the same cloud fills several rings.</p><button class="fx-try" type="button" data-preset="long">Show me</button></li>
+            <li><p><strong class="lead">Losing the outline.</strong> Stay too close and all four corners show the far sky. Pull back until you can see both skies at&nbsp;once.</p><button class="fx-try" type="button" data-preset="close">Show me</button></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section" id="how">
+      <h2 class="fx-h">What’s going on</h2>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+          <p>Pick a&nbsp;pixel and follow its light backwards. Aim straight through the middle and you reach the other sky. Aim wide and you come back out on this side. Right at the boundary, a&nbsp;tiny change of aim can send you all the way round again.</p>
+          <p>Walk round the mouth and it stays round. You can never see it edge on. The folded paper drawing cuts through just one slice of space, so each sphere becomes a&nbsp;circle. It leaves out time and whatever holds the tunnel open.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Could you cross?</h3>
+          <p>This crossing is hypothetical. No one has observed a&nbsp;wormhole. Holding this one open would take negative energy in amounts nobody knows how to make. The Einstein–Rosen bridge of 1935 pinches off too fast for even light to cross. As far as we know, <a href="black-holes.html">black holes</a> aren’t entrances to other places.</p>
+          <p>The simple Ellis wormhole has zero mass as measured from far away. In both models here there’s no pull. Head straight in and you coast. You could beat a&nbsp;light signal that took the long way because your route is shorter. Light travelling beside you still beats you there.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">How wide is the throat?</h3>
+          <p>Measure distance along the tunnel from its middle. Give the two sides opposite signs. At each stop, measure the circumference around you and divide by <span class="tex">2\pi</span>. That gives you a&nbsp;second distance, the radius <span class="tex">r</span>.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">ds^2=-dt^2+d\ell^2+r^2\,d\Omega^2</div><p>The metric tells you how to measure a&nbsp;small spacetime interval. Use units where light travels one unit of distance per unit of&nbsp;time.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">r^2=\ell^2+\knob{radius}{\rho}^2</div><p>In the simple Ellis wormhole, a&nbsp;Morris–Thorne model, the smallest sphere sits at <span class="tex">\ell=0</span>. Its radius is the <strong>throat radius</strong>.</p></div>
+          </div>
+          <dl class="fx-where">
+            <div><dt class="tex">ds^2</dt><dd>Squared interval between nearby events. Zero along a&nbsp;light ray.</dd></div>
+            <div><dt class="tex">t,\ell</dt><dd>Time on stationary clocks and signed distance along the tunnel. <button class="fx-var" type="button" data-knob="distance">Distance</button> sets the camera’s <span class="tex">\ell</span>.</dd></div>
+            <div><dt class="tex">d\Omega</dt><dd>A&nbsp;small angle on the sphere. Multiply by <span class="tex">r</span> for the distance travelled sideways.</dd></div>
+            <div><dt class="tex">\knob{radius}{\rho}</dt><dd>The radius at the narrowest point. It stays above zero, so there’s room to pass through.</dd></div>
+          </dl>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Which rays get through?</h3>
+          <p>Aim at an&nbsp;angle <span class="tex">\alpha</span> from straight in. Multiply the sine of that angle by the camera’s radius. The result, the <strong>impact parameter</strong> <span class="tex">B</span>, stays fixed as the light bends.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">B=r_{\rm cam}\sin\alpha,\qquad \frac{d\phi}{dt}=\frac{B}{r^2}</div><p>Each ray stays in one plane. The closer it gets to the throat, the faster its angle <span class="tex">\phi</span> sweeps round that plane.</p></div>
+            <div class="fx-eq"><div class="tex-d">\left(\frac{d\ell}{dt}\right)^2=1-\frac{B^2}{r^2}</div><p>What’s left for motion along the tunnel? Take the negative or positive square root according to which way the ray is going. Flip the sign at a&nbsp;turn.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">B_c=\knob{radius}{\rho},\qquad \alpha_c=\arcsin\frac{\knob{radius}{\rho}}{r_{\rm cam}}</div><p>The <strong>critical ray</strong> from outside winds towards the throat forever. The same limiting angle in every direction gives the mouth its round outline.</p></div>
+          </div>
+          <p><strong>Through.</strong> In Ellis, start at <span class="tex">r=3\knob{radius}{\rho}</span> and aim for <span class="tex">B=\knob{radius}{\rho}/2</span>. At the throat the speed along the tunnel is still <span class="tex">\sqrt{1-1/4}\approx0.866</span> times the speed of light. The ray crosses.</p>
+          <p><strong>Back.</strong> From the same spot take <span class="tex">B=2\knob{radius}{\rho}</span>. The ray runs out of radial speed at <span class="tex">r=B</span>, a&nbsp;distance <span class="tex">|\ell|=\sqrt{4-1}\,\knob{radius}{\rho}</span> short of the middle. It turns back towards your sky.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p>The demo uses the three settings James and colleagues describe in <em>Visualizing Interstellar’s Wormhole</em>. Their Dneg model puts a&nbsp;cylinder between two flared ends. Even at zero length the flare has a&nbsp;different shape from Ellis. The film used a&nbsp;1&nbsp;km radius, a&nbsp;10&nbsp;m tunnel and a&nbsp;50&nbsp;m lensing width.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">a=\knob{length}{L}/2,\qquad M=\knob{width}{W}/1.42953</div><p>Half the tunnel length and the scale of the flare. Lensing width measures how far out the wall goes before it slopes at 45° in the folded drawing.</p></div>
+            <div class="fx-eq"><div class="tex-d">x=\frac{2\max(0,|\ell|-a)}{\pi M}</div><p>At the camera use <span class="tex">\ell=\knob{distance}{d}</span>. Negative is the blue side, positive the amber side.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">r=\knob{radius}{\rho}+M\big[x\arctan x-\tfrac12\ln(1+x^2)\big]</div><p>Inside the cylinder <span class="tex">x=0</span>, so the radius stays constant. Outside it opens up smoothly.</p></div>
+          </div>
+          <p>Use this radius in the same ray equations. Add up the angle swept out to the sky, including both legs if the ray turns. Rays with the same aim angle share that calculation. The shader looks up the result for each pixel, then turns it into a&nbsp;direction on one of two skies.</p>
+          <p>The skies are made from noise and points of light. The demo softens turns too fine to fit in a&nbsp;pixel and adds a&nbsp;little glow. The camera follows a&nbsp;planned path through stationary views. Switch lensing off to keep the outline and see both skies without the bend.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fx-section" id="sources">
+      <h2 class="fx-h">Sources</h2>
+      <ol class="fx-refs">
+        <li><a href="https://arxiv.org/pdf/1502.03809" target="_blank" rel="noopener">James et&nbsp;al., Visualizing Interstellar’s Wormhole</a><span class="fx-src-host">2015</span><p>The film’s dimensions, the Dneg radius function and how to trace a&nbsp;ray to either sky.</p></li>
+        <li><a href="https://ar5iv.labs.arxiv.org/html/1204.3710" target="_blank" rel="noopener">Nakajima and Asada, Deflection angle of light in an&nbsp;Ellis wormhole geometry</a><span class="fx-src-host">2012</span><p>The turning point and the light orbit at the throat.</p></li>
+        <li><a href="https://ar5iv.labs.arxiv.org/html/0710.4474" target="_blank" rel="noopener">Lobo, Exotic solutions in General Relativity</a><span class="fx-src-host">2007</span><p>Negative energy, local speed limits and why the Einstein–Rosen bridge closes too soon.</p></li>
+        <li><a href="https://ar5iv.labs.arxiv.org/html/1407.3588" target="_blank" rel="noopener">Culetu, On a&nbsp;particular Morris–Thorne wormhole</a><span class="fx-src-host">2014</span><p>The signed distance coordinate and energy density in the simple model.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    Anticipation: absent on purpose, the camera coasts through without a windup.
+    Attack and recovery: present, steering follows the hand immediately and glides to rest on release.
+    Z axis: present, the mouth expands beyond the frame and recedes behind the camera.
+    Material change: present, ray directions remap the light of both skies.
+    Secondary motion: present, fleeting images of stars sweep around the rim.
+    Falloff: present, the bending weakens away from the critical circle.
+    Size: n/a, all sources are distant and follow the same ray equations.
+    Alive: present, each view is traced from the current position through procedural skies.
+    Impact: n/a, the throat has no solid surface to hit.
+  --> */
+  (() => {
+    const KNOBS = [
+      { id: 'distance', sym: 'd', label: 'Distance', min: -6, max: 6, step: 0.01, value: -2, unit: ' km',
+        does: 'Slide from blue through zero to amber. This takes over from Auto flight.', cause: 'Zero puts the camera in the middle of the tunnel.' },
+      { id: 'radius', sym: 'ρ', label: 'Throat radius', min: 0.25, max: 2, step: 0.01, value: 1, unit: ' km',
+        does: 'Widen the mouth to see more of the far sky.', cause: 'A wider throat lets rays pass farther from the centre.' },
+      { id: 'length', sym: 'L', label: 'Tunnel length', min: 0, max: 4, step: 0.01, value: 0.12, unit: ' km',
+        does: 'Stretch the tunnel to repeat the cloud around the edge.', cause: 'Slanting rays spend longer winding round inside.' },
+      { id: 'width', sym: 'W', label: 'Lensing width', min: 0.01, max: 0.7, step: 0.01, value: 0.18, unit: ' km',
+        does: 'Spread the distortion into the surrounding stars.', cause: 'A gentler flare keeps the rays near the narrow part for longer.' }
+    ];
+    const PRESETS = {
+      flight: { good: true, label: 'Two skies', auto: true, knobs: {} },
+      film: { good: true, label: 'Interstellar dimensions', knobs: { length: 0.01, width: 0.05 } },
+      bend: { good: true, label: 'Watch the outer stars', knobs: { distance: -2.5, width: 0.43 } },
+      flat: { good: false, label: 'Flat cut-out', flat: true, knobs: {} },
+      long: { good: false, label: 'Too many copies', knobs: { distance: -4, length: 4 } },
+      close: { good: false, label: 'Too close', knobs: { distance: -0.36 } }
+    };
+    const P = {}, K = {};
+    const byId = id => document.getElementById(id);
+    const demo = byId('demo'), canvas = byId('gl'), showing = byId('showing');
+    const playBtn = byId('play'), effectBtn = byId('effect'), autoBtn = byId('auto');
+    const embed = document.documentElement.classList.contains('fx-embed');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    let playing = !reduced.matches, auto = true, flat = false, waiting = false, returning = false;
+    let time = 0, yaw = 0, pitch = 0, vx = 0, vy = 0, turn = 0;
+    const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+    const pi = Math.PI, half = pi / 2;
+    const period = 9.9;
+    for (const k of KNOBS) {
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.dataset.knob = k.id;
+      row.innerHTML = `<span>${k.label} <i class="fx-sym">${k.sym}</i></span><output aria-live="off"></output><input aria-label="${k.label} in kilometres" type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}"><small class="fx-knob-why"><b>${k.does}</b> ${k.cause}</small>`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      K[k.id] = value => {
+        P[k.id] = value;
+        const s = value.toFixed(2);
+        if (!embed && s !== input.dataset.last) {
+          input.dataset.last = s;
+          input.value = s;
+          out.textContent = s + k.unit;
+        }
+      };
+      K[k.id](k.value);
+      input.addEventListener('input', () => {
+        clearPreset();
+        if (k.id === 'distance') {
+          // Keep looking ahead through a crossing, even when scrubbing the return trip.
+          if (Math.abs(P.distance) >= 1.86) returning = P.distance > 0;
+          auto = false;
+          turn = lookBack(+input.value,returning);
+        }
+        K[k.id](+input.value);
+        controls(); draw();
+      });
+      byId('knobs').append(row);
+    }
+
+    // Spherical symmetry reduces the ray trace to a pair of one-dimensional tables.
+    // For the flare, tabulate q / (dr/dl) against q = sqrt(y/(1+y)), y = (r-rho)/M.
+    // Multiplying by q removes the singularity at the cylinder. This table is universal.
+    const N = 384, slope = new Float64Array(1025), angles = new Float32Array(2*(N+1));
+    function flare(x) { return x*Math.atan(x) - 0.5*Math.log1p(x*x); }
+    slope[0] = half/Math.SQRT2;
+    slope[1024] = 1;
+    for (let i = 1; i < 1024; ++i) {
+      const q = i/1024, y = q*q/(1-q*q);
+      let x = Math.sqrt(2*y) + y/half;
+      for (let j = 0; j < 5; ++j) x -= (flare(x)-y)/Math.atan(x);
+      slope[i] = q*half/Math.atan(x);
+    }
+
+    // u = acos(B/r) gives dphi = du / (dr/dl) on each monotonically increasing leg.
+    // Square the quadrature coordinate to concentrate samples near a turn or the throat.
+    function integral(B, lo, hi, rho, M) {
+      if (!B || hi <= lo) return 0;
+      const count = 32, step = (hi-lo)/(count*count);
+      let sum = 0;
+      for (let j = 0.5; j < count; ++j) {
+        const c = Math.cos(lo + j*j*step);
+        const diff = Math.max(1e-16, B - rho*c);
+        const q = Math.sqrt(diff/(diff+M*c));
+        const index = q*1024, i = Math.min(1023, index|0);
+        sum += j * (slope[i] + (index-i)*(slope[i+1]-slope[i])) / q;
+      }
+      return 2*step*sum;
+    }
+    function trace(distance, rho, length, width) {
+      const d = Math.abs(distance), a = length/2, M = width/1.42953;
+      const rc = rho + M*flare(Math.max(0,d-a)/(half*M));
+      const critical = Math.asin(rho/rc);
+      for (let i = 0; i <= N; ++i) {
+        // Two separate sides of the critical angle. Never interpolate across skies.
+        const f = Math.max(0.25,i)/N;
+        const inner = critical*(1-f*f);
+        let B = rc*Math.sin(inner);
+        const u = Math.acos(Math.min(1,B/rho));
+        const tube = B / (rho*Math.sqrt(Math.max(1e-16, (rho-B)*(rho+B))));
+        angles[i] = integral(B,u,half,rho,M) + integral(B,u,half-inner,rho,M)
+                  + (a+Math.min(a,d))*tube;
+        const outer = critical+(pi-critical)*f*f;
+        B = rc*Math.sin(outer);
+        const cam = Math.abs(half-outer);
+        let angle;
+        if (outer < half) {
+          angle = integral(B,0,half,rho,M) + integral(B,0,cam,rho,M);
+        } else {
+          angle = integral(B,cam,half,rho,M);
+          if (d < a) angle += (a-d)*Math.tan(pi-outer)/rho;
+        }
+        angles[N+1+i] = angle;
+      }
+      return critical;
+    }
+
+    // WebGL2 shares each integrated bend across a circle of pixels and filters the two procedural skies.
+    const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false });
+    if (!gl) {
+      demo.querySelector('.fx-demo-note').textContent = 'This demo needs WebGL2.';
+      document.querySelectorAll('.fx-button, .fx-try, .fx-knob input').forEach(el => { el.disabled = true; });
+      return;
+    }
+    const VS = `#version 300 es
+    void main() {
+      gl_Position = vec4(gl_VertexID==1 ? 3. : -1., gl_VertexID==2 ? 3. : -1., 0., 1.);
+    }`;
+    const FS = `#version 300 es
+    precision highp float;
+    uniform highp sampler3D uNoise;
+    uniform highp sampler2D uBend;
+    uniform vec2 uRes, uTurn, uYaw, uPitch;
+    uniform float uCritical, uSide;
+    uniform bool uFlat;
+    out vec4 o;
+    const float PI = 3.14159265;
+    vec2 rot(vec2 p, vec2 cs) { return p*cs.x + vec2(-p.y,p.x)*cs.y; }
+    float bell(float x) { return exp(-x*x); }
+
+    // Evaluate noise in direction space, with no longitude or pole.
+    vec2 noiseAt(vec3 x) {
+      vec3 f = fract(x);
+      return textureLod(uNoise, (floor(x)+f*f*(3.-2.*f)+.5)/64., 0.).rg - .5;
+    }
+    vec2 cloud(vec3 p, float footprint) {
+      vec2 sum = vec2(0.);
+      float a = .64;
+      for(int i=0; i<7; ++i) {
+        sum += a * noiseAt(p) * (1.-smoothstep(.45,1.6,footprint));
+        p = p.yzx * 2.06 + vec3(7.2,1.8,3.6);
+        a *= .61;
+        footprint *= 2.06;
+      }
+      return sum;
+    }
+    vec3 hash(vec2 p) {
+      vec3 q = fract(p.xyx * vec3(.1031,.1030,.0973));
+      q += dot(q, q.yzx + 33.33);
+      return fract((q.xxy+q.yzz)*q.zyx);
+    }
+    // Star kernels and halos reach zero before the boundary of their cell.
+    float stars(vec2 p, float scale, float pixel, float weight, float density) {
+      p *= scale;
+      vec3 h = hash(floor(p));
+      vec2 offset = fract(p)-.5-.71*(h.xy-.5);
+      float d = length(offset);
+      float aa = scale*pixel;
+      float mag = max(0.,1.-h.z/density);
+      float hot = pow(mag,14.);
+      float core = .013 + .024*hot;
+      float w = sqrt(core*core+.28*aa*aa);
+      float light = (mag*.85+hot*2.7)*bell(d/w)*core/w;
+      light += hot*.38*bell(d/.085);
+      return light*(1.-smoothstep(.10,.145,d))*smoothstep(.42,.78,weight)*(1.-smoothstep(.23,.65,aa));
+    }
+    float field(vec3 p, vec3 a, float pixel) {
+      return stars(p.xy+2.5, 18.,pixel,a.z,.50) + stars(p.zy+4.3,18.,pixel,a.x,.50)
+           + stars(p.xz-1.2,18.,pixel,a.y,.50)
+           + stars(p.xy-3.7, 53.,pixel,a.z,.43) + stars(p.zy+1.2,53.,pixel,a.x,.43)
+           + stars(p.xz+6.1,53.,pixel,a.y,.43);
+    }
+    // A few brighter sources give the eye fixed points to follow through the crossing.
+    float beacon(vec3 p, vec3 direction, float pixel, float size) {
+      vec3 dp = p-normalize(direction);
+      float r2 = dot(dp,dp);
+      float w2 = size*size + .34*pixel*pixel;
+      return 3.6*exp(-r2/w2)*size*inversesqrt(w2)
+           + .55*exp(-r2/.00085) + .12*exp(-r2/.006);
+    }
+    vec3 sky(vec3 p, float warm, float pixel) {
+      vec3 gas = mix(vec3(.16,.42,.95),vec3(1.,.32,.105),warm);
+      vec3 pearl = mix(vec3(.58,.82,1.),vec3(1.,.74,.42),warm);
+      vec3 base = mix(vec3(.013,.023,.052),vec3(.062,.018,.026),warm);
+      vec3 q = p + warm*vec3(2.2,4.8,1.9);
+      vec2 warp = noiseAt(3.4*q) + .4*noiseAt(7.1*q);
+      vec2 n = cloud(6.*q + vec3(warp,warp.x)*1.3,6.*pixel);
+      float y = p.y + mix(.32,-.49,warm)*p.x + .16*p.z + .39*warp.x + .24*n.x;
+      float arm = bell(y/.32);
+      float lace = bell((y+.08+ .34*n.y)/.10);
+      float knots = .62+.38*sin(4.*p.x+2.*p.z+warp.y);
+      float dust = smoothstep(-.18,.31,n.x+.34*n.y);
+      float energy = (.14+.64*dust)*(.46+.54*knots);
+      float glow = (.22*bell(y/.7)+arm*.68+lace*.76)*energy;
+      glow *= mix(.52,1.36,warm);
+      vec3 light = gas*glow + pearl*glow*glow*1.3;
+      float points = field(q,abs(p),pixel);
+      light += (pearl+.42)*points;
+      vec3 s = warm > .5 ? p : vec3(-p.y,p.x,p.z);
+      float bright = beacon(s,vec3(.68,.25,.69),pixel,.009)
+                   + beacon(s,vec3(-.76,-.48,.43),pixel,.006)
+                   + beacon(s,vec3(-.37,.33,.86),pixel,.004)
+                   + beacon(s,vec3(.58,-.26,-.78),pixel,.005)
+                   + beacon(s,vec3(-.62,.13,-.77),pixel,.007);
+      light += (pearl+.13)*bright;
+      return base + light;
+    }
+
+    void main() {
+      vec2 xy = (gl_FragCoord.xy-.5*uRes)/uRes.y;
+      vec3 v = normalize(vec3(1.1*xy,1.));
+      v.zx = rot(v.zx,uTurn);
+      v.z *= uSide;
+      float beta = atan(length(v.xy),v.z);
+      float delta = beta-uCritical;
+      float px = max(.00001,1.1/uRes.y);
+      bool through = delta < 0.;
+      float edge = abs(delta)/px;
+      float warm = through ? .5+.5*uSide : .5-.5*uSide;
+      vec2 tangent = v.xy / max(length(v.xy),.0000001);
+      float phi;
+      if (uFlat) phi = through ? beta : PI-beta;
+      else {
+        float f = sqrt(abs(delta)/(through ? uCritical : PI-uCritical))*float(textureSize(uBend,0).x-1);
+        int i = min(int(f),textureSize(uBend,0).x-2);
+        int row = through ? 0 : 1;
+        phi = mix(texelFetch(uBend,ivec2(i,row),0).r,texelFetch(uBend,ivec2(i+1,row),0).r,f-float(i));
+      }
+      vec3 p = vec3(sin(phi)*tangent,cos(phi));
+      p.yz = rot(p.yz,uPitch);
+      p.zx = rot(p.zx,uYaw);
+      float span = max(length(dFdx(p)),length(dFdy(p)));
+      float pixel = uFlat ? px : max(px*.55,span);
+      vec3 col = sky(p,warm,pixel);
+      vec3 cold = vec3(.10,.23,.44), amber = vec3(.64,.26,.095);
+      if (!uFlat) {
+        // Merge the unresolved turns, including both skies in pixels straddling the rim.
+        float filterWidth = max(1.-smoothstep(.65,1.6,edge),smoothstep(.04,.36,pixel));
+        vec3 tint = mix(cold,amber,.5-.5*uSide*(2.*smoothstep(-.8,.8,delta/px)-1.));
+        col = mix(col,tint,filterWidth);
+        float k = abs(delta);
+        float beam = .5+.5*(tangent.y*.84-tangent.x*.54);
+        vec3 arc = tint*(.65+beam);
+        col += arc*(exp(-k*52.)*.47 + exp(-k*195.)*.94);
+        col += vec3(.90,.79,.71)*(.36+beam*.83)*bell(k/(.0018+px*.54));
+      } else {
+        col = mix(.5*(cold+amber),col,smoothstep(0.,.65,edge));
+      }
+      col *= 1.-.32*dot(xy,xy);
+      o = vec4(1.-exp(-col),1.);
+    }`;
+    function noiseVolume() {
+      const bytes = new Uint8Array(64 * 64 * 64 * 2);
+      let seed = 7351;
+      for (let i = 0; i < bytes.length; i++) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        bytes[i] = seed >>> 24;
+      }
+      return bytes;
+    }
+    function smooth(x) {
+      x = clamp(x,0,1);
+      return x*x*(3-2*x);
+    }
+    function lookBack(distance,back) {
+      const along = back ? -distance : distance;
+      return (back ? pi : 0) + pi*smooth((along-.04)/1.82);
+    }
+    function camera(t) {
+      const phase = 2*pi*t/period;
+      const back = t >= period/2;
+      const local = t % (period/2);
+      if (auto) {
+        // Ease into and out of a constant-speed coast. Turn only after passing the centre.
+        const ramp = .55, duration = 3.8, u = Math.max(0,local-(period/2-duration));
+        const tail = duration-u;
+        const path = u < ramp ? u*u/(2*ramp) : tail < ramp ?
+          duration-ramp-tail*tail/(2*ramp) : u-ramp/2;
+        const d = (4*path/(duration-ramp)-2);
+        returning = back;
+        K.distance(back ? -d : d);
+        turn = lookBack(P.distance,back);
+      }
+      return [turn, yaw+.38*Math.sin(phase), pitch+.13*Math.sin(2*phase)];
+    }
+
+    function shader(type, source) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s,source);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s));
+      return s;
+    }
+    const prog = gl.createProgram();
+    gl.attachShader(prog,shader(gl.VERTEX_SHADER,VS));
+    gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,FS));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(prog));
+    gl.useProgram(prog);
+    const U = {};
+    for (const name of ['uRes','uTurn','uYaw','uPitch','uSide','uCritical','uNoise','uBend','uFlat']) {
+      U[name] = gl.getUniformLocation(prog,name);
+    }
+    function texture(target,unit,filter) {
+      gl.activeTexture(gl.TEXTURE0+unit);
+      gl.bindTexture(target,gl.createTexture());
+      gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,filter);
+      gl.texParameteri(target,gl.TEXTURE_MAG_FILTER,filter);
+    }
+    texture(gl.TEXTURE_3D,0,gl.LINEAR);
+    gl.texImage3D(gl.TEXTURE_3D,0,gl.RG8,64,64,64,0,gl.RG,gl.UNSIGNED_BYTE,noiseVolume());
+    gl.uniform1i(U.uNoise,0);
+    texture(gl.TEXTURE_2D,1,gl.NEAREST);
+    gl.texStorage2D(gl.TEXTURE_2D,1,gl.R32F,N+1,2);
+    gl.uniform1i(U.uBend,1);
+
+    let W = 0, H = 0, DPR = 1, geometry = '';
+    function draw() {
+      if (!W || !H) return;
+      const [spin,az,el] = camera(time/1000);
+      const key = [Math.abs(P.distance),P.radius,P.length,P.width].join(',');
+      if (geometry !== key) {
+        const angle = trace(P.distance,P.radius,P.length,P.width);
+        gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,N+1,2,gl.RED,gl.FLOAT,angles);
+        gl.uniform1f(U.uCritical,angle);
+        geometry = key;
+      }
+      gl.uniform2f(U.uRes,canvas.width,canvas.height);
+      gl.uniform2f(U.uTurn,Math.cos(spin),Math.sin(spin));
+      gl.uniform2f(U.uYaw,Math.cos(az),Math.sin(az));
+      gl.uniform2f(U.uPitch,Math.cos(el),Math.sin(el));
+      gl.uniform1f(U.uSide,P.distance <= 0 ? 1 : -1);
+      gl.uniform1i(U.uFlat,flat ? 1 : 0);
+      gl.drawArrays(gl.TRIANGLES,0,3);
+    }
+    function resize() {
+      const rect = demo.getBoundingClientRect();
+      W = rect.width; H = rect.height;
+      if (!W || !H) return;
+      DPR = Math.min(2,window.devicePixelRatio || 1);
+      canvas.width = Math.round(W*DPR);
+      canvas.height = Math.round(H*DPR);
+      gl.viewport(0,0,canvas.width,canvas.height);
+      draw();
+    }
+
+    let drag = null;
+    canvas.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0) return;
+      canvas.setPointerCapture(e.pointerId);
+      canvas.style.cursor = 'grabbing';
+      vx = vy = 0;
+      drag = e;
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (!drag || drag.pointerId !== e.pointerId) return;
+      const dx = (drag.clientX-e.clientX)*2.3/H, dy = (drag.clientY-e.clientY)*2.3/H;
+      const dt = Math.max(.008,(e.timeStamp-drag.timeStamp)/1000);
+      vx = clamp(dx/dt,-2,2); vy = clamp(dy/dt,-2,2);
+      yaw += dx; pitch += dy;
+      drag = e;
+      if (!playing) draw();
+    });
+    canvas.addEventListener('lostpointercapture', e => {
+      if (!drag || drag.pointerId !== e.pointerId) return;
+      if (!playing || e.timeStamp-drag.timeStamp > 80) vx = vy = 0;
+      drag = null;
+      canvas.style.cursor = 'grab';
+    });
+    canvas.addEventListener('keydown', e => {
+      const dx = (e.key==='ArrowLeft') - (e.key==='ArrowRight');
+      const dy = (e.key==='ArrowUp') - (e.key==='ArrowDown');
+      if (!(dx || dy)) return;
+      e.preventDefault();
+      yaw += dx*.095; pitch += dy*.095;
+      if (!playing) draw();
+    });
+
+    let raf = 0, last = 0;
+    function frame(now) {
+      const step = clamp(now-last,0,50);
+      const dt = step/1000;
+      last = now;
+      time = (time + step) % (period*1000);
+      if (!drag) {
+        const decay = Math.exp(-7*dt);
+        yaw += vx*(1-decay)/7; pitch += vy*(1-decay)/7;
+        vx *= decay; vy *= decay;
+      }
+      if (DPR !== Math.min(2,window.devicePixelRatio || 1)) resize();
+      else draw();
+      raf = requestAnimationFrame(frame);
+    }
+    function controls() {
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed',String(playing));
+      effectBtn.textContent = flat ? 'Lensing off' : 'Lensing on';
+      effectBtn.setAttribute('aria-pressed',String(!flat));
+      autoBtn.setAttribute('aria-pressed',String(auto));
+    }
+    function sync() {
+      controls();
+      cancelAnimationFrame(raf);
+      if (playing && !waiting && !document.hidden) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    }
+
+    // A tall demo can fill a short viewport without ever being 100% visible.
+    function revealed() {
+      if (!waiting) return;
+      const r = demo.getBoundingClientRect();
+      if (Math.min(r.bottom,innerHeight)-Math.max(0,r.top) >= Math.min(r.height,innerHeight)-2) {
+        waiting = false;
+        sync();
+      }
+    }
+    window.addEventListener('scroll',revealed,{passive:true});
+    window.addEventListener('resize',revealed);
+    const tips = document.querySelectorAll('.fx-try');
+    function clearPreset() {
+      showing.textContent = '';
+      showing.className = 'fx-showing';
+      tips.forEach(b => b.setAttribute('aria-pressed','false'));
+      if (waiting) { waiting = false; sync(); }
+    }
+    function reset() {
+      clearPreset();
+      auto = true; flat = returning = false;
+      yaw = pitch = turn = time = vx = vy = 0;
+      for (const k of KNOBS) K[k.id](k.value);
+    }
+    tips.forEach(btn => btn.addEventListener('click', () => {
+      const active = btn.getAttribute('aria-pressed') === 'true';
+      reset();
+      if (!active) {
+        const pr = PRESETS[btn.dataset.preset];
+        auto = !!pr.auto; flat = !!pr.flat;
+        for (const [id,v] of Object.entries(pr.knobs)) K[id](v);
+        btn.setAttribute('aria-pressed','true');
+        showing.textContent = pr.label;
+        showing.className = 'fx-showing is-on ' + (pr.good ? 'is-good' : 'is-bad');
+        playing = playing || !reduced.matches;
+        waiting = playing;
+      }
+      sync(); draw();
+      window.fxReveal(demo);
+      revealed();
+    }));
+    byId('reset').onclick = () => { reset(); sync(); draw(); };
+    playBtn.onclick = () => { waiting = false; playing = !playing; sync(); };
+    effectBtn.onclick = () => { clearPreset(); flat = !flat; controls(); draw(); };
+    autoBtn.onclick = () => {
+      clearPreset();
+      auto = !auto;
+      if (auto) time = P.distance > 0 ? period*1000/2 : 0;
+      controls(); draw();
+    };
+    document.addEventListener('visibilitychange',sync);
+    reduced.addEventListener('change', () => {
+      if (reduced.matches) { playing = false; sync(); }
+    });
+    if (embed) window.addEventListener('message', e => {
+      if (e.source !== parent) return;
+      if (e.data?.fx === 'pause') playing = false;
+      else if (e.data?.fx === 'play') playing = true;
+      else return;
+      sync();
+    });
+    new ResizeObserver(resize).observe(demo);
+    resize();
+    sync();
+  })();
+  </script>
+</body>
+
+</html>
