@@ -1,0 +1,657 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>White holes – fx – Yanis</title>
+  <meta name="description" content="Reverse a fall to see how matter could leave a hypothetical white hole while gravity still pulls it back." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
+</head>
+
+<body>
+  <main class="fx-shell fx-page">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 59 · Gravitation</p>
+    <h1 class="fx-title">White holes</h1>
+    <p class="fx-def">A&nbsp;white hole is a&nbsp;hypothetical <a href="black-holes.html">black hole</a> run backwards in time. Matter and light can get out, nothing can get in, and no one has ever seen&nbsp;one.</p>
+
+    <div class="fx-demo" id="demo">
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <canvas id="cv" role="application" tabindex="0" aria-label="Blue-white grains stream straight out of a white hole in plumes and slow to gold points. Drag or use the arrow keys to scrub time. Flip time to follow the same grains into a black hole." style="cursor:ew-resize; touch-action:none; outline-offset:-4px"></canvas>
+      <p class="fx-demo-note"><span id="arrow">Out →</span> &nbsp; Drag or use ← → to scrub.</p>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="flip">Flip time</button>
+      <button class="fx-button" type="button" id="auto" aria-pressed="false">Auto flip</button>
+      <button class="fx-button" type="button" id="probe" aria-pressed="false">Drop probe</button>
+      <button class="fx-button" type="button" id="effect" aria-pressed="true">Gravity on</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section" id="cooking">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Give the light room to slow down.</strong> Follow a&nbsp;bright grain from the blue centre to a&nbsp;gold tip. It covers most of the distance early. Use that change of pace to show the pull.</p><button class="fx-try" type="button" data-preset="climb">Show me</button></li>
+            <li><p><strong class="lead">Hold still at the turn.</strong> Watch a&nbsp;blue streak shrink to a&nbsp;point as the centre goes dark. It hangs there for a&nbsp;beat, then heads straight back.</p><button class="fx-try" type="button" data-preset="turn">Show me</button></li>
+            <li><p><strong class="lead">Show the pull with a&nbsp;probe.</strong> Leave space on the right for the gold probe. It falls faster and faster, even as the grains stream past it the other way.</p><button class="fx-try" type="button" data-preset="drop">Show me</button></li>
+          </ol>
+        </div>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Coasting all the way out.</strong> Switch gravity off and each grain gains the same distance from the centre every second. You lose the sense of a&nbsp;climb.</p><button class="fx-try" type="button" data-preset="flat">Show me</button></li>
+            <li><p><strong class="lead">Stopping too close.</strong> At twice the horizon radius the gold tips crowd the blue centre. There’s little room to see the grains slow down.</p><button class="fx-try" type="button" data-preset="short">Show me</button></li>
+            <li><p><strong class="lead">Too much traffic.</strong> At triple speed with 40,960&nbsp;grains, try finding the same grain after the turn. It gets lost among the streaks near the centre.</p><button class="fx-try" type="button" data-preset="rushed">Show me</button></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section" id="how">
+      <h2 class="fx-h">What’s going on</h2>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+          <p>Film a&nbsp;stone falling into a&nbsp;black hole. Run the film backwards. The stone shoots out, climbs and slows to a&nbsp;stop. Reversing the film changes which way the stone moves. Gravity still pulls inwards.</p>
+          <p>The equations allow both films. Nature has only shown us one. In 2019 the Event Horizon Telescope team released its image of the black hole in M87. White holes are still hypothetical.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What stops the probe?</h3>
+          <p>Nothing pushes it away. The boundary the matter came out through is already in the probe’s past. Aim straight at the centre and the probe falls through a&nbsp;different boundary in its future, the black hole’s horizon. The same goes for anything that comes out too slowly to escape and falls back.</p>
+          <p>Draw the full Schwarzschild solution for a&nbsp;non-spinning, uncharged black hole with time pointing up. Two diagonal lines cross like an&nbsp;X. These are the horizons. The bottom wedge is the white hole, the top is the black hole and the sides are two outside regions. That’s the <strong>Kruskal diagram</strong>.</p>
+          <p>You can’t travel from one side to the other through the bridge, unlike the <a href="wormholes.html">wormhole</a> on its own page. No one has shown that a&nbsp;black hole empties into a&nbsp;white one. In a&nbsp;real collapse the star itself occupies the part of the past where the white hole would be.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What changes when you flip time?</h3>
+          <p>Count distance in horizon radii <span class="tex">r_s=2GM/c^2</span> and time on the stone’s watch in units of <span class="tex">r_s/c</span>. Call those readings <span class="tex">R</span> and <span class="tex">\tau</span>. The horizon is at <span class="tex">R=1</span>.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">\left(\frac{dR}{d\tau}\right)^2=\frac1R-\frac1{\knob{rest}{R_a}}</div><p>Drop the stone from rest at <span class="tex">\knob{rest}{R_a}</span>. Take the negative root for the fall, the positive one for the climb.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">\frac{d^2R}{d\tau^2}=-\frac1{2R^2}</div><p>Replace <span class="tex">\tau</span> with <span class="tex">-\tau</span>. Each time derivative picks up a&nbsp;minus sign. The two signs cancel, so acceleration stays <strong>inward</strong>.</p></div>
+          </div>
+          <p>Start just outside at <span class="tex">R=1.25</span> and climb towards 4. The initial speed is 0.74162. After 0.5 on the watch the stone reaches 1.58705. It takes 11.52887 to reach 4.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Why blue if light loses energy climbing out?</h3>
+          <p>Hold a&nbsp;lamp still at 1.25. A&nbsp;distant observer sees its light stretched to 2.24 times the wavelength, a&nbsp;redshift. Put it on the outgoing stone and aim straight ahead. The stone is moving towards the observer so fast that the Doppler shift wins.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">\frac{\nu_\infty}{\nu_e}=\sqrt{1-\frac1{\knob{rest}{R_a}}}+\frac{dR}{d\tau}</div><p>For that outward ray from the moving stone, the frequency far away is 1.61 times the emitted frequency at the start of the example. That’s a&nbsp;blueshift.</p></div>
+          </div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Could one last?</h3>
+          <p>In 1974 Douglas Eardley argued that a&nbsp;disturbance could grow exponentially and turn a&nbsp;white hole into a&nbsp;black one. In 1993 Barrabès, Brady and Poisson traced the instability to the gravity of matter falling in. They ruled out blueshift at the past horizon as the cause in their model.</p>
+          <p>A&nbsp;separate idea is that quantum gravity might halt a&nbsp;collapse and let the star bounce back out. Rovelli and Vidotto’s Planck star is one such proposal. A&nbsp;transition to a&nbsp;white hole remains speculation.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p>Use the stone’s watch. The usual Schwarzschild time takes forever to reach the horizon. Work out when the falling stone passes each radius once, then read those times backwards for the climb.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">\eta=2\arccos\sqrt{R/\knob{rest}{R_a}}</div><p>This angle starts at zero when the stone is at rest.</p></div>
+            <div class="fx-eq"><div class="tex-d">F(R)=\tfrac12\knob{rest}{R_a}^{3/2}(\eta+\sin\eta)</div><p>Time to fall from rest to <span class="tex">R</span>. A&nbsp;grain takes <span class="tex">F(1)-F(R)</span> to climb there from the horizon.</p></div>
+            <div class="fx-eq"><div class="tex-d">\Delta T=7\,\knob{speed}{s}\,\Delta q</div><p>Move the film clock by seven watch units per second at normal speed. Turn the clock round to retrace every path.</p></div>
+          </div>
+          <dl class="fx-where">
+            <div><dt class="tex">\Delta q</dt><dd>Seconds of playback, signed by direction. At a&nbsp;flip the clock slows, holds for 198&nbsp;ms, then speeds up again. Auto flip loops every 9.9&nbsp;seconds.</dd></div>
+            <div><dt class="tex">\knob{count}{N}</dt><dd>Each step of <button class="fx-var" type="button" data-knob="count">grain density</button> adds 640&nbsp;grains. Stagger their starts and repeat each trip every <span class="tex">F(1)</span>, worked out for their own height.</dd></div>
+            <div><dt>Probe</dt><dd>Find the radius for an&nbsp;elapsed fall time by halving the search interval 24 times. The probe fades at the horizon. Flip time and you rewind its fall too.</dd></div>
+          </dl>
+          <p style="margin-top:0.75rem">Take one step of 0.5 at the initial speed and you get 1.62081 instead of 1.58705. Step back at the new, slower speed and you miss the start. Reading the same curve both ways avoids that drift.</p>
+          <p>Only the radial timing models falling matter. Gravity off spreads that trip evenly over the same time. The grains travel straight out in all directions. They spend the most time near the top of the climb, so the light gathers there. Each grain uses the same formula with its own launch speed and turns at its own height. The fastest reach the rest radius you set. The plumes’ shapes are a&nbsp;drawing choice. The demo gives fast grains blue-white streaks and slow ones gold points. At each flip the centre fades through a&nbsp;dim ember over 1.5&nbsp;seconds. The light marks moving matter. Photons don’t slow to a&nbsp;stop.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fx-section" id="sources">
+      <h2 class="fx-h">Sources</h2>
+      <ol class="fx-refs">
+        <li><a href="https://en.wikipedia.org/wiki/Kruskal–Szekeres_coordinates" target="_blank" rel="noopener">Kruskal–Szekeres coordinates</a><span class="fx-src-host">wikipedia.org</span><p>The four regions and the two horizon crossings.</p></li>
+        <li><a href="https://en.wikipedia.org/wiki/White_hole" target="_blank" rel="noopener">White hole</a><span class="fx-src-host">wikipedia.org</span><p>Attraction, the fate of incoming matter and what stellar collapse leaves out.</p></li>
+        <li><a href="https://ar5iv.labs.arxiv.org/html/2105.07101" target="_blank" rel="noopener">Perlick and Tsupko, Calculating black hole shadows</a><span class="fx-src-host">arXiv 2105.07101</span><p>The Schwarzschild geometry and the image of M87’s black hole.</p></li>
+        <li><a href="https://journals.aps.org/prl/abstract/10.1103/PhysRevLett.33.442" target="_blank" rel="noopener">Douglas M. Eardley</a><span class="fx-src-host">Physical Review Letters, 1974</span><p>The argument for an exponentially growing instability.</p></li>
+        <li><a href="https://journals.aps.org/prd/abstract/10.1103/PhysRevD.47.2383" target="_blank" rel="noopener">Barrabès, Brady and Poisson</a><span class="fx-src-host">Physical Review D, 1993</span><p>How the gravity of accreted matter can destroy a&nbsp;white hole.</p></li>
+        <li><a href="https://arxiv.org/html/1401.6562" target="_blank" rel="noopener">Rovelli and Vidotto, Planck stars</a><span class="fx-src-host">arXiv 1401.6562</span><p>A&nbsp;proposed quantum bounce inside a&nbsp;collapsing star.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+  (() => {
+    const TAU = Math.PI * 2;
+    const clamp = x => Math.max(0, Math.min(1, x));
+    function smooth(x) {
+      x = clamp(x);
+      return x*x*(3-2*x);
+    }
+    const fract = x => x - Math.floor(x);
+    function fallTime(r, a) {
+      const eta = Math.acos(Math.min(1, 2*r/a - 1));
+      return 0.5 * a**1.5 * (eta + Math.sin(eta));
+    }
+
+    // Invert the monotone branch only, including the point where the speed is zero.
+    function radiusAt(tau, a) {
+      let lo = 1, hi = a;
+      for (let i = 0; i < 24; i++) {
+        const mid = (lo+hi)/2;
+        if (fallTime(mid,a) > tau) lo = mid;
+        else hi = mid;
+      }
+      return (lo+hi)/2;
+    }
+    function paintProbe(pixels, w, h, core, progress, a, gravity) {
+      const r = gravity ? radiusAt(progress*fallTime(1,a),a) : a-(a-1)*progress;
+      const fade = smooth(progress/0.08)*smooth((r-1)/0.18);
+      const length = 0.16 + 0.54*progress;
+      const scale = Math.max(0.105,3/core);
+      const x0 = w/2+0.96*r*core, y0 = h/2-0.28*r*core;
+      const pad = core*scale*5;
+      const left = Math.max(0,Math.floor(x0-pad)), right = Math.min(w,x0+pad+length*core);
+      for (let y = Math.max(0,Math.floor(y0-pad-length*core*0.28)); y < Math.min(h,y0+pad); y++) {
+        for (let x = left; x < right; x++) {
+          const dx = (x+0.5-x0)/core, dy = (y+0.5-y0)/core;
+          const u = 0.96*dx - 0.28*dy, v = 0.96*dy + 0.28*dx;
+          const dist = (u*u+v*v)/(scale*scale);
+          const tail = smooth(1-u/length)*smooth(1+u/scale)*Math.exp(-12*v*v/(scale*scale));
+          const k = (y*w+x)*4;
+          const halo = Math.exp(-dist*0.21)*smooth(1-dist/25);
+          const shine = fade*clamp(1.65*Math.exp(-dist*1.5)+0.48*halo+tail);
+          const white = fade*clamp(1.3*Math.exp(-dist*1.6)+0.4*tail);
+          pixels[k] += shine*(255-pixels[k]);
+          pixels[k+1] += shine*(168-pixels[k+1]) + white*87;
+          pixels[k+2] += shine*(60-pixels[k+2]) + white*195;
+        }
+      }
+    }
+
+    // A fixed direction and launch phase identify each grain in both films.
+    // Superpose waves along unrelated 3D axes for soft, continuous patches.
+    function noise(x, y, z) {
+      return 0.5 * (Math.sin(1.7*x + 0.8*y - z) + Math.sin(y*1.9 + z + 4)
+        + Math.sin(x - 1.6*z - y + 2) + Math.sin(1.4*z - 1.5*x + 1.3*y));
+    }
+    const PER_STEP = 640, LEVELS = 24;
+    function makeGrains(n) {
+      let seed = 14737;
+      const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+      // Plumes: each points somewhere in 3D and has its own width and top speed.
+      const plumes = [];
+      for (let i = 0; i < 46; i++) {
+        const z = 2*random()-1, angle = TAU*random(), span = Math.sqrt(1-z*z);
+        plumes.push({ x: span*Math.cos(angle), y: span*Math.sin(angle), z,
+          narrow: 14 + 190*random()**1.6, top: i < 9 ? 1 : 0.28+0.6*random() });
+      }
+      const grains = [];
+      for (let i = 0; i < n; i++) {
+        const z = 2*random()-1, angle = TAU*random(), span = Math.sqrt(1-z*z);
+        const x = span*Math.cos(angle), y = span*Math.sin(angle);
+        const phase = random();
+        const patch = noise(3*x,3*y,3*z) + 0.46*noise(7*x,7*y,7*z);
+        const wave = noise(3*x+4*phase,4*y-6*phase,4*z+9*phase);
+        const gain = Math.exp(1.12*patch + 0.83*wave) * (0.055 + 2.5*random()**7);
+          // The fastest grains, along the tallest plumes, reach the rest radius.
+        let reach = 0.04;
+        for (const q of plumes) reach = Math.max(reach, q.top*Math.exp(q.narrow*(x*q.x+y*q.y+z*q.z-1)));
+        const level = Math.round((LEVELS-1)*clamp(reach*(1-0.55*random()**2.4) + 0.05*random()));
+        grains.push({ x, y, z, phase, gain: gain*(0.3+1.5*reach), level });
+      }
+      return grains;
+    }
+    const grains = makeGrains(64*PER_STEP);
+
+    // Subpixel deposits into separate blue and gold light buffers.
+    function splat(blue, gold, w, x, y, b, g) {
+      const i = x|0, j = y|0, k = i + j*w;
+      const u = x-i, v = y-j;
+      const a0 = (1-u)*(1-v), a1 = u*(1-v), a2 = (1-u)*v, a3 = u*v;
+      blue[k] += a0*b; blue[k+1] += a1*b;
+      blue[k+w] += a2*b; blue[k+w+1] += a3*b;
+      gold[k] += a0*g; gold[k+1] += a1*g;
+      gold[k+w] += a2*g; gold[k+w+1] += a3*g;
+    }
+
+    // Two separable box blurs, transposing after each pass.
+    function blur(src, tmp, w, h, radius) {
+      for (let p = 0; p < 4; p++) {
+        const input = p%2 ? tmp : src, out = p%2 ? src : tmp;
+        for (let y = 0; y < h; y++) {
+          let sum = 0;
+          for (let x = -radius; x < w; x++) {
+            if (x+radius < w) sum += input[y*w+x+radius];
+            if (x > radius) sum -= input[y*w+x-radius-1];
+            if (x >= 0) out[x*h+y] = sum / (2*radius+1);
+          }
+        }
+        const t = w; w = h; h = t;
+      }
+    }
+    function sample(field, w, x, y) {
+      const i = x|0, j = y|0, k = i+j*w, a = x-i, b = y-j;
+      return (field[k]*(1-a)+field[k+1]*a)*(1-b) + (field[k+w]*(1-a)+field[k+w+1]*a)*b;
+    }
+
+    // Tabulate the inverse of F once per rest radius. No integration between frames.
+    const STEPS = 512;
+    function trajectory(a, gravity) {
+      const radius = new Float32Array(STEPS+1), speed = new Float32Array(STEPS+1);
+      const duration = fallTime(1,a);
+      for (let i = 0; i <= STEPS; i++) {
+        const t = i/STEPS;
+        const r = gravity ? radiusAt((1-t)*duration,a) : 1+(a-1)*t;
+        radius[i] = r;
+        speed[i] = gravity ? Math.sqrt(1/r-1/a) : (a-1)/duration;
+      }
+      return { a, gravity, duration, radius, speed };
+    }
+
+    // Add light before compressing highlights so single grains stay sharp.
+    function compose(field, time, white) {
+      const { w, h, m, size, pixels, blue, gold, coolGlow, warmGlow, disc, rim, centre, flicker, halo } = field;
+      const shine = Math.max(0,2*white-1)**4, ember = 4*white*(1-white);
+      const shimmer = 0.5+0.45*Math.sin(0.86*time);
+      const left = Math.max(0,Math.floor((w-size*1.36)/2));
+      const right = w-left;
+      for (let y = 0; y < h; y++) {
+        let i = y*w+left;
+        for (let x = left; x < right; x++, i++) {
+          const u = (x+2.5)/4, v = (y+2.5)/4;
+          const mask = 1-disc[i];
+          const surface = disc[i]*(centre[i]+shimmer*flicker[i]);
+          const b = (blue[i]+sample(coolGlow,m,u,v))*mask + rim[i]*(0.84+shine)
+            + (surface+halo[i])*shine;
+          const g = (gold[i]+sample(warmGlow,m,u,v)*1.5)*mask;
+          const heat = surface*surface*0.00055*ember*ember;
+          const red = 0.21*b + g + heat, green = 0.49*b + 0.63*g + 0.23*heat;
+          const azure = b + 0.17*g + 0.045*heat;
+          pixels[4*i]   = 2 + 253*red/(1+red);
+          pixels[4*i+1] = 4 + 251*green/(1+green);
+          pixels[4*i+2] = 8 + 247*azure/(1+azure);
+        }
+      }
+    }
+
+    function lightField(w, h, pixels) {
+      for (let i = 0; i < pixels.length; i += 4) {
+        pixels[i] = 2; pixels[i+1] = 4; pixels[i+2] = 8; pixels[i+3] = 255;
+      }
+      const size = Math.min(w,h), eye = 18;
+      const m = Math.ceil(w/4)+2, n = Math.ceil(h/4)+2;
+      const tmp = new Float32Array(m*n), far = new Float32Array(m*n);
+      const blue = new Float32Array(w*h), gold = new Float32Array(w*h);
+      const coolGlow = new Float32Array(m*n), warmGlow = new Float32Array(m*n);
+      function bloom(field) {
+        blur(field,tmp,m,n,Math.max(1,Math.round(size/290)));
+        far.set(field);
+        blur(far,tmp,m,n,Math.max(2,Math.round(size/84)));
+        for (let i = 0; i < field.length; i++) field[i] = field[i]*0.32 + far[i]*0.19;
+      }
+
+      const disc = new Float32Array(w*h), rim = new Float32Array(w*h);
+      const centre = new Float32Array(w*h), halo = new Float32Array(w*h);
+      const flicker = new Float32Array(w*h);
+      function project(a, gravity, unit) {
+        const core = unit/Math.sqrt(1-1/(eye*eye));
+        for (let y = 0, i = 0; y < h; y++) {
+          for (let x = 0; x < w; x++, i++) {
+            const u = (x+0.5-w/2)/core, v = (y+0.5-h/2)/core;
+            const r = Math.sqrt(u*u + v*v), d = Math.abs(r-1);
+            disc[i] = smooth((1.06-r)/0.12);
+            rim[i] = 1.6*Math.exp(-d*36) + 0.24*Math.exp(-d*8);
+            halo[i] = 2.5*Math.exp(-d*5) + 0.45*Math.exp(-r*r*0.45);
+            if (r < 1.1) {
+              const z = Math.sqrt(Math.max(0,1-r*r));
+              const texture = noise(3*u,3*v,3*z) + 0.55*noise(8*u,8*v,8*z) + 0.32*noise(17*u,17*v,17*z);
+              const light = 1.6+14*z*z+46*z**8;
+              centre[i] = light*Math.exp(texture*0.38);
+              flicker[i] = light*Math.exp(0.41*noise(5*u,5*v,5*z+4))-centre[i];
+            }
+          }
+        }
+      }
+
+      const field = { w, h, m, size, pixels, blue, gold, coolGlow, warmGlow, disc, rim, centre, flicker, halo };
+      let path;
+      return function render(time, white, a, count, gravity, probe, motion) {
+        // Ease the camera back at large radii so the tall plumes stay in frame.
+        const unit = size/Math.max(9.4,4.6+1.05*a);
+        if (!path || path.a !== a || path.gravity !== gravity) {
+          // One table for each launch speed, from a low climb up to the rest radius.
+          path = { a, gravity, levels: Array.from({ length: LEVELS }, (_, i) =>
+            trajectory(1+(a-1)*(0.1+0.9*i/(LEVELS-1)),gravity)) };
+          project(a,gravity,unit);
+        }
+        blue.fill(0); gold.fill(0);
+        coolGlow.fill(0); warmGlow.fill(0);
+        const angle = 0.054*Math.sin(time*0.32), c = Math.cos(angle), s = Math.sin(angle);
+        const exposure = 0.75*(size/310)**1.55;
+        for (let j = 0; j < count*PER_STEP; j++) {
+          const p = grains[j], lane = path.levels[p.level];
+          const age = fract(time/lane.duration+p.phase);
+          const t = age*STEPS, k = t|0, f = t-k;
+          const r = lane.radius[k]*(1-f) + lane.radius[k+1]*f;
+          const speed = lane.speed[k]*(1-f) + lane.speed[k+1]*f;
+          const x = c*p.x + s*p.z, z = c*p.z - s*p.x;
+          const depth = eye/(eye-z*r);
+          const dx = x*depth*unit, dy = p.y*depth*unit;
+          const px = (w-1)/2 + dx*r, py = (h-1)/2 + dy*r;
+          // Short exposure along the projected radius. At rest only the point remains.
+          const length = 1.15*speed*depth*motion;
+          const samples = 1 + Math.ceil(length*Math.sqrt(dx*dx+dy*dy)*1.4);
+          const warm = 1-smooth((speed-0.075)/0.36);
+          const slow = 1-smooth(speed/0.078);
+          const fade = smooth(age/0.018)*smooth((1-age)/0.018);
+          const light = exposure*fade*depth*depth*(p.gain*(0.55+0.4*slow+4.1*speed)
+            + (p.gain+0.3)*slow*1.6);
+          const b = light*(1-warm), g = light*warm;
+          const norm = 1/(0.75*samples + 0.25/samples);
+          for (let l = 0; l < samples; l++) {
+            const u = (l+0.5)/samples-0.5;
+            const xx = px+dx*length*u, yy = py+dy*length*u;
+            if (xx < 0 || xx >= w-1 || yy < 0 || yy >= h-1) continue;
+            const weight = (1-3*u*u)*norm;
+            splat(blue,gold,w,xx,yy,b*weight,g*weight);
+          }
+          splat(coolGlow,warmGlow,m,(px+2.5)/4,(py+2.5)/4,b/16,g*(1+slow)/(16+0.35*g));
+        }
+        bloom(coolGlow); bloom(warmGlow);
+
+        compose(field,time,white);
+        if (probe != null) paintProbe(pixels,w,h,unit,probe,a,gravity);
+        return pixels;
+      };
+    }
+    const KNOBS = [
+      { id: 'rest', sym: 'Rₐ', label: 'Rest radius', min: 2, max: 9, step: 0.1, value: 7, unit: ' rₛ',
+        does: 'Set how far the fastest matter climbs.', cause: 'To stop further out, it has to leave the horizon faster.' },
+      { id: 'count', sym: 'N', label: 'Grain density', min: 2, max: 64, step: 1, value: 34, unit: '',
+        does: 'Add 640 grains at a time.', cause: 'More paths overlap and their light adds up. The mass stays fixed.' },
+      { id: 'speed', sym: 's', label: 'Playback speed', min: 0.25, max: 3, step: 0.05, value: 1, unit: '×',
+        does: 'Run the same trip faster or slower.', cause: 'This changes the playback clock. Each stone still takes the same time on its own watch.' }
+    ];
+    const PRESETS = {
+      climb:  { good: true, label: 'Watch the grains slow down', knobs: { count: 14, speed: 0.6 } },
+      turn:   { good: true, label: 'Same paths back', knobs: { count: 24 }, auto: true },
+      drop:   { good: true, label: 'Inward pull', knobs: { count: 12, speed: 0.8 }, probe: true },
+      flat:   { good: false, label: 'Constant radial speed', knobs: { count: 14, speed: 0.6 }, gravity: false },
+      short:  { good: false, label: 'No room to spread', knobs: { rest: 2 } },
+      rushed: { good: false, label: 'Too fast to follow', knobs: { count: 64, speed: 3 }, auto: true }
+    };
+    const $ = id => document.getElementById(id);
+    const demo = $('demo'), canvas = $('cv'), showing = $('showing'), arrow = $('arrow');
+    const ctx = canvas.getContext('2d', { alpha: false });
+    const embed = document.documentElement.classList.contains('fx-embed');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const buttons = document.querySelectorAll('.fx-try');
+    const P = {};
+    let playing = !reduced.matches, auto = embed, gravity = true;
+    let preset = null, reveal = null, probeStart = null;
+    let render, image, dpr, raf, last, drag = null;
+    let time = 0, velocity = 1, white = 1, target = 1;
+    const START = 825;
+    let turn = null, clock = START, origin;
+    for (const k of KNOBS) {
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.dataset.knob = k.id;
+      row.innerHTML = `<span>${k.label} <i class="fx-sym">${k.sym}</i></span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}" aria-label="${k.label}"><small class="fx-knob-why"><b>${k.does}</b> ${k.cause}</small>`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      k.set = value => {
+        input.value = value;
+        P[k.id] = +input.value;
+        out.textContent = P[k.id] + k.unit;
+      };
+      k.set(k.value);
+      input.oninput = () => {
+        clearPreset();
+        k.set(input.value);
+        if (auto && k.id === 'speed') anchor();
+        draw();
+      };
+      $('knobs').append(row);
+    }
+
+    // Two equal halves make a 9.9 s loop. Integrate the smooth velocity ramp analytically.
+    const HALF = 4950, HOLD = 198, RAMP = 651, FADE = 2*RAMP+HOLD;
+    function rampArea(ms) {
+      const x = clamp(ms/RAMP);
+      return RAMP*x*x*x*(1-0.5*x) + Math.max(0,ms-RAMP);
+    }
+    function movie(ms) {
+      const direction = ms < HALF ? 1 : -1;
+      const t = ms % HALF;
+      const edge = Math.min(t, HALF-t) - HOLD/2;
+      const distance = t < HALF/2 ? rampArea(edge) : HALF-HOLD-RAMP-rampArea(edge);
+      const mix = smooth(0.5 + Math.min(t, HALF-t)/FADE);
+      return {
+        travel: direction > 0 ? distance : HALF-HOLD-RAMP-distance,
+        velocity: direction*smooth(edge/RAMP),
+        white: direction > 0 ? mix : 1-mix
+      };
+    }
+    // Read each frame from the same origin, including after a speed change.
+    function anchor() {
+      origin = { time, travel: movie(clock).travel };
+    }
+    anchor();
+    function advance(dt) {
+      if (auto) {
+        clock = (clock+dt) % (2*HALF);
+        const state = movie(clock);
+        time = origin.time + (state.travel-origin.travel)*0.007*P.speed;
+        velocity = state.velocity;
+        white = state.white;
+        return;
+      }
+      let delta;
+      if (turn) {
+        const t = turn.age += dt;
+        const rise = t-RAMP-HOLD;
+        const distance = turn.v*(Math.min(t,RAMP)-Math.min(rampArea(t),RAMP/2)) + target*rampArea(rise);
+        delta = distance-turn.travel;
+        turn.travel = distance;
+        velocity = turn.v*(1-smooth(t/RAMP)) + target*smooth(rise/RAMP);
+        white = turn.light + ((target+1)/2-turn.light)*smooth(t/FADE);
+        if (rise >= RAMP) turn = null;
+      } else delta = dt*target;
+      time += delta * 0.007 * P.speed;
+      if (!turn) white += ((target+1)/2-white)*Math.min(1,dt/110);
+    }
+
+    function controls() {
+      $('play').textContent = playing ? 'Pause' : 'Play';
+      $('play').setAttribute('aria-pressed', String(playing));
+      $('effect').textContent = gravity ? 'Gravity on' : 'Gravity off';
+      $('effect').setAttribute('aria-pressed', String(gravity));
+      $('probe').setAttribute('aria-pressed', String(probeStart !== null));
+      $('auto').setAttribute('aria-pressed', String(auto));
+    }
+    function draw() {
+      if (!render) return;
+      const probe = probeStart === null ? null : fract((time-probeStart)/fallTime(1,P.rest));
+      render(time,white,P.rest,P.count,gravity,probe,Math.abs(velocity));
+      ctx.putImageData(image,0,0);
+      if (!embed) {
+        const label = !velocity ? 'Ⅱ  Still' : velocity > 0 ? 'Out  →' : '←  In';
+        if (arrow.textContent !== label) arrow.textContent = label;
+      }
+    }
+    const ratio = () => Math.min(2,window.devicePixelRatio || 1);
+    function resize() {
+      const {width, height} = demo.getBoundingClientRect();
+      if (!width || !height) return;
+      dpr = ratio();
+      // Cap the software light buffer independently of the display density.
+      const scale = Math.min(dpr,(embed ? 310 : 460)/height, 800/width);
+      const w = Math.round(width*scale), h = Math.round(height*scale);
+      if (render && canvas.width === w && canvas.height === h) return;
+      canvas.width = w; canvas.height = h;
+      image = ctx.createImageData(w,h);
+      render = lightField(w,h,image.data);
+      draw();
+    }
+    function frame(now) {
+      advance(Math.max(0,now-last));
+      last = now;
+      if (dpr !== ratio()) resize();
+      draw();
+      raf = requestAnimationFrame(frame);
+    }
+    function sync() {
+      controls();
+      cancelAnimationFrame(raf);
+      if (playing && !document.hidden && !drag) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    }
+    function clearPreset() {
+      reveal?.disconnect();
+      reveal = preset = null;
+      showing.textContent = '';
+      showing.className = 'fx-showing';
+      buttons.forEach(b => b.setAttribute('aria-pressed','false'));
+    }
+    function reset(pr) {
+      clearPreset();
+      for (const k of KNOBS) k.set(pr?.knobs[k.id] ?? k.value);
+      gravity = pr?.gravity ?? true;
+      auto = embed || !!pr?.auto;
+      turn = null;
+      clock = START;
+      time = 0;
+      anchor();
+      white = target = velocity = 1;
+      probeStart = pr?.probe ? -0.12*fallTime(1,P.rest) : null;
+      sync();
+      draw();
+    }
+    buttons.forEach(btn => btn.addEventListener('click', () => {
+      const id = btn.dataset.preset, pr = PRESETS[id];
+      if (id === preset) { reset(); return; }
+      playing = false;
+      reset(pr);
+      preset = id;
+      btn.setAttribute('aria-pressed','true');
+      showing.textContent = pr.label;
+      showing.className = 'fx-showing is-on ' + (pr.good ? 'is-good' : 'is-bad');
+      window.fxReveal?.(demo);
+      if (reduced.matches) return;
+      const threshold = 0.98*Math.min(1,innerHeight/demo.getBoundingClientRect().height);
+      reveal = new IntersectionObserver(entries => {
+        if (preset !== id || !entries.some(e => e.intersectionRatio >= threshold)) return;
+        reveal.disconnect();
+        reveal = null;
+        playing = true;
+        sync();
+      }, { threshold });
+      reveal.observe(demo);
+    }));
+    $('reset').onclick = () => reset();
+    $('play').onclick = () => { playing = !playing; sync(); };
+    $('effect').onclick = () => { clearPreset(); gravity = !gravity; controls(); draw(); };
+    $('probe').onclick = () => {
+      clearPreset();
+      probeStart = probeStart === null ? time-0.12*fallTime(1,P.rest) : null;
+      controls();
+      draw();
+    };
+    function manual(dir) {
+      auto = false;
+      target = dir;
+      turn = null;
+      if (playing && (velocity !== dir || white !== (dir+1)/2)) {
+        turn = { age: 0, v: velocity, light: white, travel: 0 };
+      } else {
+        velocity = dir;
+        white = (dir+1)/2;
+      }
+      controls();
+      draw();
+    }
+    $('flip').onclick = () => {
+      clearPreset();
+      manual(auto ? (clock < HALF ? -1 : 1) : -target);
+    };
+    $('auto').onclick = () => {
+      clearPreset();
+      if (auto) manual(clock < HALF ? 1 : -1);
+      else {
+        auto = true;
+        turn = null;
+        clock = (white < 0.5 ? HALF : 0) + START;
+        anchor();
+        controls();
+      }
+    };
+
+    function scrub(delta) {
+      if (!delta) return;
+      clearPreset();
+      auto = false;
+      turn = null;
+      time += delta*fallTime(1,P.rest);
+      target = velocity = Math.sign(delta);
+      white = clamp(white + 6*delta);
+      if (!playing) white = (target+1)/2;
+      controls();
+      draw();
+    }
+    function release() {
+      if (!drag) return;
+      drag = null;
+      sync();
+    }
+    canvas.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0) return;
+      canvas.setPointerCapture(e.pointerId);
+      drag = { x: e.clientX, width: canvas.getBoundingClientRect().width };
+      sync();
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (!drag || !canvas.hasPointerCapture(e.pointerId)) return;
+      scrub((e.clientX-drag.x)/drag.width);
+      drag.x = e.clientX;
+    });
+    canvas.addEventListener('lostpointercapture', release);
+    canvas.addEventListener('keydown', e => {
+      const step = {ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[e.key];
+      if (!step) return;
+      e.preventDefault();
+      scrub(step/40);
+    });
+    document.addEventListener('visibilitychange',sync);
+    reduced.addEventListener('change', () => {
+      if (reduced.matches) { playing = false; sync(); }
+    });
+    if (embed) window.addEventListener('message', e => {
+      if (e.source !== parent) return;
+      if (e.data?.fx === 'pause') playing = false;
+      else if (e.data?.fx === 'play') playing = true;
+      else return;
+      sync();
+    });
+    new ResizeObserver(resize).observe(demo);
+    resize();
+    sync();
+  })();
+  </script>
+</body>
+
+</html>

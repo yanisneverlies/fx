@@ -1,0 +1,652 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Orbital precession – fx – Yanis</title>
+  <meta name="description" content="Launch a point of light around a black hole. Watch a closed ellipse turn into a rosette and see how far Mercury and S2 turn each lap." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
+</head>
+
+<body>
+  <main class="fx-shell fx-page">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 55 · Gravitation</p>
+    <h1 class="fx-title">Orbital precession</h1>
+    <p class="fx-def">The long axis of an&nbsp;orbit turns a&nbsp;little each lap. Close to a&nbsp;<a href="black-holes.html">black hole</a> the turn can be large enough for a&nbsp;single body to trace a&nbsp;rosette.</p>
+
+    <div class="fx-demo" id="demo">
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <canvas id="cv" role="button" tabindex="0" aria-label="Launch an orbit with Enter or Space. Left and right adjust distance, up and down adjust speed and relaunch." style="cursor:crosshair; touch-action:none; outline-offset:-4px"></canvas>
+      <p class="fx-demo-note" id="note"></p>
+      <p class="fx-demo-note" id="readout" aria-live="polite" style="top:0.875rem;right:0.75rem;left:auto;bottom:auto;font-variant-numeric:tabular-nums"></p>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="compare" aria-pressed="false">Newton overlay</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section" id="cooking">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Start with one clean ellipse.</strong> Set relativity to zero. Watch the light come back to exactly the same spot on the right, however many laps you keep.</p><button class="fx-try" type="button" data-preset="closed">Show me</button></li>
+            <li><p><strong class="lead">Give each lap room.</strong> With size set to 20&nbsp;Rₛ and a&nbsp;stretch of&nbsp;0.5, each new tip lands 30.54° further round. The blue ellipse shows where Newton would send the same launch.</p><button class="fx-try" type="button" data-preset="turn">Show me</button></li>
+            <li><p><strong class="lead">Save the tight turns for a&nbsp;close pass.</strong> With size at 3.55&nbsp;Rₛ the light winds round the centre several times before swinging out again. Keep just two laps so you can follow it&nbsp;out.</p><button class="fx-try" type="button" data-preset="whirl">Show me</button></li>
+          </ol>
+        </div>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Losing the last turn.</strong> Half a&nbsp;lap gives you a&nbsp;comet tail. By the time the body comes back, the tip you need to compare it with has gone.</p><button class="fx-try" type="button" data-preset="short">Show me</button></li>
+            <li><p><strong class="lead">Piling up near circles.</strong> At a&nbsp;stretch of&nbsp;0.1, more than fifteen laps on a&nbsp;wide orbit melt into a&nbsp;band. Where did the last lap end?</p><button class="fx-try" type="button" data-preset="stack">Show me</button></li>
+            <li><p><strong class="lead">Counting on one more petal.</strong> Bring the size below 3.5&nbsp;Rₛ at a&nbsp;stretch of&nbsp;0.5. This launch falls in. You’ll see it start again from the right.</p><button class="fx-try" type="button" data-preset="plunge">Show me</button></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section" id="how">
+      <h2 class="fx-h">What’s going on</h2>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+          <p>Follow the light out to the slow end of its swing. Remember which way that tip points from the black centre. One lap later the light is just as far out, but the tip has moved round. That turn is <strong>orbital precession</strong>. The orbit turns in its own plane. The planet’s spin axis can stay put. A&nbsp;spinning mass adds a&nbsp;twist of its own, called <a href="frame-dragging.html">frame dragging</a>.</p>
+          <p>Drag left to bring the orbit in. Drag up to launch faster. Release to draw from scratch, or use the arrow keys. Turn on <strong>Newton overlay</strong> to keep the original launch in view.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Why the ellipse closes</h3>
+          <p>Double the distance from an&nbsp;isolated mass and Newton’s pull drops to a&nbsp;quarter. With that inverse-square law, plot the reciprocal of distance against angle and you get a&nbsp;cosine. One full turn takes you through exactly one cycle.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">u''+u=\frac{GM}{h^2}</div><p>Write <span class="tex">u=1/r</span>. Each prime means a&nbsp;derivative with respect to the angle <span class="tex">\varphi</span> in the orbit’s plane.</p></div>
+            <div class="fx-eq"><div class="tex-d">u=\frac{GM}{h^2}(1+\knob{e}{e}\cos\varphi)</div><p>Count from the nearest point. For a&nbsp;bound orbit this gives an&nbsp;ellipse with the mass at one focus.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">u''+u=\frac{GM}{h^2}+\frac{3GM}{c^2}u^2</div><p><strong>General relativity.</strong> Outside a&nbsp;spherical, non-spinning mass the extra term is strongest at the near end. The radial cycle now takes more than one full turn.</p></div>
+          </div>
+          <dl class="fx-where">
+            <div><dt class="tex">G,M,c</dt><dd>Gravitational constant, central mass and speed of light. The orbiting body is too light to move the central mass appreciably.</dd></div>
+            <div><dt class="tex">h</dt><dd>Angular momentum per unit mass, <span class="tex">r^2\,d\varphi/d\tau</span> in m²/s. Use the body’s own time <span class="tex">\tau</span> in relativity and ordinary time in Newton’s law.</dd></div>
+            <div><dt class="tex">R_s</dt><dd>One Schwarzschild radius, <span class="tex">2GM/c^2</span>. The extra term is <span class="tex">1.5 R_s u^2</span>. Metres times inverse metres squared gives inverse metres, the same units as <span class="tex">GM/h^2</span>.</dd></div>
+          </dl>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">How much does it turn?</h3>
+          <p>Call the nearest and furthest distances <span class="tex">a(1-e)</span> and <span class="tex">a(1+e)</span>. Their average <span class="tex">a</span> is the semi-major axis of the matching ellipse. The slider gives its size <span class="tex">p</span> in Schwarzschild radii.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">\knob{p}{p}R_s=a(1-\knob{e}{e}^2)</div><p>This length is called the semi-latus rectum. Keep it fixed and raising the stretch brings the near point in and pushes the far point out.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">\Delta\varphi\simeq\frac{6\pi GM}{c^2a(1-\knob{e}{e}^2)}=\frac{3\pi}{\knob{p}{p}}</div><p><strong>Radians per lap.</strong> This first approximation works far out, where <span class="tex">p\gg1</span>.</p></div>
+          </div>
+          <p><strong>Mercury’s 43&nbsp;arcseconds per century are the leftover.</strong> The other planets account for about 532″ per century, including 278″ from Venus, 154″ from Jupiter and 90″ from Earth. In the historical figures another 5,026″ comes from the moving zero of the sky’s coordinates.</p>
+          <p>Put <span class="tex">a=0.387099</span>&nbsp;au, <span class="tex">e=0.20563</span> and the Sun’s <span class="tex">R_s=2.95325</span>&nbsp;km into the formula. That gives <span class="tex">p\approx18{,}779{,}500</span>, or 0.10352″ per orbit. Multiply by 415.2&nbsp;orbits per century to get 42.98″.</p>
+          <p><strong>S2.</strong> The GRAVITY team measured a&nbsp;turn of about 12&nbsp;arcminutes per orbit around the black hole at the centre of our galaxy. With <span class="tex">e=0.88465</span> and a&nbsp;closest approach of about 1,414&nbsp;Rₛ, <span class="tex">p\approx1{,}414(1+e)\approx2{,}665</span>. The formula gives 0.00354&nbsp;radians, or 12.2&nbsp;arcminutes.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">When a lap takes several turns</h3>
+          <p>At <span class="tex">e=0.5</span> and <span class="tex">p=20</span>, the approximation gives 27° against 30.54° from the full equation. At <span class="tex">p=5</span> it gives 108° against 216.12°. Closer still, the formula always predicts a&nbsp;finite turn. The full equation can lose the next lap altogether.</p>
+          <p>Just outside <span class="tex">\knob{p}{p}=3+\knob{e}{e}</span>, the body loops close to the hole before heading back out. This is a&nbsp;<strong>zoom-whirl</strong> orbit. At the limit it approaches an&nbsp;unstable circle forever. Give it too little sideways speed to turn back and it plunges. These are predictions for a&nbsp;non-spinning hole. Both measured orbits above stay well outside this region.</p>
+          <p><strong>Exact closure.</strong> Count the angle from one far point to the next, including full turns. If it’s a&nbsp;rational multiple of <span class="tex">2\pi</span>, the path closes. The gallery card takes 13&nbsp;turns in 12&nbsp;laps. It comes back with the same position and velocity. A&nbsp;crossing by itself proves nothing.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Check for a turn you made up</h3>
+          <p>A&nbsp;numerical integrator moves the body in small steps. It samples the changing pull only a&nbsp;few times per step. A&nbsp;small timing error at the fast end can rotate the orbit even when the energy looks steady. Switch off relativity first.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">T=2\pi\sqrt{a^3/(GM)}</div><p>For a&nbsp;Newtonian ellipse take exactly <span class="tex">N</span> steps of <span class="tex">T/N</span>. Compare both position and velocity with the launch, then double <span class="tex">N</span> and repeat.</p></div>
+          </div>
+          <p>Try <span class="tex">GM=a=1</span>, position <span class="tex">(0.5,0)</span> and velocity <span class="tex">(0,\sqrt3)</span>. Track the direction of closest approach over ten laps. In a&nbsp;velocity Verlet test, 200&nbsp;steps per lap gave about 0.2° of false turn backwards each lap. At 400 it fell to about 0.05°. Newton’s exact answer is zero.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p>Measure distance in <span class="tex">R_s</span> and write <span class="tex">U=R_s/r</span>. Launch sideways at the far point, where <span class="tex">U=(1-e)/p</span> and <span class="tex">U'=0</span>. For returning orbits the controls fix both turning distances.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">U''=C-U+\tfrac32\knob{f}{f}U^2,\qquad C=\frac{\knob{p}{p}-\knob{f}{f}(3+\knob{e}{e}^2)/2}{\knob{p}{p}^2}</div><p>Changing relativity also retunes the launch, since <span class="tex">C=GM R_s/h^2</span>. Only the endpoints of the slider are physical theories.</p></div>
+            <div class="fx-eq"><div class="tex-d">U=\frac{1-\knob{e}{e}\cos x}{\knob{p}{p}},\qquad \frac{d\varphi}{dx}=\left(1-\frac{\knob{f}{f}(3-\knob{e}{e}\cos x)}{\knob{p}{p}}\right)^{-1/2}</div><p>Use a&nbsp;phase <span class="tex">x</span> that runs from zero to π on the inward trip. This form of the same equation gives the angle directly. Simpson’s rule adds it up over 512 intervals. Mirror the trip for the way out.</p></div>
+            <div class="fx-eq"><div class="tex-d">d\tau=\frac{r^2}{h}\,d\varphi</div><p>Add up time with the trapezoid rule, then look up the position each frame. Twice as far out means four times as long to sweep the same angle. Playback rescales each launch by a&nbsp;constant.</p></div>
+            <div class="fx-eq"><div class="tex-d">U_N=C+(U_0-C)\cos\varphi</div><p>The blue ellipse keeps the launch radius and sideways speed <span class="tex">h/r</span>. It drops only the extra term. Its other turning point can move. The speed shown on drag uses the body’s own clock.</p></div>
+          </div>
+          <p>At the limit <span class="tex">p=b=f(3+e)</span> the demo uses the asymptotic solution. Below it, the requested near point no longer applies. Replace the first <span class="tex">p</span> in the numerator of <span class="tex">C</span> with <span class="tex">b</span> to lower the launch momentum, then step the orbit equation by fourth-order Runge–Kutta every 0.01&nbsp;radian to <span class="tex">r=R_s</span>. The fade and relaunch are drawing choices.</p>
+          <p>The view tilts the plane, sets a&nbsp;minimum size for the black centre and colours the trail by age. Exposure keeps up to <span class="tex">\knob{life}{L}</span> laps, with a&nbsp;budget of 16&nbsp;turns. Closely spaced passes dim to keep the newest one clear. Identical Newton laps share one stroke. The glow shows where the body has been, with no calculation of how the hole bends light.</p>
+          <dl class="fx-where" style="margin-top:0.75rem">
+            <div><dt>Knobs</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="p">p size</button><button class="fx-var" type="button" data-knob="e">e stretch</button><button class="fx-var" type="button" data-knob="f">f relativity</button><button class="fx-var" type="button" data-knob="life">L exposure</button></dd></div>
+          </dl>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fx-section" id="sources">
+      <h2 class="fx-h">Sources</h2>
+      <ol class="fx-refs">
+        <li><a href="https://ar5iv.labs.arxiv.org/html/2402.04643" target="_blank" rel="noopener">The advance of Mercury’s perihelion</a><span class="fx-src-host">Berche and Medina, 2024</span><p>The two orbit equations, the weak-field approximation and Clemence’s breakdown of Mercury’s turn.</p></li>
+        <li><a href="https://ar5iv.labs.arxiv.org/html/2004.07187" target="_blank" rel="noopener">Detection of the Schwarzschild precession in the orbit of the star S2</a><span class="fx-src-host">GRAVITY Collaboration, 2020</span><p>The measured advance of S2 and the orbit fitted to the observations.</p></li>
+        <li><a href="https://arxiv.org/html/2610.22399v1" target="_blank" rel="noopener">Geodesics in Black-Hole Spacetimes</a><span class="fx-src-host">Oliver F. Piattella, 2026</span><p>The boundary between returning and plunging orbits and the whirls near it.</p></li>
+        <li><a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/mercuryfact.html" target="_blank" rel="noopener">Mercury Fact Sheet</a><span class="fx-src-host">NASA, 2024</span><p>Mercury’s orbital size, eccentricity and 87.969-day period.</p></li>
+        <li><a href="https://ssd.jpl.nasa.gov/astro_par.html" target="_blank" rel="noopener">Astrodynamic Parameters</a><span class="fx-src-host">JPL Solar System Dynamics</span><p>The Sun’s gravitational parameter, the speed of light and the units for the century calculation.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    Anticipation: absent on purpose, a release starts free fall immediately.
+    Attack and recovery: present, a fast bright sweep leaves a slowly cooling exposure.
+    Z axis: present, the tilted plane brings the near arc forward in scale and light.
+    Material change: present, the passing light warms the rim of the black centre.
+    Secondary motion: absent on purpose, a second moving speck could read as another body.
+    Falloff: present, the rim catches more light at close range and the trail fades with age.
+    Size: n/a, the central mass is fixed and the orbiting body has negligible mass.
+    Alive: present, each launch solves a new orbit. Only the card is tuned to repeat exactly.
+    Impact: absent on purpose, the body crosses a horizon without striking a surface.
+  --> */
+  (() => {
+    const KNOBS = [
+      { id: 'p', sym: 'p', label: 'Orbit size', min: 2, max: 50, step: 0.01, value: 20, unit: ' Rₛ',
+        does: 'Bring the orbit in to turn further each lap.', cause: 'The view zooms to fit. One unit is the radius of the black hole.' },
+      { id: 'e', sym: 'e', label: 'Stretch', min: 0.1, max: 0.75, step: 0.01, value: 0.5, unit: '',
+        does: 'Stretch the orbit to separate the petals.', cause: 'At the far end a slower launch lets the body fall further in.' },
+      { id: 'f', sym: 'f', label: 'Relativity', min: 0, max: 1, step: 0.01, value: 1, unit: '',
+        does: 'Slide from Newton at 0 to general relativity at 1.', cause: 'The values in between help you see the turn grow. They scale the correction to Newton’s law.' },
+      { id: 'life', sym: 'L', label: 'Exposure', min: 0.5, max: 16, step: 0.5, value: 12, unit: ' laps',
+        does: 'Keep more of the path in view.', cause: 'A long exposure lets you compare successive passes. It has no effect on the orbit.' }
+    ];
+    const PRESETS = {
+      closed: { good: true, label: 'Closed ellipse', knobs: { f: 0 } },
+      turn: { good: true, label: '30.54° per lap', knobs: { p: 20, e: 0.5 }, compare: true },
+      whirl: { good: true, label: 'Zoom and whirl', knobs: { p: 3.55, life: 2 } },
+      short: { good: false, label: 'Half a lap', knobs: { life: 0.5 } },
+      stack: { good: false, label: 'Crowded tracks', knobs: { p: 50, e: 0.1, life: 16 } },
+      plunge: { good: false, label: 'No return', knobs: { p: 3.3, e: 0.5 } }
+    };
+    const byId = id => document.getElementById(id);
+    const demo = byId('demo'), canvas = byId('cv'), showing = byId('showing');
+    const playBtn = byId('play'), compareBtn = byId('compare'), note = byId('note');
+    const embed = document.documentElement.classList.contains('fx-embed');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const P = {}, K = {};
+    let playing = !reduced.matches, compare = false, preset = null, drag = null;
+    let waiting = null, suspended = false;
+    for (const k of KNOBS) {
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.dataset.knob = k.id;
+      row.innerHTML = `<span>${k.label} <i class="fx-sym">${k.sym}</i></span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}"><small class="fx-knob-why"><b>${k.does}</b> ${k.cause}</small>`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      const show = () => { P[k.id] = +input.value; out.textContent = P[k.id] + k.unit; };
+      input.addEventListener('input', () => {
+        clearPreset();
+        show();
+        if (k.id !== 'life') prepare();
+        sync();
+      });
+      show();
+      K[k.id] = { input, show };
+      byId('knobs').append(row);
+    }
+    function setKnob(id, value) {
+      K[id].input.value = value;
+      K[id].show();
+    }
+
+    const TAU = 2 * Math.PI;
+    const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+    // Lengths in Rs. C = GM Rs / h². Start at apocentre with zero radial speed.
+    function solve(p, e, f) {
+      const edge = f * (3 + e), far = p / (1 - e);
+      const C = (Math.max(p, edge) - f * (3 + e*e) / 2) / (p*p);
+      const mode = p > edge + 1e-10 ? 'bound' : p < edge - 1e-10 ? 'plunge' : 'limit';
+      const path = [{ a: 0, r: far, t: 0 }];
+      let time = 0;
+      function append(a, r) {
+        const prev = path[path.length-1];
+        time += (a - prev.a) * (r*r + prev.r*prev.r) / 2;
+        path.push({ a, r, t: time });
+      }
+      if (mode === 'bound') {
+        // Integrate the first integral in radial phase. Cluster samples near
+        // the inner turning point, then reflect to retrace the radial motion.
+        const N = 512;
+        let a = 0, x = 0;
+        const slope = phase => 1 / Math.sqrt(1 - f*(3 - e*Math.cos(phase))/p);
+        for (let i = 1; i <= N; i++) {
+          const y = Math.PI * (1 - (1 - i/N)**2);
+          a += (y - x) * (slope(x) + 4*slope((x+y)/2) + slope(y)) / 6;
+          append(a, p / (1 - e*Math.cos(y)));
+          x = y;
+        }
+        for (let i = N-1; i >= 0; i--) append(2*a - path[i].a, path[i].r);
+      } else if (mode === 'limit') {
+        // Double root: the body approaches the unstable circle asymptotically.
+        const k = Math.sqrt(f * e / (2*p));
+        for (let i = 1; i <= 4096; i++) {
+          const a = i / 40;
+          append(a, p / (1 + e - 2*e / Math.cosh(k*a)**2));
+        }
+      } else {
+        // No return point. Integrate u'' directly by fourth-order Runge-Kutta.
+        let u = 1 / far, v = 0;
+        const accel = u => C - u + 1.5*f*u*u;
+        const d = 0.01;
+        for (let i = 1; i <= 16000; i++) {
+          const b1 = accel(u), v2 = v + d*b1/2;
+          const b2 = accel(u + d*v/2), v3 = v + d*b2/2;
+          const b3 = accel(u + d*v2/2), v4 = v + d*b3;
+          const b4 = accel(u + d*v3);
+          const du = d*(v + 2*v2 + 2*v3 + v4)/6;
+          if (u + du >= 1) { append(d*(i-1 + (1-u)/du), 1); break; }
+          u += du;
+          v += d*(b1 + 2*b2 + 2*b3 + b4)/6;
+          append(i*d, 1/u);
+        }
+      }
+      const angle = path[path.length-1].a;
+      const near = p / (1 + e);
+      // Set a display time scale once per launch, never within a lap.
+      const seconds = mode === 'plunge' ? 2.6 : 1.65*time / (TAU*p*p / (1-e*e)**1.5);
+      return { path, angle, time, far, near, C, mode, seconds };
+    }
+
+    // At this size each radial period spans 13/12 revolutions. Solve once,
+    // then use the exact rational angle at the join to avoid accumulating drift.
+    const LAPS = 12, LOOP = 12;
+    function cardSize(e) {
+      let low = 10, high = 30;
+      for (let j = 0; j < 42; j++) {
+        const p = (low + high)/2;
+        let sum = 0;
+        for (let i = 0; i < 64; i++) sum += 1/Math.sqrt(1 - (3 - e*Math.cos(i*TAU/64))/p);
+        if (sum/64 > 1 + 1/LAPS) low = p;
+        else high = p;
+      }
+      return (low + high)/2;
+    }
+    let orbit, elapsed, launched = false, auto = embed;
+    function prepare() {
+      launched = false;
+      orbit = auto ? solve(cardSize(0.59), 0.59, 1) : solve(P.p, P.e, P.f);
+      if (auto) {
+        orbit.angle = TAU * (1 + 1/LAPS);
+        orbit.seconds = LOOP/LAPS;
+      }
+      elapsed = orbit.mode === 'bound' ? 0.18 * orbit.seconds : 0;
+      if (!playing && orbit.mode !== 'bound') elapsed = orbit.seconds * 0.66;
+      const turn = (orbit.angle / TAU - 1)*360;
+      byId('readout').textContent = orbit.mode === 'limit' ? 'Limiting whirl' :
+        orbit.mode === 'plunge' ? 'Plunge' : `${Math.max(0, turn).toFixed(2)}° per lap`;
+    }
+
+    // Locate the point using accumulated proper time, with linear interpolation
+    // inside a table cell. Negative laps supply an already exposed first frame.
+    function sample(lap) {
+      const { path, time, mode, angle } = orbit;
+      const n = mode === 'bound' ? Math.floor(lap) : 0;
+      const t = (lap - n)*time;
+      if (t >= time && mode === 'limit') {
+        return { a: angle + (t-time)/orbit.near**2, r: orbit.near };
+      }
+      let lo = 0, hi = path.length - 1;
+      while (hi - lo > 1) {
+        const mid = (hi + lo) >> 1;
+        if (path[mid].t > t) hi = mid;
+        else lo = mid;
+      }
+      const s = path[lo], b = path[hi], w = (t - s.t)/(b.t - s.t);
+      return { a: n*angle + s.a + w*(b.a - s.a), r: s.r + w*(b.r - s.r) };
+    }
+    // Canvas 2D keeps the orbit a sharp stroke. Small copies of that same
+    // exposure supply the soft light without a per-pixel shader.
+    const ctx = canvas.getContext('2d', { alpha: false });
+    const bloom = Array.from({length: 5}, () => document.createElement('canvas'));
+    let W = 0, H = 0, DPR = 1, size = 0;
+    const ratio = () => Math.min(2, window.devicePixelRatio || 1);
+    function resize() {
+      const rect = demo.getBoundingClientRect();
+      W = rect.width; H = rect.height;
+      if (!W || !H) return;
+      DPR = ratio();
+      canvas.width = Math.round(W * DPR);
+      canvas.height = Math.round(H * DPR);
+      size = Math.min(W / 370, H / 230);
+      let w = canvas.width, h = canvas.height;
+      for (const layer of bloom) {
+        layer.width = w = Math.max(1, Math.round(w/2));
+        layer.height = h = Math.max(1, Math.round(h/2));
+      }
+      draw();
+    }
+    function scatter() {
+      let source = canvas;
+      for (const layer of bloom) {
+        const c = layer.getContext('2d');
+        c.globalCompositeOperation = 'source-over';
+        c.drawImage(source, 0, 0, layer.width, layer.height);
+        source = layer;
+      }
+      // Combine the soft layers at quarter resolution. Only one enlargement
+      // touches the full drawing buffer, even on a high-density screen.
+      for (let i = bloom.length-2; i >= 1; i--) {
+        const layer = bloom[i], c = layer.getContext('2d');
+        c.globalCompositeOperation = 'lighter';
+        c.drawImage(bloom[i+1], 0, 0, layer.width, layer.height);
+      }
+      const layer = bloom[1], c = layer.getContext('2d');
+      const w = layer.width, h = layer.height;
+      c.globalCompositeOperation = 'source-over';
+      for (const g of [c.createLinearGradient(0,0,0,h), c.createLinearGradient(0,0,w,0)]) {
+        g.addColorStop(0.01,'black'); g.addColorStop(0.075,'transparent');
+        g.addColorStop(0.925,'transparent'); g.addColorStop(0.99,'black');
+        c.fillStyle = g;
+        c.fillRect(0,0,w,h);
+      }
+      c.globalCompositeOperation = 'lighter';
+      c.fillStyle = '#07060f';
+      c.fillRect(0,0,w,h);
+      ctx.save();
+      ctx.resetTransform();
+      ctx.globalAlpha = 0.86;
+      ctx.drawImage(layer, 0, 0, canvas.width, canvas.height);
+      ctx.restore();
+    }
+    function haze(x, y, radius, rgb, opacity) {
+      const g = ctx.createRadialGradient(x, y, 0, x, y, radius);
+      for (const u of [0, 0.12, 0.25, 0.45, 0.7, 0.9, 1]) {
+        g.addColorStop(u, `rgba(${rgb},${opacity*(1-u*u)**3/(1+12*u*u)})`);
+      }
+      ctx.fillStyle = g;
+      ctx.fillRect(x-radius, y-radius, radius*2, radius*2);
+    }
+    function heart(r, body, light) {
+      const phi = Math.atan2(body.y, body.x);
+      haze(0, 0, Math.min(105,r*4.6), '138,67,177', 0.32);
+      haze(Math.cos(phi)*r, Math.sin(phi)*r, Math.min(105-r,r*3.1), '255,126,59', light*0.68);
+      ctx.save();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.rotate(phi);
+      const g = ctx.createRadialGradient(-0.09*r, 0, 0, 0, 0, 2*r);
+      g.addColorStop(0, '#000003');
+      g.addColorStop(0.42, '#020106');
+      g.addColorStop(0.48, '#110918');
+      g.addColorStop(0.51, '#844462');
+      g.addColorStop(0.545, 'rgba(213,100,77,0.35)');
+      g.addColorStop(0.65, 'rgba(161,44,106,0.11)');
+      g.addColorStop(1, 'rgba(97,33,103,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(-2*r,-2*r,4*r,4*r);
+      ctx.globalCompositeOperation = 'lighter';
+      const edge = ctx.createLinearGradient(-r, 0, r, 0);
+      edge.addColorStop(0, 'rgba(99,70,255,0.25)');
+      edge.addColorStop(0.55, 'rgba(255,96,116,0)');
+      edge.addColorStop(1, `rgba(255,193,110,${light})`);
+      ctx.beginPath();
+      ctx.arc(0,0,r*1.015,0,TAU);
+      ctx.lineWidth = r*0.09;
+      ctx.strokeStyle = edge;
+      ctx.stroke();
+      ctx.restore();
+    }
+    // A fixed oblique view. Positive z faces the viewer.
+    const tilt = -0.22, cos = Math.cos(tilt), sin = Math.sin(tilt);
+    let scale;
+    function project(a, r) {
+      a += 0.06;
+      const z = -Math.sin(a)*r*scale;
+      const lens = 1/(1 - 0.12*z);
+      const x = 150*Math.cos(a)*r*scale*lens;
+      const y = 87*z*lens;
+      return { x: x*cos - y*sin, y: x*sin + y*cos, z };
+    }
+    function newton() {
+      const { C, far } = orbit;
+      ctx.beginPath();
+      for (let i = 0; i <= 256; i++) {
+        const a = i*TAU/256, r = 1/(C + (1/far-C)*Math.cos(a));
+        const q = project(a, r);
+        ctx.lineTo(q.x, q.y);
+      }
+      ctx.lineWidth = 0.84;
+      ctx.strokeStyle = 'rgba(57,159,255,0.87)';
+      ctx.stroke();
+    }
+    const colours = [
+      [0, 255,248,206], [0.075,255,181,93], [0.19,240,100,91],
+      [0.4,144,52,96], [0.68,59,34,125], [0.88,26,18,68], [1,0,0,0]
+    ];
+    function tint(age, intensity) {
+      let i = 1;
+      while (age > colours[i][0] && i < colours.length-1) i++;
+      const l = colours[i-1], h = colours[i], f = (age-l[0])/(h[0]-l[0]);
+      const ch = j => Math.round((l[j] + (h[j]-l[j])*f)*intensity);
+      return `rgb(${ch(1)},${ch(2)},${ch(3)})`;
+    }
+    // Resample in angle for drawing so even the fastest pass stays smooth.
+    function expose(lap, head, life, power) {
+      const { path, time, angle, mode } = orbit;
+      const first = mode === 'bound' && !launched ? lap-life : Math.max(0, lap-life);
+      const start = sample(first);
+      const step = angle / (10*Math.ceil(angle/0.34));
+      const from = Math.floor(start.a/step), to = Math.ceil(head.a/step);
+      let q = project(start.a, start.r);
+      let i = 0, prevLap = -Infinity, age = (lap-first)/life;
+      ctx.beginPath();
+      ctx.moveTo(q.x,q.y);
+      ctx.lineJoin = 'round';
+      for (let j = from+1; j <= to; j++) {
+        const a = Math.min(head.a, j*step);
+        const n = mode === 'bound' ? Math.floor(a/angle) : 0;
+        const local = a - n*angle;
+        if (n !== prevLap) { i = 0; prevLap = n; }
+        while (i < path.length-2 && path[i+1].a < local) i++;
+        const s = path[i], b = path[i+1];
+        const w = (local-s.a)/(b.a-s.a);
+        const r = local >= angle ? b.r : s.r + (b.r-s.r)*w;
+        const t = local >= angle ? time + (local-angle)*r*r : s.t + (b.t-s.t)*w;
+        const nextAge = clamp((lap-n-t/time)/life, 0, 1);
+        q = project(a, r);
+        ctx.lineTo(q.x,q.y);
+        if (j % 10 === 0 || j === to || (life < 3 && j % 3 === 0)) {
+          const u = (age + nextAge)/2 * (P.f === 0 && life === 1 ? 1/P.life : 1);
+          // As the turn tends to zero, let the newest pass carry the light.
+          const gap = Math.abs(angle - TAU);
+          const weight = P.f > 0 && gap < 0.2 ? Math.exp(-Math.max(0, lap-n-t/time-0.7)*(0.2-gap)/(gap+0.015)) : 1;
+          ctx.strokeStyle = tint(u, power*weight*(0.75 + 0.36*q.z));
+          ctx.lineWidth = (0.81 + 0.19*q.z + 0.44*Math.exp(-u*16)) * Math.max(1, 0.9/size);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(q.x,q.y);
+          age = nextAge;
+        }
+      }
+    }
+    function draw() {
+      if (!size || !orbit) return;
+      const { far, near, seconds, C, mode, angle } = orbit;
+      const bound = mode === 'bound', plunge = mode === 'plunge';
+      const t = plunge ? elapsed % (seconds + 0.88) : elapsed;
+      const lap = plunge ? Math.min(1, t/seconds) : t/seconds;
+      const head = sample(lap);
+      const reach = compare ? Math.max(far, 1/(2*C-1/far)) : far;
+      const zoom = clamp(0.91 + 0.068*Math.log(P.p/20), 0.75, 0.94);
+      scale = (embed ? 1 : zoom) / reach;
+      const q = project(head.a, head.r);
+      const close = clamp((far/head.r-1)/(far/near-1), 0, 1);
+      const fade = plunge ? clamp(1-(t-seconds)/0.88, 0, 1) : 1;
+      const black = Math.max(4, Math.min(11, 51*near*scale), 146*scale*P.f);
+      const ingress = clamp((Math.hypot(q.x,q.y)-black+1)/6, 0, 1);
+      const rise = elapsed < seconds ? 1 : clamp(t/0.24, 0, 1);
+      const bright = plunge ? ingress*rise*clamp((head.r-1)*4, 0, 1) : 1;
+      const light = (0.32 + 0.66*close)*bright;
+      ctx.setTransform(1,0,0,1,0,0);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+      const unit = canvas.width/W*size;
+      ctx.setTransform(unit,0,0,unit,canvas.width/2,canvas.height/2 - 9*unit);
+      ctx.globalCompositeOperation = 'lighter';
+
+      const life = bound ? Math.min(P.life, P.f === 0 ? 1 : 16*TAU/angle) :
+        mode === 'limit' ? Math.min(1, 2*TAU*near*near/orbit.time) : Math.min(1, P.life);
+      if (compare) { ctx.globalAlpha = 0.44; newton(); ctx.globalAlpha = 1; }
+      expose(lap, head, life, fade*(bound ? Math.min(1,Math.sqrt(1.45*TAU/angle)) : 1));
+      scatter();
+      haze(0,0,102,'101,45,114',0.2);
+      heart(black, q, light);
+      const radius = (3.05 + 0.55*q.z + 0.52*close);
+      const room = Math.min(W/(2*size)-Math.abs(q.x), H/(2*size)-Math.abs(q.y-9));
+      haze(q.x,q.y,Math.min(44,room), '255,95,29', bright*0.93);
+      haze(q.x,q.y,Math.min(radius*4.2,room), '255,166,49', bright);
+      haze(q.x,q.y,Math.min(radius*2.1,room), '255,231,130', bright);
+      ctx.fillStyle = `rgba(255,252,231,${bright})`;
+      ctx.beginPath();
+      ctx.arc(q.x,q.y,radius,0,TAU);
+      ctx.fill();
+    }
+    function controls() {
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed', String(playing));
+      compareBtn.setAttribute('aria-pressed', String(compare));
+      note.textContent = drag ? launchInfo() : 'Drag or use arrows. Right for distance, up for speed.';
+    }
+    function launchInfo() {
+      const speed = 1 / (orbit.far*Math.sqrt(2*orbit.C));
+      return `Launch at ${orbit.far.toFixed(2)} Rₛ · ${speed.toFixed(3)} c`;
+    }
+    function clearPreset() {
+      waiting?.disconnect();
+      waiting = null;
+      preset = null;
+      showing.className = 'fx-showing';
+      showing.textContent = '';
+      document.querySelectorAll('.fx-try').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    }
+    function reset() {
+      clearPreset();
+      auto = embed;
+      compare = false;
+      for (const k of KNOBS) setKnob(k.id, k.value);
+    }
+    document.querySelectorAll('.fx-try').forEach(btn => btn.addEventListener('click', () => {
+      const id = btn.dataset.preset, pr = PRESETS[id], active = preset === id;
+      reset();
+      if (!active) {
+        preset = id;
+        for (const [key, value] of Object.entries(pr.knobs)) setKnob(key, value);
+        compare = !!pr.compare;
+        btn.setAttribute('aria-pressed', 'true');
+        showing.textContent = pr.label;
+        showing.className = 'fx-showing is-on ' + (pr.good ? 'is-good' : 'is-bad');
+        playing = true;
+        // Don't spend the first pass off screen during a smooth scroll.
+        const threshold = Math.min(0.98, 0.94*innerHeight/demo.getBoundingClientRect().height);
+        waiting = new IntersectionObserver(([entry], observer) => {
+          if (waiting !== observer || entry.intersectionRatio < threshold) return;
+          observer.disconnect();
+          waiting = null;
+          sync();
+        }, { threshold });
+        waiting.observe(demo);
+      }
+      prepare();
+      if (preset) elapsed = 0;
+      if (preset === 'turn') launched = true;
+      sync();
+      window.fxReveal?.(demo);
+    }));
+    byId('reset').onclick = () => { reset(); prepare(); sync(); };
+    compareBtn.onclick = () => { clearPreset(); compare = !compare; sync(); };
+    playBtn.onclick = () => { playing = !playing; sync(); };
+
+    // Drag previews the whole track, release starts a fresh exposure.
+    function aim(p, e) {
+      auto = false;
+      clearPreset();
+      setKnob('p', p.toFixed(2));
+      setKnob('e', e.toFixed(2));
+      prepare();
+      elapsed = 0;
+      sync();
+    }
+    function launch() {
+      drag = null;
+      elapsed = 0;
+      launched = true;
+      playing = true;
+      sync();
+    }
+    canvas.addEventListener('pointerdown', ev => {
+      if (!ev.isPrimary || ev.button !== 0) return;
+      canvas.setPointerCapture(ev.pointerId);
+      drag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, p: P.p, e: P.e };
+      aim(P.p, P.e);
+    });
+    canvas.addEventListener('pointermove', ev => {
+      if (ev.pointerId !== drag?.id) return;
+      aim(drag.p * Math.exp(4*(ev.clientX-drag.x)/W), drag.e + (ev.clientY-drag.y)/H);
+    });
+    canvas.addEventListener('pointerup', ev => { if (ev.pointerId === drag?.id) launch(); });
+    canvas.addEventListener('lostpointercapture', ev => {
+      if (ev.pointerId === drag?.id) { drag = null; prepare(); sync(); }
+    });
+    canvas.addEventListener('keydown', ev => {
+      const dx = Number(ev.key === 'ArrowRight') - Number(ev.key === 'ArrowLeft');
+      const dy = Number(ev.key === 'ArrowDown') - Number(ev.key === 'ArrowUp');
+      if (!(dx || dy || ev.key === 'Enter' || ev.key === ' ')) return;
+      ev.preventDefault();
+      aim(P.p + dx*(ev.shiftKey ? 0.01 : 0.5), P.e + dy*0.01);
+      launch();
+      note.textContent = launchInfo();
+    });
+    canvas.addEventListener('click', ev => {
+      if (ev.detail === 0) { aim(P.p, P.e); launch(); }
+    });
+
+    let raf = 0, last = 0;
+    function frame(now) {
+      elapsed += clamp((now-last)/1000, 0, 0.05);
+      last = now;
+      if (auto) elapsed %= LOOP;
+      if (DPR !== ratio()) resize();
+      else draw();
+      raf = requestAnimationFrame(frame);
+    }
+    function sync() {
+      controls();
+      cancelAnimationFrame(raf);
+      draw();
+      if (playing && !drag && !waiting && !suspended && !document.hidden) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    }
+    document.addEventListener('visibilitychange', sync);
+    reduced.addEventListener('change', () => {
+      if (reduced.matches) { playing = false; sync(); }
+    });
+    if (embed) window.addEventListener('message', ev => {
+      if (ev.source !== parent) return;
+      if (ev.data?.fx === 'pause') suspended = true;
+      else if (ev.data?.fx === 'play') suspended = false;
+      else return;
+      sync();
+    });
+    prepare();
+    new ResizeObserver(resize).observe(demo);
+    resize();
+    sync();
+  })();
+  </script>
+</body>
+
+</html>

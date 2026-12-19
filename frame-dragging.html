@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Frame dragging – fx – Yanis</title>
+  <meta name="description" content="Set a black hole’s spin and follow light and a falling probe as both turn with it." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
+</head>
+
+<body>
+  <main class="fx-shell fx-page">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 56 · Gravitation</p>
+    <h1 class="fx-title">Frame dragging</h1>
+    <p class="fx-def">A&nbsp;spinning mass twists spacetime around it. Drop something straight towards a&nbsp;spinning black hole and it turns with the hole, even with no sideways push.</p>
+
+    <div class="fx-demo" id="demo">
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <canvas id="cv" role="slider" tabindex="0" aria-label="Black hole spin. Drag sideways or use the arrow keys." aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0.9" style="cursor:ew-resize; touch-action:none; outline-offset:-4px"></canvas>
+      <p class="fx-demo-note" id="note">Drag sideways or use the arrow keys to change the spin.</p>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="effect" aria-pressed="true">Effect on</button>
+      <button class="fx-button" type="button" id="probe" aria-pressed="false">Drop probe</button>
+      <button class="fx-button" type="button" id="orbits" aria-pressed="false">Stable orbits</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section" id="cooking">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Keep the far ends straight.</strong> Start the rays four Schwarzschild radii out. Reverse the spin and watch where the bend changes sides. The outer ends barely move.</p><button class="fx-try" type="button" data-preset="reverse">Show me</button></li>
+            <li><p><strong class="lead">Follow one fall.</strong> Watch the gold probe come in from the left. At spin 0.9 it turns through 203° before the trace stops. Switch the effect off and it goes straight&nbsp;in.</p><button class="fx-try" type="button" data-preset="single">Show me</button></li>
+            <li><p><strong class="lead">Compare both directions.</strong> The gold ring shows the closest stable circular orbit with the spin. The violet one goes against it. Turn the spin down to zero to bring them together.</p><button class="fx-try" type="button" data-preset="pair">Show me</button></li>
+          </ol>
+        </div>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Starting too close.</strong> At 1.25 Schwarzschild radii you’ve lost most of the straight run. It’s hard to tell whether the rays came in sideways.</p><button class="fx-try" type="button" data-preset="close">Show me</button></li>
+            <li><p><strong class="lead">Losing the tail.</strong> At 4% trail length you see flashes. Pause and try to tell which way the hole spins.</p><button class="fx-try" type="button" data-preset="short">Show me</button></li>
+            <li><p><strong class="lead">Letting the paths pile up.</strong> At full spin with long trails the inner turns merge into a&nbsp;band. Try to follow one ray around the back.</p><button class="fx-try" type="button" data-preset="crowd">Show me</button></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section" id="how">
+      <h2 class="fx-h">What’s going on</h2>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+          <p>The silver threads trace light. The gold probe traces a&nbsp;falling body. Neither gets a&nbsp;sideways push. Both turn relative to the distant stars. Space has no viscosity and nothing rubs against the probe.</p>
+          <p>What stays zero is the angular momentum around the spin axis, <span class="tex">L</span>. The angle <span class="tex">\phi</span> still changes. To cancel that turn at the release point you’d have to push <em>against</em> the spin.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">How fast does it turn?</h3>
+          <p>Measure the radial coordinate in Schwarzschild radii, <span class="tex">R_s</span>. For a&nbsp;body or ray with <span class="tex">L=0</span>, the Kerr solution gives this angular speed on the equator.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">R_s=\frac{2GM}{c^2},\quad a=\frac{J}{Mc}=\frac{\knob{spin}{\chi}R_s}{2}</div><p>The sign of the spin sets the direction of the turn.</p></div>
+            <div class="fx-eq"><div class="tex-d">\Delta=r^2-R_s r+a^2</div><p>The outermost zero of <span class="tex">\Delta</span> gives the horizon.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">\Omega=\frac{2GJr}{c^2[(r^2+a^2)^2-a^2\Delta]}</div><p><span class="tex">\Omega=d\phi/dt</span> in radians per second. The clock <span class="tex">t</span> keeps time far from the hole.</p></div>
+          </div>
+          <dl class="fx-where">
+            <div><dt class="tex">M,J</dt><dd>The hole’s mass and angular momentum.</dd></div>
+            <div><dt class="tex">G,c</dt><dd>The gravitational constant and the speed of light in a&nbsp;vacuum.</dd></div>
+            <div><dt class="tex">r,a</dt><dd>The Kerr radial coordinate and the spin expressed as a&nbsp;length.</dd></div>
+            <div><dt class="tex">\chi</dt><dd>Spin as a&nbsp;fraction of the maximum for a&nbsp;black hole.</dd></div>
+          </dl>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">\frac{\Omega R_s}{c}=\frac{0.45}{4^3+0.45^2(4+1)}\approx0.00692</div><p>At spin 0.9, <span class="tex">a=0.45R_s</span>. Start at <span class="tex">\knob{start}{r_0}=4R_s</span>. At that instant the rate is <span class="tex">0.00692\,c/R_s</span>.</p></div>
+            <div class="fx-eq"><div class="tex-d">\Omega\approx\frac{2GJ}{c^2r^3}</div><p>Far out, twice as far means an&nbsp;eighth of the rate. From 4 to 8&nbsp;<span class="tex">R_s</span> the exact drop is a&nbsp;factor of 7.903. At the horizon this shortcut gives 1.94 times the true rate at spin&nbsp;0.9.</p></div>
+          </div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Where you can’t stand still</h3>
+          <p>The faint ellipse marks <span class="tex">1R_s</span>. Between it and the horizon, even light aimed against the spin has to turn with the hole. To stay put you’d have to outrun light. You can still escape from this region, the <strong>ergosphere</strong>. It narrows to nothing at the poles.</p>
+          <p>In the <strong>Penrose process</strong>, a&nbsp;body splits there and one piece falls in with negative energy as measured from infinity. The other escapes with extra energy from the hole’s spin, a&nbsp;prediction no one has observed.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">r_+=\frac{R_s}{2}\left(1+\sqrt{1-\knob{spin}{\chi}^2}\right)</div><p>For <span class="tex">|\knob{spin}{\chi}|&gt;1</span> there’s no Kerr horizon. A&nbsp;particular model of an&nbsp;accretion disc gives a&nbsp;maximum spin of about 0.998.</p></div>
+          </div>
+          <p>With no spin the horizon is at <span class="tex">1R_s</span> and the innermost stable circular orbit is at <span class="tex">3R_s</span> either way. At spin 0.9 the horizon moves to <span class="tex">0.718R_s</span>. The two orbits split to <span class="tex">1.160R_s</span> with the spin and <span class="tex">4.359R_s</span> against it. At the limit those three radii approach 0.5, 0.5 and 4.5&nbsp;<span class="tex">R_s</span>. Reverse the spin and the orbital directions swap.</p>
+          <p>The black centre here marks the horizon. The <a href="black-holes.html">shadow</a> a&nbsp;camera sees depends on which light rays escape. Spin makes that shadow lopsided. Seen edge-on from far away at spin 0.9, its midpoint shifts about <span class="tex">1R_s</span> towards the side going against the spin.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What’s been measured on Earth?</h3>
+          <p><strong>Gravity Probe B</strong> measured the drift of gyroscopes due to Earth’s spin. They drifted 37.2 ± 7.2 milliarcseconds a&nbsp;year, against a&nbsp;predicted 39.2. The much larger <strong>geodetic effect</strong> comes from moving through the curvature caused by Earth’s mass. It would remain if Earth stopped spinning.</p>
+          <p>Laser ranging tracks how the orbital plane of <strong>LAGEOS</strong> turns. Frame dragging accounts for about 30.7 milliarcseconds a&nbsp;year for the first satellite. Combining both LAGEOS satellites with LARES gave 0.994 of the predicted effect, with a&nbsp;formal error of ±0.002 and a&nbsp;systematic error of ±0.05.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p>Trace two free falls using the Kerr equations of motion, called geodesic equations. Both stay on the equator, so Carter’s constant <span class="tex">Q=0</span>. Both have <span class="tex">L=0</span>. The probe has the energy of a&nbsp;body falling from rest at infinity. The release radius is where the drawing starts.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">B=r^2+a^2,\quad \Delta=B-r</div><p>Use <span class="tex">R_s=1</span> throughout the calculation, so <span class="tex">a=\knob{spin}{\chi}/2</span>.</p></div>
+            <div class="fx-eq"><div class="tex-d">F_{\rm probe}=rB,\quad F_{\rm light}=B^2-a^2\Delta</div><p>Light and the probe turn at the same rate at a&nbsp;given radius. They spend different amounts of time there.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">\phi(r)-\phi(\knob{start}{r_0})=\int_r^{\knob{start}{r_0}}\frac{a x\,dx}{\Delta(x)\sqrt{F(x)}}</div><p>Add up the turn over 1,024 intervals, shorter near the horizon. Stop at <span class="tex">r_++0.01</span>. The default probe sweeps 203.12° by then.</p></div>
+          </div>
+          <p>The angle grows without bound at the horizon in these coordinates, called Boyer–Lindquist coordinates. To follow a&nbsp;fall across it, switch to ingoing Kerr or Kerr–Schild coordinates.</p>
+          <p>The drawing stretches the last part of the fall with a&nbsp;square root. It moves each head at a&nbsp;steady speed along that curve before tilting the plane. At high spin it cuts the light trails short to keep the inner turns legible. The timing, colour and glow are illustrative.</p>
+          <dl class="fx-where" style="margin-top:0.75rem">
+            <div><dt>Paths</dt><dd>Rotate one light path to draw <span class="tex">\knob{count}{N}</span> threads. Each tail can span <span class="tex">\knob{trail}{T}\%</span> of the drawn path, scaled by 0.75 to 1.23 for variety.</dd></div>
+            <div><dt>Knobs</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="spin">χ spin</button><button class="fx-var" type="button" data-knob="start">r₀ release radius</button><button class="fx-var" type="button" data-knob="count">N threads</button><button class="fx-var" type="button" data-knob="trail">T trail length</button></dd></div>
+          </dl>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fx-section" id="sources">
+      <h2 class="fx-h">Sources</h2>
+      <ol class="fx-refs">
+        <li><a href="https://ar5iv.labs.arxiv.org/html/0706.0622v3" target="_blank" rel="noopener">Visser, The Kerr spacetime</a><span class="fx-src-host">arXiv 0706.0622</span><p>The Kerr metric, stationary limit and coordinates that cross the horizon.</p></li>
+        <li><a href="https://ar5iv.labs.arxiv.org/html/1105.3456" target="_blank" rel="noopener">Everitt et&nbsp;al., Gravity Probe B</a><span class="fx-src-host">Physical Review Letters 2011</span><p>The measured gyroscope drifts and their uncertainties.</p></li>
+        <li><a href="https://ar5iv.labs.arxiv.org/html/1603.09674v1" target="_blank" rel="noopener">Ciufolini et&nbsp;al., A&nbsp;test of general relativity using LARES and LAGEOS</a><span class="fx-src-host">arXiv 1603.09674</span><p>Orbital plane drift and the combined estimate with both errors.</p></li>
+        <li><a href="https://ar5iv.labs.arxiv.org/html/2404.04501v1" target="_blank" rel="noopener">Kopáček and Karas, On innermost stable spherical orbits</a><span class="fx-src-host">arXiv 2404.04501</span><p>The two innermost stable circular orbits on the equator.</p></li>
+        <li><a href="https://ar5iv.labs.arxiv.org/html/1410.8534v1" target="_blank" rel="noopener">Berti, Brito and Cardoso, Ultra-high-energy debris from the collisional Penrose process</a><span class="fx-src-host">arXiv 1410.8534</span><p>Equatorial motion, energy extraction and the disc spin limit.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    Anticipation: absent on purpose, free fall has no windup.
+    Attack and recovery: present, a bright head passes quickly and leaves a long fading tail.
+    Z axis: present, the tilted equatorial plane foreshortens the paths and the near side catches more light.
+    Material change: present, spin bends the light paths and concentrates their glow.
+    Secondary motion: present, fainter rays follow the bright ones at different phases.
+    Falloff: present, the angular speed falls as the inverse cube far out.
+    Size: n/a, light and a point probe have no visible physical size.
+    Alive: present, integrate paths at the current spin and stagger successive releases on a periodic clock.
+    Impact: absent on purpose, the horizon has no solid surface to hit.
+  --> */
+  (() => {
+    const KNOBS = [
+      { id: 'spin', sym: 'χ', label: 'Spin', min: -1, max: 1, step: .01, value: .9, unit: '',
+        does: 'Turn left or right. Zero gives straight spokes.', cause: 'The hole’s angular momentum sets how quickly the paths turn. Space doesn’t rub against them like a fluid.' },
+      { id: 'start', sym: 'r₀', label: 'Release radius', min: 1.25, max: 4, step: .05, value: 4, unit: ' Rₛ',
+        does: 'Move the start of every path in or out.', cause: 'One Rₛ is the horizon radius of a hole of the same mass with no spin.' },
+      { id: 'trail', sym: 'T', label: 'Trail length', min: 4, max: 150, step: 1, value: 78, unit: '%',
+        does: 'Leave more of each ray’s path lit behind it.', cause: 'Like a longer exposure, this changes how much of the turn you see at once.' },
+      { id: 'count', sym: 'N', label: 'Threads', min: 12, max: 168, step: 1, value: 114, unit: '',
+        does: 'Send in more rays from different directions.', cause: 'Each thread traces a separate fall. Their light adds up where the paths overlap.' }
+    ];
+    const PRESETS = {
+      reverse: { good: true, label: 'Reverse spin', knobs: { spin: -.9 } },
+      single: { good: true, label: 'One fall', knobs: {}, probe: true },
+      pair: { good: true, label: 'With and against', knobs: {}, orbits: true },
+      close: { good: false, label: 'Too close', knobs: { start: 1.25 } },
+      short: { good: false, label: 'Short trails', knobs: { trail: 4 } },
+      crowd: { good: false, label: 'Crowded turns', knobs: { spin: 1, count: 168, trail: 150 } }
+    };
+    const byId = id => document.getElementById(id);
+    const demo = byId('demo'), showing = byId('showing'), note = byId('note');
+    const playBtn = byId('play'), effectBtn = byId('effect');
+    const embed = document.documentElement.classList.contains('fx-embed');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const P = {};
+    let playing = !reduced.matches, enabled = true, probeOn = false, orbitsOn = false;
+    let preset = null, waiting = null;
+    const K = Object.fromEntries(KNOBS.map(k => [k.id,k]));
+    for (const k of KNOBS) {
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.dataset.knob = k.id;
+      row.innerHTML = `<span>${k.label} <i class="fx-sym">${k.sym}</i></span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}"><small class="fx-knob-why"><b>${k.does}</b> ${k.cause}</small>`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      k.set = v => {
+        input.value = v;
+        P[k.id] = +input.value;
+        out.textContent = P[k.id] + k.unit;
+      };
+      input.addEventListener('input', () => {
+        clearPreset();
+        k.set(input.value);
+        if (k.id === 'spin') enabled = true;
+        refresh();
+      });
+      k.set(k.value);
+      byId('knobs').append(row);
+    }
+
+    // Canvas 2D can accumulate the paths and soft light directly in one image per frame.
+    const canvas = document.getElementById('cv');
+    const ctx = canvas.getContext('2d', { alpha: false });
+    const TAU = Math.PI * 2, PERIOD = 8;
+    const clamp = x => Math.max(0, Math.min(1, x));
+    const smooth = x => clamp(x) ** 2 * (3 - 2 * clamp(x));
+    const frac = x => x - Math.floor(x);
+    const gap = 0.01;
+    const horizon = spin => (1 + Math.sqrt(1 - spin * spin)) / 2;
+    function orbits(spin) {
+      const s = Math.abs(spin);
+      const z1 = 1 + Math.cbrt(1 - s*s) * (Math.cbrt(1 + s) + Math.cbrt(1 - s));
+      const z2 = Math.sqrt(3*s*s + z1*z1);
+      const d = Math.sqrt(Math.max(0, (3 - z1) * (3 + z1 + 2*z2)));
+      return [(3 + z2 - d) / 2, (3 + z2 + d) / 2];
+    }
+
+    // Distances in Schwarzschild radii. Expand the last part of the plunge.
+    function size(r, h) {
+      const d = Math.max(0, r - h);
+      return 125*h + 109*(Math.sqrt(d+.004) - Math.sqrt(.004)) + 12*d;
+    }
+    function trace(spin, start, ray) {
+      const h = horizon(spin), a = spin / 2, n = 1024;
+      const logRange = Math.log((start - h) / gap);
+      const radii = [size(start, h)], angles = [0], distance = [0];
+      let r = start, phi = 0, length = 0;
+      // Simpson integration in r, with much shorter intervals close to the horizon.
+      function slope(x) {
+        const delta = (x - h)*(x + h - 1), b = x*x + a*a;
+        return a*x / (delta * Math.sqrt(ray ? b*b - a*a*delta : x*b));
+      }
+      for (let i = 1; i <= n; i++) {
+        const next = h + gap * Math.exp(logRange * (1 - i/n));
+        const turn = (r - next) * (slope(r) + 4*slope((r + next)/2) + slope(next)) / 6;
+        phi += turn;
+        const s = size(next, h);
+        length += Math.hypot(s - radii[i-1], turn * (s + radii[i-1]) / 2);
+        distance.push(length);
+        angles.push(phi);
+        radii.push(s);
+        r = next;
+      }
+      // Sample at equal drawing distances so the turn is visible even in the last few pixels.
+      // Cap the visible length of light only. The full probe always reaches h + gap.
+      const visible = ray ? Math.min(length, size(start,h) - size(h,h) + 286) : length;
+      const count = Math.ceil(visible / 2);
+      const x = [], y = [], radius = [];
+      for (let i = 0, j = 1; i <= count; i++) {
+        const u = visible * i / count;
+        while (j < n && distance[j] < u) j++;
+        const k = (u - distance[j-1]) / (distance[j] - distance[j-1]);
+        const s = radii[j-1] + (radii[j] - radii[j-1]) * k;
+        const p = angles[j-1] + (angles[j] - angles[j-1]) * k;
+        x.push(s*Math.cos(p));
+        y.push(-s*Math.sin(p));
+        radius.push(s);
+      }
+      return { x, y, radius, count, phi };
+    }
+
+    const tilt = -0.17, squash = 0.69;
+    let W = 0, H = 0, DPR = 1, clock = 0, probeAge = 0;
+    let paths;
+    function getPaths(spin) {
+      if (!paths || paths.spin !== spin || paths.start !== P.start) {
+        paths = { spin, start: P.start, h: horizon(spin), stable: orbits(spin),
+          ray: trace(spin, P.start, true), body: trace(spin, P.start, false) };
+      }
+      return paths;
+    }
+    // Build the light around the horizon once per viewpoint. Tabulate the radial
+    // falloff, then sample the table in the equatorial plane of each pixel.
+    const co = Math.cos(tilt), si = Math.sin(tilt);
+    let scene, rings, pixels, base, scale, w, hPx, distances, weights;
+    function background(geometry) {
+      w = canvas.width;
+      hPx = canvas.height;
+      scale = Math.min(hPx / 500, w / 800);
+      if (!pixels || pixels.width !== w || pixels.height !== hPx) {
+        pixels = ctx.createImageData(w,hPx);
+        base = new Uint8ClampedArray(w*hPx*4);
+        distances = new Uint16Array(w*hPx);
+        weights = new Float32Array(w*hPx);
+        for (let row=0, j=0; row<hPx; row++) {
+          const y = (row+.5-hPx/2)/scale;
+          for (let col=0; col<w; col++,j++) {
+            const x = (col+.5-w/2)/scale;
+            const u = x*co+y*si, v = (y*co-x*si)/squash;
+            const r = Math.sqrt(u*u+v*v);
+            distances[j] = Math.min(3999,Math.round(r*8));
+            const side = .5+.35*(v-u)/(r+.001);
+            weights[j] = side*side*side*side*side*side;
+          }
+        }
+      }
+      const {h,stable} = geometry;
+      const rim = size(h,h), outer = size(1,h);
+      const pro = size(stable[0],h), retro = size(stable[1],h);
+      const radial = [];
+      const line = d => smooth(1-Math.abs(d)*scale*.55);
+      for (let j=0;j<4000;j++) {
+        const r = j/8, d = Math.max(0,r-rim);
+        const light = 161/(1+d*.24) + 30*Math.exp(-d/75);
+        const edge = line(r-outer)*44;
+        const a = orbitsOn ? 181*line(r-pro) : 0;
+        const b = orbitsOn && pro !== retro ? 154*line(r-retro) : 0;
+        const amber = 155*Math.exp(-d/32);
+        const mask = smooth(.5+(r-rim)*scale*.7);
+        radial.push([mask*(5+light*.67 + edge*.67+a + b*.62),
+                     mask*(5+light*.57 + edge*.62+a*.64 + b*.65),
+                     mask*(11+light + edge+a*.24 + b),mask*amber]);
+      }
+      for (let j=0, k=0; j<distances.length; j++) {
+        const t = radial[distances[j]];
+        const gold = t[3]*weights[j];
+        base[k++] = t[0]+gold;
+        base[k++] = t[1]+gold*.34;
+        base[k++] = t[2]-gold*.21;
+        base[k++] = 255;
+      }
+      rings = orbitsOn;
+      scene = geometry;
+    }
+    function stamp(x,y,r,red,green,blue) {
+      const data = pixels.data, f = 1/(r*r);
+      const left = Math.max(0,Math.ceil(x-r)), right = Math.min(w-1,Math.floor(x+r));
+      const bottom = Math.min(hPx-1,Math.floor(y+r));
+      for (let j=Math.max(0,Math.ceil(y-r)); j<=bottom; j++) {
+        const v = 1-(j-y)*(j-y)*f;
+        for (let i=left,k=(j*w+left)*4;i<=right;i++,k+=4) {
+          const a = v - (i-x)*(i-x)*f;
+          if (a<=0) continue;
+          const m = a*a*a;
+          data[k] += red*m;
+          data[k+1] += green*m;
+          data[k+2] += blue*m;
+        }
+      }
+    }
+    function thread(path, angle, progress, tail, power, width, probe) {
+      const {count, x, y, radius} = path;
+      const head = progress * count;
+      const end = Math.min(count, head), from = Math.max(0, head - tail);
+      if (end <= from || power <= 0) return;
+      const c = Math.cos(angle), s = Math.sin(angle);
+      const xx = scale*(co*c-si*s*squash), xy = scale*(-co*s-si*c*squash);
+      const yx = scale*(si*c+co*s*squash), yy = scale*(-si*s+co*c*squash);
+      const rim = size(paths.h,paths.h);
+      const step = .48/scale;
+
+      const brightness = power*width*.39*Math.sqrt(scale);
+      // Anchor samples to the path. Moving the grid with the head makes the tail shimmer.
+      const last = Math.floor(end/step);
+      for (let n = last; n*step>=from; n--) {
+        const t = n*step;
+        const i = Math.min(count-1,Math.floor(t)), k = t-i;
+        const u = x[i]+(x[i+1]-x[i])*k, v = y[i]+(y[i+1]-y[i])*k;
+        const px = w*.5+xx*u+xy*v, py = hPx*.5+yx*u+yy*v;
+        const d = radius[i] + k*(radius[i+1]-radius[i]) - rim;
+        const age = (head-t) / tail;
+        const hot = smooth((36-d)/29);
+        const sharp = (1-age)**2;
+        const fade = .48 + .52*smooth((d-4)/46);
+        const near = 1 + .18*(s*u+c*v)/radius[i];
+        const intensity = probe ? .88 : fade*smooth(t/count*5)*(.14+.86*sharp)*smooth(6*(1-age));
+        if (n===last && head<=count) {
+          const a = power * near * (probe ? 1 : fade) * smooth(progress*8) * smooth((1-progress)*16);
+          const warm = probe || hot>.5;
+          const j = Math.min(count-1, Math.floor(end));
+          const aX = x[j]+(x[j+1]-x[j])*(end-j), aY = y[j]+(y[j+1]-y[j])*(end-j);
+          const hx = w*.5+xx*aX+xy*aY, hy = hPx*.5+yx*aX+yy*aY;
+          stamp(hx,hy,scale*16,a*(warm?74:33),a*27,a*(warm?9:86));
+          stamp(hx,hy,scale*(probe?9:4.6),a*255,a*239,a*255);
+        }
+        const l = brightness * intensity * near * Math.min(1,(head-t)/step);
+        if (l < .003) continue;
+        const f = sharp*sharp;
+        const red = probe ? 255 : 140 + 103*f + hot*(113-103*f);
+        const green = probe ? 175 : 135 + 102*f - hot*(29+43*f);
+        const blue = probe ? 75 : 255 - hot*(178-54*f);
+        if (px<0 || px>=w-1 || py<0 || py>=hPx-1) continue;
+        // Share each sample between its four nearest pixels to keep thin lines steady.
+        const ix = px|0, iy = py|0;
+        const dx = px-ix, dy = py-iy;
+        const data = pixels.data;
+        const j = (ix+iy*w)*4;
+        const lr = l*red, lg = l*green, lb = l*blue;
+        let m = (1-dx)*(1-dy);
+        data[j]+=lr*m; data[j+1]+=lg*m; data[j+2]+=lb*m;
+        m = dx*(1-dy);
+        data[j+4]+=lr*m; data[j+5]+=lg*m; data[j+6]+=lb*m;
+        const row = j+w*4;
+        m = (1-dx)*dy;
+        data[row]+=lr*m; data[row+1]+=lg*m; data[row+2]+=lb*m;
+        m = dx*dy;
+        data[row+4]+=lr*m; data[row+5]+=lg*m; data[row+6]+=lb*m;
+        if (n%4===0) stamp(px,py,4.9,lr*.42,lg*.39,lb*.59);
+      }
+    }
+    function draw() {
+      if (!W || !H) return;
+      const spin = enabled ? P.spin : 0;
+      const {ray,body} = getPaths(spin);
+      if (scene!==paths || rings!==orbitsOn || w!==canvas.width || hPx!==canvas.height) background(paths);
+      pixels.data.set(base);
+      const phase = (clock % PERIOD) / PERIOD;
+      const dim = probeOn ? .25 : orbitsOn ? .45 : 1;
+      const density = Math.min(1, 130/P.count);
+      for (let i = 0; i < P.count; i++) {
+        const seed = frac(Math.sin((i+1)*137.7)*4383.923);
+        const bright = frac(Math.sin((i+4)*74.3)*7247.21);
+        const cycles = 2 + Math.floor(3*seed);
+        // Each release keeps one direction. Change it only after the light has faded.
+        const birth = phase*cycles + i*.173341 + seed*.87;
+        const u = frac(birth);
+        const pass = Math.floor(birth) % cycles;
+        const angle = TAU * frac(i*.381966 + seed*.013 + .023*Math.sin(21*i+pass*7));
+        const tail = P.trail * .01 * ray.count * (.75+.48*bright);
+        const head = u*(1 + .52*tail/ray.count);
+        const power = dim * density * (.19 + .88*bright*bright) * (1-smooth((u-.82)/.18));
+        thread(ray,angle,head,tail,power,1.01+1.18*bright,false);
+      }
+      if (probeOn) {
+        const t = frac(probeAge / 4);
+        thread(body,3.28,Math.min(1,t/.8),body.count,1-smooth((t-.89)/.11),3.3,true);
+      }
+      ctx.putImageData(pixels,0,0);
+    }
+    function controls() {
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed', String(playing));
+      effectBtn.textContent = enabled ? 'Effect on' : 'Effect off';
+      effectBtn.setAttribute('aria-pressed', String(enabled));
+      byId('probe').setAttribute('aria-pressed', String(probeOn));
+      byId('orbits').setAttribute('aria-pressed', String(orbitsOn));
+      const spin = enabled ? P.spin : 0;
+      canvas.setAttribute('aria-valuenow', String(spin));
+      const {body, stable, h} = getPaths(spin);
+      const readout = [];
+      if (probeOn) readout.push('Total sweep ' + (body.phi * 360 / TAU).toFixed(2) + '°');
+      if (orbitsOn) {
+        if (!probeOn) readout.push('Horizon ' + h.toFixed(3) + ' Rₛ');
+        readout.push(spin ? 'With ' + stable[0].toFixed(3) + ' · Against ' + stable[1].toFixed(3) + ' Rₛ' : 'Both orbits 3 Rₛ');
+      }
+      note.textContent = readout.join(' · ') || 'Drag sideways or use the arrow keys. Spin ' + spin.toFixed(2);
+    }
+    function refresh() {
+      controls();
+      if (!raf) draw();
+    }
+    function clearPreset() {
+      if (waiting) {
+        waiting.disconnect();
+        waiting = null;
+        sync();
+      }
+      preset = null;
+      showing.textContent = '';
+      showing.className = 'fx-showing';
+      document.querySelectorAll('.fx-try[aria-pressed="true"]').forEach(b => b.setAttribute('aria-pressed','false'));
+    }
+    function reset() {
+      clearPreset();
+      for (const k of KNOBS) k.set(k.value);
+      enabled = true;
+      probeOn = orbitsOn = false;
+      clock = probeAge = 0;
+    }
+    document.querySelectorAll('.fx-try').forEach(btn => btn.addEventListener('click', () => {
+      const id = btn.dataset.preset, pr = PRESETS[id], active = preset === id;
+      reset();
+      if (!active) {
+        preset = id;
+        for (const [key,v] of Object.entries(pr.knobs)) K[key].set(v);
+        probeOn = !!pr.probe;
+        orbitsOn = !!pr.orbits;
+        playing = !reduced.matches;
+        probeAge = playing ? 0 : 3.25;
+        btn.setAttribute('aria-pressed','true');
+        showing.textContent = pr.label;
+        showing.className = 'fx-showing is-on ' + (pr.good ? 'is-good' : 'is-bad');
+        const threshold = .96 * Math.min(1, innerHeight / demo.getBoundingClientRect().height);
+        waiting = new IntersectionObserver(([entry], observer) => {
+          if (observer !== waiting || entry.intersectionRatio < threshold) return;
+          observer.disconnect();
+          waiting = null;
+          sync();
+        }, {threshold});
+        waiting.observe(demo);
+      }
+      sync();
+      draw();
+      window.fxReveal?.(demo);
+    }));
+    byId('reset').onclick = () => { reset(); refresh(); };
+    effectBtn.onclick = () => { clearPreset(); enabled = !enabled; refresh(); };
+    byId('probe').onclick = () => {
+      clearPreset();
+      probeOn = !probeOn;
+      probeAge = playing ? 0 : 3.25;
+      refresh();
+    };
+    byId('orbits').onclick = () => { clearPreset(); orbitsOn = !orbitsOn; refresh(); };
+
+    function turn(value) {
+      clearPreset();
+      enabled = true;
+      K.spin.set(Math.round(value * 100) / 100);
+      refresh();
+    }
+    function steer(e) {
+      const r = canvas.getBoundingClientRect();
+      turn(2 * (e.clientX - r.left) / r.width - 1);
+    }
+    canvas.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0) return;
+      canvas.setPointerCapture(e.pointerId);
+      steer(e);
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (canvas.hasPointerCapture(e.pointerId)) steer(e);
+    });
+    canvas.addEventListener('keydown', e => {
+      const spin = enabled ? P.spin : 0;
+      const step = e.shiftKey ? .1 : .01;
+      const keys = {ArrowRight: spin+step, ArrowUp: spin+step, ArrowLeft: spin-step,
+        ArrowDown: spin-step, Home: -1, End: 1, '0': 0};
+      if (!Object.hasOwn(keys,e.key)) return;
+      e.preventDefault();
+      turn(keys[e.key]);
+    });
+
+    const ratio = () => Math.min(2, window.devicePixelRatio || 1);
+    function resize() {
+      const r = demo.getBoundingClientRect();
+      W = r.width; H = r.height;
+      if (!W || !H) return;
+      DPR = ratio();
+      // Keep the cost of updating the light buffer bounded on large screens.
+      const density = Math.min(DPR, 640/H, 1024/W);
+      const width = Math.max(1, Math.round(W*density)), height = Math.max(1, Math.round(H*density));
+      if (canvas.width === width && canvas.height === height && pixels) return;
+      canvas.width = width;
+      canvas.height = height;
+      draw();
+    }
+    let raf = 0, last = 0;
+    function frame(now) {
+      const dt = Math.min(.05, Math.max(0,(now-last)/1000));
+      last = now;
+      clock = (clock+dt) % PERIOD;
+      if (probeOn) probeAge = (probeAge+dt) % 4;
+      if (DPR !== ratio()) resize();
+      else draw();
+      raf = requestAnimationFrame(frame);
+    }
+    function sync() {
+      controls();
+      cancelAnimationFrame(raf);
+      raf = 0;
+      if (playing && !document.hidden && !waiting) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    }
+    playBtn.onclick = () => { playing = !playing; sync(); };
+    document.addEventListener('visibilitychange',sync);
+    reduced.addEventListener('change', () => {
+      if (reduced.matches) { playing = false; sync(); }
+    });
+    if (embed) window.addEventListener('message', e => {
+      if (e.source !== parent) return;
+      if (e.data?.fx === 'pause') playing = false;
+      else if (e.data?.fx === 'play') playing = !reduced.matches;
+      else return;
+      sync();
+    });
+    new ResizeObserver(resize).observe(demo);
+    resize();
+    sync();
+  })();
+  </script>
+</body>
+
+</html>

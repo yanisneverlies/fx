@@ -1,0 +1,625 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Gravity assist – fx – Yanis</title>
+  <meta name="description" content="Swing past a moving planet with the engine off. Aim behind it to gain speed or in front to slow down, then ride with the planet to see why." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
+  <style>
+    #cv { cursor: ew-resize; touch-action: none; outline-offset: -4px; }
+    .speeds { width: 100%; margin-top: 0.875rem; text-align: right; font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+    .speeds th { color: var(--muted); font-weight: 400; }
+    .speeds th:first-child { text-align: left; }
+    .speeds td { width: 19%; padding-top: 0.2rem; color: var(--soft); }
+    .speeds tr.current > * { color: var(--text); font-weight: 500; }
+    .sums { margin: 1rem 0; padding: 0.75rem; background: #090e17; border-radius: 10px; }
+    #arrows { display: block; width: 100%; height: 140px; }
+    .sums figcaption { display: flex; justify-content: center; gap: 0.25rem 1rem; flex-wrap: wrap; font-size: 0.75rem; color: #ffcc89; }
+    .sums span:first-child { color: #fff; }
+    .sums span:last-child { color: #8edfff; }
+    #how .fx-where + p, #how p + .fx-where { margin-top: 0.75rem; }
+  </style>
+</head>
+
+<body>
+  <main class="fx-shell fx-page">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 57 · Gravitation</p>
+    <h1 class="fx-title">Gravity assist</h1>
+    <p class="fx-def">A&nbsp;spacecraft swings past a&nbsp;moving planet with its engine off. Seen from the Sun, it leaves faster if it passes behind the planet, slower if it passes in&nbsp;front.</p>
+
+    <div class="fx-demo" id="demo">
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <canvas id="cv" tabindex="0" role="group" aria-label="Aim a flyby. Left for behind, right for in front. Up for a wider pass, down for a closer one."></canvas>
+      <p class="fx-demo-note">Drag or use arrows. Left passes behind, right in front.</p>
+    </div>
+
+    <table class="speeds" aria-label="Speed in planet radii per second">
+      <thead><tr><th>Speed (R/s)</th><th>Far in</th><th>Now</th><th>Far out</th></tr></thead>
+      <tbody>
+        <tr><th>From the Sun</th><td id="si"></td><td id="sn"></td><td id="so"></td></tr>
+        <tr><th>From the planet</th><td id="pi"></td><td id="pn"></td><td id="po"></td></tr>
+      </tbody>
+    </table>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="ride" aria-pressed="false">Ride with planet</button>
+      <button class="fx-button" type="button" id="behind" aria-pressed="true">Behind</button>
+      <button class="fx-button" type="button" id="front" aria-pressed="false">In front</button>
+      <button class="fx-button" type="button" id="effect" aria-pressed="true">Assist on</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section" id="cooking">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Let the planet pull you along.</strong> It’s moving down and right. Slip past its upper left edge. The short blue trail turns gold and stays long on the way&nbsp;out.</p><button class="fx-try" type="button" data-preset="gain">Show me</button></li>
+            <li><p><strong class="lead">Use the other side to brake.</strong> Cross in front and the pull works against the planet’s motion. Watch the Sun reading go from 1.80 to&nbsp;0.62.</p><button class="fx-try" type="button" data-preset="brake">Show me</button></li>
+            <li><p><strong class="lead">Ride along for one pass.</strong> Compare the two arms of the bend at equal distances from the planet. The craft moves just as fast on each&nbsp;arm.</p><button class="fx-try" type="button" data-preset="ride">Show me</button></li>
+          </ol>
+        </div>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Expecting a&nbsp;boost from a&nbsp;fixed planet.</strong> Set planet speed to zero. You still get the whole turn. Both speed readings end where they&nbsp;started.</p><button class="fx-try" type="button" data-preset="fixed">Show me</button></li>
+            <li><p><strong class="lead">Flying too fast and too wide.</strong> At 2.5&nbsp;radii per second and 2.8&nbsp;radii out, the turn shrinks to 26°. You barely see the change in&nbsp;heading.</p><button class="fx-try" type="button" data-preset="wide">Show me</button></li>
+            <li><p><strong class="lead">Counting the peak as your gain.</strong> Watch <strong>Now</strong> on a&nbsp;close pass. The craft gives back the speed it picked up falling in. Compare the two far columns instead.</p><button class="fx-try" type="button" data-preset="peak">Show me</button></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section" id="how">
+      <h2 class="fx-h">What’s going on</h2>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+          <p>Imagine standing on the planet. The craft falls in, swings round and climbs back out. Far away it has its old speed back, but now it’s going a&nbsp;different way.</p>
+          <p>From the Sun you see one more motion. The planet carries the whole bend along with it. Pass behind and the craft leaves travelling more nearly with the planet. Pass in front and it leaves travelling more nearly against&nbsp;it.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Add the arrows</h3>
+          <p>Start with the planet’s velocity. From its tip, draw the craft’s velocity relative to the planet. The arrow from start to finish gives the velocity from the Sun. Its length tells you the&nbsp;speed.</p>
+          <figure class="sums">
+            <canvas id="arrows" role="img" aria-label="Incoming and outgoing velocity sums"></canvas>
+            <figcaption><span>Planet</span><span>Craft relative to planet</span><span>Sum</span></figcaption>
+          </figure>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">\mathbf v_{\rm in}=\knob{speed}{\mathbf U}+\mathbf u_{\rm in}</div><p>Far in. The two arrows partly cancel on the way to a&nbsp;pass behind.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">\mathbf v_{\rm out}=\knob{speed}{\mathbf U}+\mathbf u_{\rm out}</div><p>Far out. The second arrow has turned. Try <strong>In front</strong> to swap the lengths of the two sums.</p></div>
+          </div>
+          <dl class="fx-where">
+            <div><dt class="tex">\knob{speed}{U}</dt><dd>The planet’s speed around the Sun. Set it to zero and the sums have equal length.</dd></div>
+            <div><dt class="tex">\knob{arrival}{v_\infty}</dt><dd>The length of either <span class="tex">\mathbf u</span> arrow, measured far enough away that the planet’s pull has died away. This is the hyperbolic excess speed.</dd></div>
+          </dl>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">How far does gravity turn you?</h3>
+          <p>With just the planet pulling, the open curve is a&nbsp;hyperbola. A&nbsp;closer pass gives a&nbsp;stronger pull. A&nbsp;slower arrival gives it longer to&nbsp;act.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">e=1+\frac{\knob{distance}{r_p}\,\knob{arrival}{v_\infty}^2}{\mu}</div><p>Measure closest approach from the centre. The closer the eccentricity <span class="tex">e</span> gets to 1, the tighter the turn.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">\delta=2\arcsin(1/e)</div><p>The angle between the two planet-relative velocity arrows.</p></div>
+          </div>
+          <dl class="fx-where">
+            <div><dt class="tex">\mu</dt><dd>The gravitational constant times the planet’s mass. For Jupiter, 126,687,000&nbsp;km³/s².</dd></div>
+            <div><dt>Knobs</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="speed">U planet speed</button><button class="fx-var" type="button" data-knob="arrival">v∞ arrival</button><button class="fx-var" type="button" data-knob="distance">rₚ closest approach</button></dd></div>
+          </dl>
+          <p><strong>Voyager&nbsp;2 at Jupiter, 9&nbsp;July 1979.</strong> NASA’s reconstructed path gives <span class="tex">a=-2{,}184{,}140</span>&nbsp;km and <span class="tex">e=1.330279</span>. Using the size of that hyperbola, <span class="tex">|a|</span>, gives these estimates.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">r_p=|a|(e-1)</div><p>721,376&nbsp;km from Jupiter’s centre.</p></div>
+            <div class="fx-eq"><div class="tex-d">v_\infty=\sqrt{\mu/|a|}</div><p>7.616&nbsp;km/s on both sides.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">2\arcsin(1/1.330279)</div><p>A&nbsp;turn of <strong>97.48°</strong>.</p></div>
+          </div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">How much speed can you keep?</h3>
+          <p>Lay the two equal arrows tail to tail. The distance between their tips is the change in velocity. The gain in speed can’t exceed that distance. Some of the change usually goes into steering.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">|\Delta\mathbf v|=2\knob{arrival}{v_\infty}\sin(\delta/2)</div><p>For this turn, at most 11.45&nbsp;km/s. To keep it all, the change must point straight along the craft’s motion from the Sun. That takes <span class="tex">U\ge v_\infty</span>.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">|\mathbf v_{\rm out}|-|\mathbf v_{\rm in}|\le 2\knob{speed}{U}</div><p>For any pass, adding the planet’s arrow can shorten one speed by at most <span class="tex">U</span> and lengthen the other by at most <span class="tex">U</span>.</p></div>
+          </div>
+          <p>Jupiter averages 13.06&nbsp;km/s, so the overall ceiling is 26.12&nbsp;km/s. With Voyager’s bend, one possible aim takes you from 6.33 to 17.78&nbsp;km/s. Those are calculated speeds for that aim, not Voyager’s logged speeds.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Who pays?</h3>
+          <p>The craft pulls back. When it gains orbital energy the planet loses the same amount. Divide the craft’s momentum change by Jupiter’s mass to see how little Jupiter’s velocity changes.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq is-long"><div class="tex-d">\frac{721.9}{1.89813\times10^{27}}\times11.45\approx4.35\times10^{-24}</div><p>Both masses in kg. The result is in km/s, ignoring the Sun during the turn.</p></div>
+          </div>
+          <p>On a&nbsp;powered flyby the craft can burn propellant to accelerate at closest approach, where it moves fastest. A&nbsp;forward burn adds <span class="tex">v\,\Delta v+(\Delta v)^2/2</span> of energy per kilogram, so the same burn buys more energy at higher speed (the Oberth effect).</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p>For a&nbsp;first estimate, join a&nbsp;path around the Sun to one around the planet and back again. This approximation is called <strong>patched conics</strong>. The planet’s sphere of influence marks where you switch models. Gravity has no such sharp edge.</p>
+          <p>The demo solves just the middle arc for an&nbsp;invented planet. Distances are in planet radii (R), <span class="tex">\mu=5</span>&nbsp;R³/s² and the planet coasts at constant velocity. <strong>Assist off</strong> holds it still. <strong>Ride with planet</strong> changes only your view.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">A=\mu/\knob{arrival}{v_\infty}^2,\quad e\sinh H-H=t\knob{arrival}{v_\infty}/A</div><p>Count time from closest approach. Solve for the point on the curve, <span class="tex">H</span>, with seven Newton steps.</p></div>
+            <div class="fx-eq is-long"><div class="tex-d">(x,y)=A\big(\pm(\cosh H-e),\,-\sqrt{e^2-1}\sinh H\big)</div><p>Plus passes behind. Differentiate for velocity. Add <span class="tex">Ut</span> to <span class="tex">x</span> and <span class="tex">U</span> to the horizontal velocity for the Sun view.</p></div>
+          </div>
+          <p>The camera tilts the plane and pans back between passes. The far columns give speeds far beyond the picture, where the pull has died away. The glow on the rim is for contrast. The trail keeps more of the recent path and turns gold as speed rises in your view.</p>
+          <p><strong>If you step the orbit instead,</strong> use velocity Verlet. Take a&nbsp;small fixed step, about <span class="tex">r_p/(100\,v_p)</span> with <span class="tex">v_p</span> the speed at closest approach. Update velocity for half a&nbsp;step, move, then finish with the new pull.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq is-code"><pre>pull(x) = -μ x / |x|³
+v += pull(x) * h/2
+x += v * h
+v += pull(x) * h/2</pre></div>
+          </div>
+          <p>Stop on the way out at the starting distance and compare speeds. Halve the step and check again. Cap the step count in case the craft never gets&nbsp;there.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fx-section" id="sources">
+      <h2 class="fx-h">Sources</h2>
+      <ol class="fx-refs">
+        <li><a href="https://science.nasa.gov/learn/basics-of-space-flight/chapter4-1/" target="_blank" rel="noopener">Chapter 4 · Trajectories</a><span class="fx-src-host">NASA</span><p>The two views, where to pass and how the planet pays for the gain.</p></li>
+        <li><a href="https://science.nasa.gov/mission/voyager/planetary-voyage/" target="_blank" rel="noopener">Planetary Voyage</a><span class="fx-src-host">NASA</span><p>Voyager&nbsp;2’s reconstructed path around Jupiter.</p></li>
+        <li><a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/jupiterfact.html" target="_blank" rel="noopener">Jupiter Fact Sheet</a><span class="fx-src-host">NASA, David R. Williams</span><p>Jupiter’s gravity, mass and mean orbital speed.</p></li>
+        <li><a href="https://science.nasa.gov/mission/voyager/voyager-2/" target="_blank" rel="noopener">Voyager 2</a><span class="fx-src-host">NASA</span><p>Spacecraft mass and the Jupiter encounter date.</p></li>
+        <li><a href="https://arxiv.org/abs/2005.13059" target="_blank" rel="noopener">On the local and global properties of the gravitational spheres of influence</a><span class="fx-src-host">Souami et al., 2020</span><p>Where to switch between two approximate orbits.</p></li>
+        <li><a href="https://ntrs.nasa.gov/api/citations/20100033146/downloads/20100033146.pdf" target="_blank" rel="noopener">Using the Two-Burn Escape Maneuver for Fast Transfers in the Solar System and Beyond</a><span class="fx-src-host">Adams and Richardson, NASA, 2010</span><p>A&nbsp;short engine burn at closest approach.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    Anticipation: absent on purpose, there is no thrust before the turn.
+    Attack and recovery: present, the turn is quick and its luminous wake drains away slowly.
+    Z axis: present, the flight plane tilts and the near side of the pass comes into the light.
+    Material change: present, passing light spills onto the planet's limb.
+    Secondary motion: present, flecks of the wake scatter briefly off the flight path.
+    Falloff: present, inverse-square gravity and a reflection that fades with height.
+    Size: present, the massive planet's recoil is negligible, only the craft turns.
+    Alive: present, solve the orbit at the current time and aim, with periodic light fluctuations.
+    Impact: absent on purpose, the craft is in free fall throughout.
+  --> */
+  (() => {
+    // Canvas 2D keeps the shaded sphere in a sprite and only draws curves and light each frame.
+    const KNOBS = [
+      { id: 'speed', sym: 'U', label: 'Planet speed', min: 0, max: 1.6, step: 0.05, value: 0.9, unit: ' R/s',
+        does: 'Sets how fast the planet moves past the Sun.', cause: 'At zero the craft still turns, but it keeps no extra speed.' },
+      { id: 'arrival', sym: 'v∞', label: 'Arrival speed', min: 0.6, max: 2.5, step: 0.05, value: 1, unit: ' R/s',
+        does: 'Sets the speed far from the planet, relative to it.', cause: 'Come in faster and gravity has less time to turn you.' },
+      { id: 'distance', sym: 'rₚ', label: 'Closest approach', min: 1.1, max: 3.5, step: 0.05, value: 1.3, unit: ' R',
+        does: 'Measures from the centre in planet radii.', cause: 'At 1.1 R the craft clears the surface by a tenth of a radius. Move out for a gentler bend.' }
+    ];
+    const PRESETS = {
+      gain:  { good: true, label: 'Pass behind', knobs: {} },
+      brake: { good: true, label: 'Brake in front', knobs: {}, front: true },
+      ride:  { good: true, label: 'Equal speeds', knobs: {}, ride: true },
+      fixed: { good: false, label: 'Stationary planet', knobs: { speed: 0 } },
+      wide:  { good: false, label: 'Shallow turn', knobs: { arrival: 2.5, distance: 2.8 } },
+      peak:  { good: false, label: 'Temporary speed', knobs: { distance: 1.1, arrival: 0.65 } }
+    };
+    const $ = id => document.getElementById(id);
+    const demo = $('demo'), canvas = $('cv'), ctx = canvas.getContext('2d', {alpha:false});
+    const embed = document.documentElement.classList.contains('fx-embed');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const clamp = x => Math.max(0, Math.min(1, x));
+    const smooth = x => { x = clamp(x); return x*x*(3-2*x); };
+    const tau = 2*Math.PI, mu = 5, period = 9.9, pass = period/2;
+    const P = {};
+    let playing = !reduced.matches, enabled = true, ride = false, front = false;
+    let W = 0, H = 0, DPR = 1, clock = pass/2 + (playing ? -0.86 : 0.48);
+    let view = 0, preset = null, waiting = false, manual = false;
+    const planetSpeed = () => enabled ? P.speed : 0;
+
+    // Exact two-body state, before the view transform. Side +1 puts periapsis at negative x.
+    function orbit(t, side, v = P.arrival, r = P.distance) {
+      const a = mu/(v*v), e = 1 + r/a, b = Math.sqrt(e*e-1);
+      let h = Math.asinh(t*v/r);
+      for (let i=0; i<7; i++) h -= (e*Math.sinh(h)-h-t*v/a)/(e*Math.cosh(h)-1);
+      const c = Math.cosh(h), s = Math.sinh(h), f = v/(e*c-1);
+      return { x: side*a*(c-e), y: -a*b*s, vx: side*f*s, vy: -b*f*c };
+    }
+    function far(side) {
+      const v = P.arrival, u = planetSpeed(), x = side*v/(1 + P.distance*v*v/mu);
+      const y = -Math.sqrt(v*v-x*x);
+      return [-x,x].map(dx => ({u, x: u+dx, y, speed: Math.hypot(u+dx,y)}));
+    }
+
+    // Both triangles use the same scale. No projection or camera motion in this drawing.
+    function diagram() {
+      if (embed) return;
+      const el = $('arrows'), g = el.getContext('2d'), width = el.clientWidth;
+      if (!width) return;
+      el.width = Math.round(width*DPR); el.height = Math.round(140*DPR);
+      g.scale(DPR,DPR);
+      const sums = far(front ? -1 : 1);
+      const scale = Math.min((width/2-24)/Math.max(sums[0].x,sums[1].x), 84/-sums[0].y, 96);
+      function arrow(x,y,dx,dy,colour) {
+        const len = Math.hypot(dx,dy);
+        if (!len) return;
+        g.save(); g.translate(x,y); g.rotate(Math.atan2(dy,dx));
+        const a = Math.min(7,len*0.36);
+        g.fillStyle = colour;
+        g.beginPath(); g.moveTo(0,-1); g.lineTo(len-a,-1);
+        g.lineTo(len-a,-a*0.5); g.lineTo(len,0); g.lineTo(len-a,a*0.5);
+        g.lineTo(len-a,1); g.lineTo(0,1); g.fill(); g.restore();
+      }
+      sums.forEach(({u,x,y,speed},i) => {
+        const mid = width*(0.25+0.5*i);
+        const left = mid - scale*(Math.min(0,x)+Math.max(u,x))/2;
+        const base = 76-y*scale/2;
+        g.font = '12px Inter,system-ui,sans-serif'; g.textAlign = 'center'; g.fillStyle = '#d4deec';
+        g.fillText((i ? 'Out  ' : 'In  ') + speed.toFixed(2),mid,15);
+        arrow(left,base,u*scale,0,'#fff');
+        arrow(left+u*scale,base,(x-u)*scale,y*scale,'#ffcc89');
+        if (u) arrow(left,base,x*scale,y*scale,'#8edfff');
+      });
+      el.setAttribute('aria-label','From the Sun, ' + sums[0].speed.toFixed(2) + ' in and ' +
+        sums[1].speed.toFixed(2) + ' out. The planet-relative arrows both have length ' + P.arrival + '.');
+    }
+
+    // A stable noise field for the atmosphere and stars.
+    let seed = 57;
+    function random() {
+      seed = Math.imul(seed,1664525) + 1013904223 | 0;
+      return (seed >>> 0) / 4294967296;
+    }
+    const values = Float32Array.from({length:4096}, () => random()-0.5);
+    function noise(x,y) {
+      const i = Math.floor(x), j = Math.floor(y), k = i + 64*j;
+      const f = smooth(x-i), g = smooth(y-j);
+      return (values[k&4095]*(1-f)+values[(k+1)&4095]*f)*(1-g) +
+        (values[(k+64)&4095]*(1-f)+values[(k+65)&4095]*f)*g;
+    }
+    function sphere(n) {
+      const tile = document.createElement('canvas');
+      tile.width = tile.height = n;
+      const g = tile.getContext('2d'), im = g.createImageData(n,n), data = im.data;
+      const R = n/2.4;
+      for (let j=0; j<n; j++) for (let i=0; i<n; i++) {
+        const x = (i+0.5-n/2)/R, y = (j+0.5-n/2)/R, r = Math.sqrt(x*x+y*y);
+        if (r >= 1.19) continue;
+        const z = Math.sqrt(Math.max(0,1-r*r));
+        const sun = 0.52*x-0.85*y;
+        const grazing = clamp(0.53+0.47*sun);
+        const light = smooth((sun-0.69*z+0.28)/1.18);
+        let cloud = 0;
+        if (r<1) {
+          // Latitude on the tilted sphere. Shear the cloud field along the prevailing wind.
+          const u = 0.94*x-0.34*y, v = 0.31*x+0.87*y+0.38*z;
+          const curl = noise(5*u,8*v) + 0.36*noise(13*u,19*v);
+          const lat = v+0.065*curl+0.018*noise(37*u,36*v);
+          cloud = 0.46*noise(2*u,14*lat) + 0.35*noise(7*u+curl,39*lat)
+            + 0.23*noise(19*u,85*lat) + 0.2*noise(70*u,180*lat) + 0.06*(random()-0.5);
+        }
+        const day = light*(0.88+cloud);
+        const rim = grazing*grazing*Math.exp(-Math.abs(r-1)*86);
+        const air = grazing**3*Math.exp(-Math.abs(r-1)*17);
+        const night = Math.exp(-Math.abs(r-1)*14);
+        const k = 4*(j*n+i);
+        const body = smooth((1-r)*R+0.5);
+        data[k]   = 3 + 32*day + 49*day**3 + 47*air + 158*rim + 3*night;
+        data[k+1] = 6 + 91*day + 51*day**3 + 98*air + 162*rim + 7*night;
+        data[k+2] = 14 + 164*day + 48*day**3 + 122*air + 152*rim + 20*night;
+        data[k+3] = 255*Math.max(body, (1-smooth((r-1)/0.19))*Math.exp(-Math.max(0,r-1)*18));
+      }
+      g.putImageData(im,0,0);
+      return tile;
+    }
+    const planet = sphere(embed ? 256 : 512);
+    const stars = Array.from({length:235}, () => [random(),random(),random(),tau*random()]);
+    const blue = [62,147,255], white = [255,251,240];
+    const tint = h => [Math.round(64+191*h), Math.round(162+21*h), Math.round(255-172*h)];
+    const colour = (rgb,a) => 'rgba('+rgb+','+clamp(a)+')';
+    // Reuse small, transparent falloff kernels for the many overlapping wake samples.
+    const lights = Array.from({length:17},(_,i) => {
+      const tile = document.createElement('canvas');
+      tile.width = tile.height = 64;
+      const g = tile.getContext('2d'), ramp = g.createRadialGradient(32,32,0,32,32,31);
+      for (let j=0;j<=16;j++) ramp.addColorStop(j/16,colour(tint(i/16),(1-j/16)**3));
+      g.fillStyle = ramp; g.fillRect(0,0,64,64);
+      return tile;
+    });
+    function spark(x,y,r,h,power) {
+      const prev = ctx.globalAlpha;
+      ctx.globalAlpha = prev*clamp(power);
+      ctx.drawImage(lights[Math.round(h*16)],x-r,y-r,2*r,2*r);
+      ctx.globalAlpha = prev;
+    }
+    function glow(x,y,r,c,power) {
+      if (power<0.002) return;
+      const g = ctx.createRadialGradient(x,y,0,x,y,r);
+      for (const f of [0,0.1,0.23,0.4,0.62,0.8,1])
+        g.addColorStop(f,colour(c,power*(1-f)**3));
+      ctx.fillStyle = g; ctx.fillRect(x-r,y-r,2*r,2*r);
+    }
+
+    // Orthographic projection. The planet travels down and right. Reframe only between shots.
+    const C = Math.sqrt(0.75), S = 0.5;
+    function project(x,y) { return {x:C*x-S*y*0.75, y:S*x+C*y*0.75}; }
+    function sky(angle,scroll) {
+      ctx.fillStyle = '#05070c'; ctx.fillRect(-W/2,-H/2,W,H);
+      const span = H*2.1, wrap = q => q-Math.floor(q)-0.5;
+      for (const [u,v,k,p] of stars) {
+        const x = wrap(u-scroll)*span, y = (v-0.5)*span;
+        const a = C*x-S*y, b = S*x+C*y;
+        if (Math.abs(a)>W/2+4 || Math.abs(b)>H/2+4) continue;
+        const power = (0.12+0.44*k*k)*(0.82+0.18*Math.cos(angle*2+p));
+        const size = Math.max(0.44,H*(0.0009+0.0023*k*k));
+        if (k>0.94) glow(a,b,size*6,blue,power*0.46);
+        ctx.fillStyle = colour([178,208,250],power);
+        ctx.beginPath(); ctx.arc(a,b,size,0,tau); ctx.fill();
+      }
+    }
+    function paintPlanet(x,y,R,craft,hot,alpha) {
+      ctx.save(); ctx.translate(x,y);
+      glow(0,0,R*3.25,[25,62,140],0.34);
+      glow(R*0.34,-R*0.62,R*2.35,[37,107,234],0.36);
+      glow(R*0.54,-R*0.84,R*0.96,[72,172,255],0.31);
+      ctx.drawImage(planet,-1.2*R,-1.2*R,2.4*R,2.4*R);
+      const dx = craft.x-x, dy = craft.y-y, d = Math.hypot(dx,dy);
+      const power = alpha/(1+15*(d/R-1)**2);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.rotate(Math.atan2(dy,dx));
+      const reflection = tint(hot);
+      ctx.save(); ctx.scale(0.52,1);
+      glow(R/0.52,0,R*1.18,reflection,power*0.56);
+      ctx.restore();
+      const gradient = ctx.createRadialGradient(R,0,0,R,0,R*0.82);
+      gradient.addColorStop(0,colour(reflection,power));
+      gradient.addColorStop(0.4,colour(reflection,power*0.44));
+      gradient.addColorStop(1,colour(reflection,0));
+      ctx.beginPath(); ctx.arc(0,0,R,0,tau);
+      ctx.lineWidth = R*0.036; ctx.strokeStyle = gradient; ctx.stroke();
+      ctx.restore();
+    }
+    function guide(at,alpha,R) {
+      ctx.save();
+      ctx.lineWidth = Math.max(0.8,R*0.012);
+      ctx.strokeStyle = colour([161,205,248],alpha*0.32);
+      ctx.beginPath();
+      for (let i=-80;i<=80;i++) {
+        const p = at(i*(0.042+0.00002*i*i));
+        if (i === -80) ctx.moveTo(p.x,p.y);
+        else ctx.lineTo(p.x,p.y);
+      }
+      ctx.stroke(); ctx.restore();
+    }
+    function fly(at,t,alpha,angle) {
+      if (!alpha) return;
+      const head = at(t), k = head.heat, size = H/230;
+      const life = 0.73 + 0.62*k;
+      const path = Array.from({length:69},(_,i) => at(t-i*life/68));
+      const c = tint(k);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = alpha;
+      // Deposit light by arc length, keeping the brightness independent of sample spacing.
+      for (let i=1;i<path.length;i++) {
+        const p = path[i], q = path[i-1], u = i/68;
+        const weight = (1-u)**1.5 * Math.hypot(p.x-q.x,p.y-q.y)/size;
+        spark(p.x,p.y,(13+12*u)*size,p.heat,weight*0.061);
+        spark(p.x,p.y,(4+3*u)*size,p.heat,weight*0.23);
+      }
+      // A single tapered ribbon avoids seams on the inside of a tight bend.
+      function ribbon(width,power,core) {
+        const tail = path.at(-1);
+        const ramp = ctx.createLinearGradient(head.x,head.y,tail.x,tail.y);
+        const l = [], r = [];
+        for (let i=0;i<path.length;i++) {
+          const p = path[i], q = path[Math.max(i-1,0)], b = path[Math.min(68,i+1)];
+          const dx = q.x-b.x, dy = q.y-b.y, u = i/68;
+          const w = width*size*(1-u)**0.66/Math.max(0.001,Math.hypot(dx,dy));
+          l.push([p.x+w*dy,p.y-w*dx]); r.push([p.x-w*dy,p.y+w*dx]);
+          if (i%4===0) ramp.addColorStop(u,colour(core ? white : tint(p.heat),power*(1-u)));
+        }
+        ctx.fillStyle = ramp; ctx.beginPath();
+        for (const [x,y] of l.concat(r.reverse())) ctx.lineTo(x,y);
+        ctx.closePath(); ctx.fill();
+      }
+      ribbon(1.72,0.91,false);
+      ribbon(0.82,0.96,true);
+      for (let i=0;i<17;i++) {
+        const f = (angle/tau*17 + i*0.618)%1;
+        const p = path[Math.floor(f*52)];
+        const offset = f*size*(5+6*k);
+        spark(p.x+offset*Math.sin(i*21),p.y+offset*Math.cos(i*7),size*1.65,
+          k,(0.22+0.52*k)*Math.sin(Math.PI*f));
+      }
+      const near = 1+0.12*Math.tanh(t);
+      glow(head.x,head.y,34*size,c,0.35+0.26*k);
+      glow(head.x,head.y,14*size,c,0.98);
+      glow(head.x,head.y,7.5*size,white,0.98);
+      ctx.fillStyle = '#fff'; ctx.beginPath();
+      ctx.arc(head.x,head.y,(2.15+k*0.55)*size*near,0,tau); ctx.fill();
+      ctx.restore();
+    }
+
+    function draw() {
+      if (!W || !H) return;
+      ctx.setTransform(canvas.width/W,0,0,canvas.height/H,canvas.width/2,canvas.height/2);
+      const t = clock%pass - pass/2, angle = tau*clock/period;
+      const side = (embed && !manual ? clock>=pass : front) ? -1 : 1;
+      const u = planetSpeed(), drift = u*(1-view);
+      const zoom = Math.max(1+0.36*clamp(1-drift/0.9),(P.distance+1.85)/3.15, P.arrival/1.5, u/1.15);
+      const R = Math.min(W/7.44,H/4.62)/zoom;
+      // Two halves of ONE smooth pan. Its velocity peaks across the pass boundary.
+      const cut = 2*smooth((Math.abs(t)-1.97)/(pass-3.94));
+      const pan = Math.sign(t)*pass/2*cut;
+      const centre = project(R*drift*(t-pan),0);
+      const alpha = 1-smooth((Math.abs(t)-1.75)/0.25);
+      function at(time) {
+        const p = orbit(time,side);
+        const point = project(R*(p.x+drift*(time-pan)),R*p.y);
+        return {...point, heat: smooth((Math.hypot(p.vx+drift,p.vy)-1.63)/1.05)};
+      }
+      sky(angle, u ? (Math.floor(clock/pass) + (pan+view*(t-pan))/pass)*0.5 : 0);
+      guide(at,1-cut,R);
+      const head = at(t);
+      paintPlanet(centre.x,centre.y,R,head,head.heat,alpha);
+      fly(at,t,alpha,angle);
+      if (!embed) {
+        const p = orbit(t,side);
+        const [a,b] = far(side);
+        const report = (id,n) => {
+          const str = n === null ? '·' : n.toFixed(2);
+          if ($(id).textContent !== str) $(id).textContent = str;
+        };
+        report('sn',alpha ? Math.hypot(p.vx+u,p.vy) : null);
+        report('pn',alpha ? Math.hypot(p.vx,p.vy) : null);
+        report('si',a.speed); report('so',b.speed);
+        report('pi',P.arrival); report('po',P.arrival);
+      }
+    }
+
+    const K = {};
+    for (const k of KNOBS) {
+      const row = document.createElement('label');
+      row.className = 'fx-knob'; row.dataset.knob = k.id;
+      row.innerHTML = `<span>${k.label} <i class="fx-sym">${k.sym}</i></span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}"><small class="fx-knob-why"><b>${k.does}</b> ${k.cause}</small>`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      function show(value) {
+        input.value = value;
+        P[k.id] = +input.value; out.textContent = input.value + k.unit;
+      }
+      K[k.id] = show;
+      if (k.id === 'speed') out.id = 'speed-output';
+      input.addEventListener('input', () => {
+        clearPreset(); show(input.value);
+        if (k.id === 'speed') enabled = true;
+        refresh();
+      });
+      $('knobs').append(row); show(k.value);
+    }
+    function controls() {
+      $('play').textContent = playing ? 'Pause' : 'Play';
+      $('effect').textContent = enabled ? 'Assist on' : 'Assist off';
+      $('speed-output').textContent = enabled ? P.speed + ' R/s' : '0 R/s (held still)';
+      for (const [id,state] of Object.entries({play:playing, effect:enabled, ride, front, behind:!front}))
+        $(id).setAttribute('aria-pressed',String(state));
+      $('sn').parentElement.classList.toggle('current',!ride);
+      $('pn').parentElement.classList.toggle('current',ride);
+    }
+    function refresh() {
+      controls(); draw(); diagram();
+    }
+    function clearPreset() {
+      preset = null; waiting = false;
+      $('showing').textContent = ''; $('showing').className = 'fx-showing';
+      document.querySelectorAll('.fx-try').forEach(b => b.setAttribute('aria-pressed','false'));
+    }
+    function reset() {
+      clearPreset(); enabled = true; ride = front = false;
+      view = 0; clock = pass/2+(playing ? -0.86 : 0.48);
+      for (const k of KNOBS) K[k.id](k.value);
+    }
+    document.querySelectorAll('.fx-try').forEach(button => button.addEventListener('click', () => {
+      const id = button.dataset.preset, pr = PRESETS[id], active = preset === id;
+      reset();
+      if (!active) {
+        preset = id; front = !!pr.front; ride = !!pr.ride; view = +ride;
+        for (const [key,value] of Object.entries(pr.knobs)) K[key](value);
+        button.setAttribute('aria-pressed','true');
+        $('showing').className = 'fx-showing is-on ' + (pr.good ? 'is-good' : 'is-bad');
+        $('showing').textContent = pr.label;
+        clock = pass/2-1.55; waiting = true; playing = true;
+      }
+      refresh(); sync();
+      if (window.fxReveal) window.fxReveal(demo);
+      else demo.scrollIntoView({block:'center'});
+    }));
+    $('reset').onclick = () => { reset(); refresh(); sync(); };
+    $('effect').onclick = () => { clearPreset(); enabled = !enabled; refresh(); };
+    $('ride').onclick = () => {
+      clearPreset(); ride = !ride;
+      if (reduced.matches) view = +ride;
+      refresh(); sync();
+    };
+    function aim(inFront, distance = P.distance) {
+      clearPreset(); manual = true; front = inFront;
+      K.distance(Math.round(distance*20)/20);
+      if (Math.abs(clock%pass-pass/2)>1.75) clock = pass/2-1.42;
+      refresh();
+    }
+    $('front').onclick = () => aim(true);
+    $('behind').onclick = () => aim(false);
+    function point(e) {
+      const x = (e.clientX-canvas.getBoundingClientRect().left)/W-0.5;
+      aim(x>0,1.1+2.4*clamp((Math.abs(x)-0.1)/0.4));
+    }
+    canvas.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0) return;
+      canvas.setPointerCapture(e.pointerId); point(e);
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (e.isPrimary && canvas.hasPointerCapture(e.pointerId)) point(e);
+    });
+    canvas.addEventListener('keydown', e => {
+      if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)) return;
+      e.preventDefault();
+      if (e.key==='ArrowLeft' || e.key==='ArrowRight') aim(e.key==='ArrowRight');
+      else aim(front,P.distance+(e.key==='ArrowUp' ? 0.05 : -0.05));
+    });
+
+    function density() { return Math.min(2,window.devicePixelRatio || 1); }
+    function resize() {
+      const rect = demo.getBoundingClientRect();
+      W = rect.width; H = rect.height;
+      if (!W || !H) return;
+      DPR = density();
+      canvas.width = Math.round(W*DPR); canvas.height = Math.round(H*DPR);
+      draw(); diagram();
+    }
+    let raf = 0, last = 0;
+    function frame(now) {
+      const dt = Math.max(0,Math.min(0.05,(now-last)/1000));
+      last = now;
+      if (waiting) {
+        const rect = demo.getBoundingClientRect();
+        const visible = Math.min(innerHeight,rect.bottom)-Math.max(0,rect.top);
+        if (visible >= Math.min(innerHeight,rect.height)-2) waiting = false;
+      } else if (playing) clock = (clock + dt)%period;
+      if (view !== +ride) {
+        view += (+ride-view)*(1-Math.exp(-dt*10));
+        if (Math.abs(view-ride)<0.001) view = +ride;
+      }
+      if (DPR !== density()) resize();
+      else if (!waiting) draw();
+      if (playing || view !== +ride) raf = requestAnimationFrame(frame);
+    }
+    function sync() {
+      controls(); cancelAnimationFrame(raf);
+      if (!document.hidden && (playing || view !== +ride)) {
+        last = performance.now(); raf = requestAnimationFrame(frame);
+      }
+    }
+    $('play').onclick = () => { waiting = false; playing = !playing; sync(); };
+    document.addEventListener('visibilitychange',sync);
+    reduced.addEventListener('change', () => {
+      if (reduced.matches) { playing = false; view = +ride; sync(); draw(); }
+    });
+    if (embed) window.addEventListener('message', e => {
+      if (e.source !== parent) return;
+      if (e.data?.fx === 'pause') playing = false;
+      else if (e.data?.fx === 'play') playing = true;
+      else return;
+      sync();
+    });
+    new ResizeObserver(resize).observe(demo);
+    resize(); sync();
+  })();
+  </script>
+</body>
+
+</html>
