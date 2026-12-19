@@ -1,0 +1,928 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Impact effects – fx – Yanis</title>
+  <meta name="description" content="Strike a surface and slow the hit down. See what the flash, ring, sparks, smoke and glowing cracks each add." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
+</head>
+
+<body>
+  <main class="fx-shell fx-page">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 30 · VFX</p>
+    <h1 class="fx-title">Impact effects</h1>
+    <p class="fx-def">A&nbsp;flash, a&nbsp;ring of light, sparks, smoke and a&nbsp;mark left behind, all from one hit. Each lasts just long enough to tell you where the blow landed and how hard it&nbsp;was.</p>
+
+    <div class="fx-demo" id="demo">
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <canvas id="gl" role="button" tabindex="0" aria-label="Strike the surface. Arrow keys move the hit. Shift and arrows aim the sparks. Escape clears the aim. Enter or Space strikes." style="cursor:crosshair;touch-action:none;outline-offset:-4px"></canvas>
+      <p class="fx-demo-note" id="note">Tap to hit. Drag to aim the sparks.</p>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" data-switch="effect" aria-pressed="true">Effect on</button>
+      <button class="fx-button" type="button" data-switch="auto" aria-pressed="true">Auto hits</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" data-switch="flash" aria-pressed="true">Flash</button>
+      <button class="fx-button" type="button" data-switch="ring" aria-pressed="true">Ring</button>
+      <button class="fx-button" type="button" data-switch="sparks" aria-pressed="true">Sparks</button>
+      <button class="fx-button" type="button" data-switch="embers" aria-pressed="true">Embers</button>
+      <button class="fx-button" type="button" data-switch="smoke" aria-pressed="true">Smoke</button>
+      <button class="fx-button" type="button" data-switch="mark" aria-pressed="true">Mark</button>
+      <button class="fx-button" type="button" data-switch="ease" aria-pressed="true">Slow the ring</button>
+    </div>
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section" id="cooking">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Get the white out of the way.</strong> Give a&nbsp;hammer blow two frames of white at 60&nbsp;Hz. Watch at quarter speed. By the time the ring has covered half the distance, you can already see the split in the surface.</p><button class="fx-try" type="button" data-preset="short">Show me</button></li>
+            <li><p><strong class="lead">Let the ring carry the force.</strong> Turn off the debris. The ring still kicks hard because it covers three quarters of its distance in the first half of its time.</p><button class="fx-try" type="button" data-preset="front">Show me</button></li>
+            <li><p><strong class="lead">Give a&nbsp;glancing blow a&nbsp;direction.</strong> Watch the sparks peel off to the right. Drag left across the surface to send them the other way. The mark stays where you started.</p><button class="fx-try" type="button" data-preset="glance">Show me</button></li>
+          </ol>
+        </div>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Holding white over the crack.</strong> Try six frames. At quarter speed that’s 400&nbsp;ms of white. The ring gets halfway out before you can see the contact point.</p><button class="fx-try" type="button" data-preset="long">Show me</button></li>
+            <li><p><strong class="lead">A&nbsp;ring at constant speed.</strong> Same size, same time. Now the front takes just as long to cross the first few centimetres as the last. It looks like a&nbsp;scan.</p><button class="fx-try" type="button" data-preset="linear">Show me</button></li>
+            <li><p><strong class="lead">Sparks that leave the shot.</strong> Take away drag. The fastest streaks are gone before you can see gravity pull them down. Turn drag back up and follow one to the floor.</p><button class="fx-try" type="button" data-preset="escape">Show me</button></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section" id="how">
+      <h2 class="fx-h">What’s going on</h2>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+          <p>Strike once. The white point tells you <strong>where</strong>. The speed of the ring tells you <strong>how hard</strong>. The sparks tell you <strong>which way</strong>. Smoke and cracks let you find the spot after the movement has passed.</p>
+          <p>Use the arrows to move the hit, Shift + arrows to aim and Enter to strike. Escape clears the aim. A&nbsp;manual hit takes over from <strong>Auto hits</strong>.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Watch the first half second</h3>
+          <p>At contact the mark, flash, ring and sparks all start together. On the demo clock the white goes out after 33&nbsp;ms. Smoke starts at 40&nbsp;ms. By 160&nbsp;ms the ring has travelled 75% of the way. It fades out at 320&nbsp;ms. At half a&nbsp;second you can see the sparks bending down.</p>
+          <p>These are timing choices. The last sparks die by 1.4&nbsp;s. Embers drift for up to 2&nbsp;s, smoke for 2&nbsp;s and the mark fades away by 2.8&nbsp;s. At the default half speed it takes twice as long to watch.</p>
+          <p>See <a href="screen-shake.html">fx 13 · Screen shake</a> for a&nbsp;camera kick at contact and <a href="particles.html">fx 14 · Particles</a> for the spray. If you use <a href="hit-stop.html">fx 16 · Hit stop</a>, keep the flash clock running or the white will last through the pause.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Count flashes, not frames</h3>
+          <p>One rise and fall in brightness counts as one flash. WCAG 2.2, criterion 2.3.1, allows at most three flashes in any one second across the page unless the flashing stays below the general and red flash thresholds. Making each flash shorter won’t fix a&nbsp;strobe.</p>
+          <p>This demo keeps the light local and allows <strong>at most two hits in any real second</strong>, even in slow motion. The two-frame length is there so you can see the ring.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Why the front slows down</h3>
+          <p>In a&nbsp;strong spherical blast in uniform gas, the expanding front sweeps up more and more mass. The Sedov solution gives a&nbsp;radius that grows with time to the power of two fifths.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">R=\eta\left(\frac{E t^2}{\rho}\right)^{1/5}</div><p>Energy <span class="tex">E</span>, time <span class="tex">t</span>, gas density <span class="tex">\rho</span>. The factor <span class="tex">\eta</span> depends on the gas.</p></div>
+            <div class="fx-eq"><div class="tex-d">D=\tfrac12 C_d\,\rho\,A\,V^2</div><p>Flying sparks slow down too, for a&nbsp;different reason. For fixed drag coefficient and area, twice the speed means four times the air resistance.</p></div>
+          </div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p>This is an&nbsp;art model. Pick where the ring should end and ease it out. The floor tilts away from you, so a&nbsp;circle on it looks like an&nbsp;ellipse.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">\Delta t=\knob{rate}{r}\min(\Delta t_{\rm frame},0.05),\qquad t_f=\frac{\knob{flash}{n}}{60}</div><p>Cap each frame at 50&nbsp;ms, then scale time. Hold the flash until <span class="tex">t_f</span> seconds after contact.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">u=\min(1,t/\knob{duration}{T}),\quad R=\knob{radius}{L}(2u-u^2)</div><p>At halfway, <span class="tex">2u-u^2=0.75</span>. Switch off <strong>Slow the ring</strong> to use <span class="tex">u</span> alone. The light spreads and fades as the front travels.</p></div>
+            <div class="fx-eq"><div class="tex-d">\mathbf d=\frac{\mathbf n+\knob{spread}{s}\,\mathbf q}{\lVert\mathbf n+\knob{spread}{s}\,\mathbf q\rVert}</div><p>Start along the surface normal, the direction straight out of the floor. Add a&nbsp;random unit vector scaled by the spread, then make the result unit length. The widest angle is <span class="tex">\arcsin(\knob{spread}{s})</span>. Drag to tilt the axis. Any downward launch reflects up.</p></div>
+            <div class="fx-eq"><div class="tex-d">\mathbf v'=\frac{\mathbf v}{1+\knob{drag}{k}|\mathbf v|h}-\knob{gravity}{g}h\,\hat{\mathbf y}</div><p>Each step divides velocity by a&nbsp;positive number for drag, then adds gravity. Move by <span class="tex">h\mathbf v'</span>. Stretch the light along that velocity and let the spark bounce when it lands.</p></div>
+            <div class="fx-eq"><div class="tex-d">B=B_0\,e^{-t/\knob{cool}{\tau}}</div><p>A&nbsp;spark starts hot and loses a&nbsp;fixed fraction of its remaining light each second. It also fades over the last part of its life. Smaller flecks of ash drift up with the smoke.</p></div>
+            <div class="fx-eq"><div class="tex-d">c_{\rm add}=b+\alpha c,\quad c_{\rm over}=(1-\alpha)b+\alpha c</div><p>Over an&nbsp;opaque background <span class="tex">b</span>, add light from the ring, flash and sparks. For smoke and the scorch, cover part of the background instead. Otherwise two overlapping clouds would make a&nbsp;lamp.</p></div>
+          </div>
+          <dl class="fx-where">
+            <div><dt class="tex">t,h</dt><dd>Seconds since contact and a&nbsp;physics step of 1/120&nbsp;s. The view is 10 model metres tall.</dd></div>
+            <div><dt class="tex">\mathbf v</dt><dd>Each of <button class="fx-var" type="button" data-knob="count">N sparks</button> starts at a&nbsp;fraction of the <button class="fx-var" type="button" data-knob="speed">launch speed</button>. Larger pieces leave more slowly.</dd></div>
+            <div><dt>Afterglow</dt><dd>Moving noise curls through the plume for the <button class="fx-var" type="button" data-knob="smoke">smoke life</button>. Branches grow out from the hit, then cool over the <button class="fx-var" type="button" data-knob="mark">mark life</button>.</dd></div>
+          </dl>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fx-section" id="sources">
+      <h2 class="fx-h">Sources</h2>
+      <ol class="fx-refs">
+        <li><a href="https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html" target="_blank" rel="noopener">Understanding SC 2.3.1, Three Flashes or Below Threshold</a><span class="fx-src-host">W3C WAI</span><p>How to count flashes and when the general and red flash thresholds apply.</p></li>
+        <li><a href="https://www.w3.org/TR/compositing-1/" target="_blank" rel="noopener">Compositing and Blending Level 1</a><span class="fx-src-host">W3C, 2024 draft</span><p>How source-over covers the background and lighter adds colours.</p></li>
+        <li><a href="https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/drag-equation/" target="_blank" rel="noopener">The drag equation</a><span class="fx-src-host">NASA Glenn</span><p>How speed, area, air density and the measured drag coefficient set the force.</p></li>
+        <li><a href="https://www.ita.uni-heidelberg.de/~dullemond/lectures/num_fluid_2011/Chapter_10.pdf" target="_blank" rel="noopener">Chapter 10, Point explosion</a><span class="fx-src-host">C. P. Dullemond, Heidelberg</span><p>The spherical shock in uniform gas. The equation for the radius gives two fifths for the time exponent.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    Anticipation: absent on purpose, contact follows release immediately.
+    Attack and recovery: present, instant white gives way to a long cooling tail.
+    Z axis: present, projected depth changes spark scale and focus.
+    Material change: present, the front lights the grain and leaves a fractured scorch.
+    Secondary motion: present, sparks bounce and embers rise through smoke.
+    Falloff: present, the front broadens, dims and slows on the way out.
+    Size: present, chunky fragments launch more slowly than fine sparks.
+    Alive: present, seeded fractures, ballistic motion and advected noise evolve per hit.
+    Impact: present, local white flash, no camera kick or full-frame pulse.
+  --> */
+  (() => {
+    const KNOBS = [
+      { id: 'rate', sym: 'r', label: 'Playback', min: 0.1, max: 1, step: 0.05, value: 0.5, unit: '×',
+        does: 'Slow every layer together.', cause: 'Like filming at high speed and playing the shot back slowly.' },
+      { id: 'flash', sym: 'n', label: 'Flash length', min: 1, max: 6, step: 1, value: 2, unit: ' frames',
+        does: 'How long the white point hides the contact.', cause: 'Count frames at 60 Hz before slowing the shot down.' },
+      { id: 'duration', sym: 'T', label: 'Ring duration', min: 0.12, max: 0.6, step: 0.01, value: 0.32, unit: ' s',
+        does: 'Give the front longer to travel the same distance.', cause: 'A slower wave takes longer to cross the surface.' },
+      { id: 'radius', sym: 'L', label: 'Ring radius', min: 1, max: 9, step: 0.1, value: 5.6, unit: ' m',
+        does: 'How far the ring reaches before it disappears.', cause: 'A stronger blow can disturb a wider patch.' },
+      { id: 'count', sym: 'N', label: 'Sparks', min: 8, max: 160, step: 1, value: 108, unit: '',
+        does: 'How many streaks leave the same point.', cause: 'How finely the material breaks up.' },
+      { id: 'speed', sym: 'V₀', label: 'Launch speed', min: 5, max: 36, step: 1, value: 25, unit: ' m/s',
+        does: 'Top speed as the sparks leave the floor.', cause: 'A harder blow throws the fragments faster.' },
+      { id: 'drag', sym: 'k', label: 'Air drag', min: 0, max: 1, step: 0.01, value: 0.24, unit: ' /m',
+        does: 'Shorten the streaks and bring the shower closer.', cause: 'More exposed area per unit mass means more braking.' },
+      { id: 'gravity', sym: 'g', label: 'Gravity', min: 0, max: 24, step: 0.1, value: 9.8, unit: ' m/s²',
+        does: 'Bend the streaks down sooner.', cause: 'The downward acceleration of a falling fragment.' },
+      { id: 'spread', sym: 's', label: 'Spread', min: 0, max: 0.99, step: 0.01, value: 0.97, unit: '',
+        does: 'Open the spray from a jet to a fan.', cause: 'Fragments scatter as they break free.' },
+      { id: 'cool', sym: 'τ', label: 'Spark cooling time', min: 0.08, max: 1.2, step: 0.01, value: 0.72, unit: ' s',
+        does: 'Time to fall to 37% brightness before the final fade.', cause: 'Hot fragments shed heat as they fly.' },
+      { id: 'smoke', sym: 'S', label: 'Smoke life', min: 0.3, max: 3, step: 0.1, value: 2, unit: ' s',
+        does: 'How long the plume hangs above the crack.', cause: 'How quickly the air disperses the smoke.' },
+      { id: 'mark', sym: 'M', label: 'Mark life', min: 0.5, max: 4, step: 0.1, value: 2.8, unit: ' s',
+        does: 'Keep the scorch and glowing cracks between hits.', cause: 'Hot edges cool more slowly than flying dust.' },
+    ];
+    const $ = id => document.getElementById(id);
+    const demo = $('demo'), canvas = $('gl'), playBtn = $('play'), showing = $('showing');
+    const embed = document.documentElement.classList.contains('fx-embed');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const switches = [...document.querySelectorAll('[data-switch]')];
+    const tries = [...document.querySelectorAll('.fx-try')];
+    const P = {}, on = Object.fromEntries(switches.map(b => [b.dataset.switch, true]));
+    const bare = { sparks: false, smoke: false, embers: false };
+    const PRESETS = {
+      short:  { good: true, label: 'Two frames', knobs: { rate: 0.25 } },
+      front:  { good: true, label: 'Fast first half', knobs: { rate: 0.2 }, switches: bare },
+      glance: { good: true, label: 'Glancing blow', knobs: { spread: 0.78 }, aim: [0.85, 0] },
+      long:   { good: false, label: 'Six frames', knobs: { rate: 0.25, flash: 6 } },
+      linear: { good: false, label: 'Constant speed', knobs: { rate: 0.2 }, switches: { ...bare, ease: false } },
+      escape: { good: false, label: 'No air drag', knobs: { drag: 0, rate: 0.35 } }
+    };
+
+    // WebGL2 shades the moving front and smoke per pixel and batches all airborne streaks.
+    const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false });
+    if (!gl) {
+      $('note').textContent = 'This demo needs WebGL2.';
+      document.querySelectorAll('.fx-button, .fx-try').forEach(b => b.disabled = true);
+      canvas.removeAttribute('tabindex');
+      return;
+    }
+    function program(vs, fs) {
+      const p = gl.createProgram();
+      for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, '#version 300 es\nprecision highp float;\n' + src);
+        gl.compileShader(s);
+        gl.attachShader(p, s);
+        gl.deleteShader(s);
+      }
+      gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+        throw new Error(gl.getAttachedShaders(p).map(s => gl.getShaderInfoLog(s)).join('\n') + gl.getProgramInfoLog(p));
+      }
+      const loc = {};
+      for (const m of (vs + fs).matchAll(/uniform \w+ (\w+);/g)) loc[m[1]] = gl.getUniformLocation(p, m[1]);
+      return { p, ...loc };
+    }
+
+    // Coordinates are in model metres, y up. Restrict the expensive passes to the hit.
+    const corners = 'vec2 corner(){return vec2(gl_VertexID & 1, gl_VertexID >> 1)*2.-1.;}';
+    const surface = program(corners + `
+      uniform vec2 view;
+      uniform vec4 box;
+      out vec2 point;
+      out vec2 uv;
+      void main(){
+        uv=corner();
+        point=box.xy+box.zw*uv;
+        gl_Position=vec4(2.*point/view-1.,0.,1.);
+      }`, `
+      in vec2 point;
+      in vec2 uv;
+      uniform sampler2D grain;
+      uniform vec2 view;
+      uniform vec2 centre;
+      uniform float pixel;
+      uniform float age;
+      uniform float seed;
+      uniform float radius;
+      uniform float phase;
+      uniform float heat;
+      uniform float life;
+      uniform vec2 aim;
+      uniform int layer;
+      out vec4 colour;
+
+      float bell(float x){return exp(-x*x);}
+      vec2 noise2d(vec2 p){
+        vec2 f=fract(p);
+        return textureLod(grain,(floor(p)+f*f*(3.-2.*f)+.5)/256.,0.).rg-.5;
+      }
+      vec2 curl(vec2 p){
+        vec2 v=noise2d(p);
+        p=mat2(1.63,1.28,-1.28,1.63)*p;
+        v+=.51*noise2d(p);
+        return v+.25*noise2d(2.07*p);
+      }
+      float stone(vec2 p){
+        vec2 a=noise2d(p*3.4);
+        vec2 b=noise2d(p*13.+a);
+        vec2 c=noise2d(p*37.+b);
+        return max(.2,.96+.3*a.x+.53*b.y+.75*c.x+1.26*c.y*c.y);
+      }
+      vec3 floorLight(){
+        vec2 q=point/view-.5;
+        vec2 p=point*vec2(1.,2.5);
+        float focus=bell((q.y+.13)*4.);
+        float skylight=bell((q.y+.09-.035*q.x)*3.65)*bell(q.x*2.15);
+        float rock=mix(.9,stone(p),.59*focus);
+        return vec3(.016,.021,.032)+vec3(.073,.097,.126)*skylight*rock;
+      }
+
+      // One chipped pit and its reflection in the fine, uneven grain.
+      vec4 strike(vec2 p){
+        vec2 q=p*vec2(1.,2.5);
+        float d=length(q);
+        float rough=stone(point*vec2(1.,2.5));
+        vec3 light=vec3(0.);
+        float cover=0.;
+        if(heat>0.){
+          float r=d+.089*noise2d(q*6.+seed).x+.055*(rough-1.);
+          cover=.92*heat*(1.-smoothstep(.27,.91,r));
+          float hot=heat*(.82+.18*exp(-age*5.));
+          float lava=bell((r-.34)*8.)*(.19+.81*smoothstep(.48,1.41,rough));
+          float coal=bell(r*1.74)*smoothstep(1.19,1.68,rough);
+          vec3 tint=mix(vec3(1.,.115,.026),vec3(1.,.69,.32),hot*hot);
+          light+=tint*(1.42*lava+1.08*coal)*hot;
+          light+=vec3(1.,.245,.051)*hot*(.54*exp(-1.72*d)+.18*bell(d*.49))*rough;
+          light+=vec3(.16,.041,.012)*hot*bell(length(p)*.5);
+          // A worn strip of the floor catches the light towards the camera.
+          float refl=bell(p.x/(.23+abs(p.y)*.42))*bell(p.y*.73)*smoothstep(-.12,.47,-p.y);
+          light+=vec3(1.,.34,.09)*hot*refl*(.062+.33*rough*rough);
+        }
+        if(phase<1.){
+          float w=.018+.042*phase+pixel;
+          float dist=abs(d-radius+.017*(rough-1.));
+          float strength=(1.-smoothstep(.26,1.,phase))*(1.-.36*phase)*smoothstep(0.,.019,age);
+          float rim=bell(dist/w);
+          float spread=exp(-dist/(.11+.18*phase));
+          float pool=bell(d/(radius+.24));
+          light+=strength*(vec3(1.34,.95,.56)*rim*(.67+.33*rough)
+               +vec3(1.,.34,.085)*(.45*spread+.064*pool)*rough*rough
+               +vec3(.21,.057,.014)*exp(-dist*.92));
+        }
+        return vec4(light,cover);
+      }
+
+      // Two scales of rising flow fold a soft sheet into a succession of wisps.
+      vec4 plume(vec2 p){
+        float t=age-.04;
+        float u=t/life;
+        float h=min(5.5, .35+3.55*t);
+        float y=p.y/h;
+        float fade=smoothstep(0.,.18,t)*(1.-smoothstep(.51,1.,u));
+        float mask=smoothstep(-.14,.09,p.y)*(1.-smoothstep(.45,1.,y));
+        float w=.22+.28*p.y+.22*t;
+        float drift=sin(1.93*p.y-2.9*t+seed)*.19*p.y+.18*t;
+        vec2 q=vec2(p.x-drift,p.y-1.66*t);
+        vec2 a=curl(q*1.17+seed);
+        vec2 b=curl(q*1.8+a*2.+vec2(seed,t*.54));
+        float x=(q.x+w*(1.45*a.x+.66*b.y))/max(w,.1);
+        float fold=bell((x+b.x)*3.3)+.51*bell((x-.48+a.y)*5.);
+        float body=bell(x*1.15)*(.44+.43*b.x+.33*a.y);
+        float density=(.56*fold+body)*mask*fade*bell(p.x/2.15);
+        float lit=exp(-max(0.,p.y)*.84-1.18*u);
+        vec3 tint=mix(vec3(.33,.38,.47),vec3(1.,.56,.29),lit);
+        return vec4(tint,clamp(density*(.54+.3*lit),0.,.68));
+      }
+      void main(){
+        vec2 p=point-centre;
+        if(layer==0) colour=vec4(floorLight(),1.);
+        else if(layer==1) colour=strike(p);
+        else if(layer==2){
+          colour=plume(p);
+          colour.rgb*=colour.a;
+        }else if(layer==3){
+          float r=length(p);
+          vec3 light=vec3(1.,.94,.83)*2.4*bell(r/.213)
+                    +vec3(1.,.61,.29)*.76*bell(r/.52)
+                    +vec3(1.,.51,.22)*.31*bell(length(p*vec2(.78,3.2)));
+          colour=vec4(light,0.);
+        }else{
+          float r=length(p);
+          float d=length(p-aim*clamp(dot(p,aim)/max(.0001,dot(aim,aim)),0.,1.));
+          float cue=bell((r-.17)/max(.016,pixel))+.56*bell(d/max(.012,pixel));
+          colour=vec4(vec3(.9,.8,.66)*cue,0.);
+        }
+        if(layer!=0) colour*=1.-smoothstep(.89,.999,max(abs(uv.x),abs(uv.y)));
+      }`);
+
+    // The same instanced capsule holds a tapered streak, an ember or a vein of light.
+    const strokes = program(`
+      layout(location=3) in vec2 vertex;
+      layout(location=0) in vec4 ends;
+      layout(location=1) in vec4 ink;
+      layout(location=2) in vec2 shape;
+      uniform vec2 view;
+      out vec2 local;
+      flat out vec4 paint;
+      flat out vec3 dims;
+      void main(){
+        vec2 d=ends.zw-ends.xy;
+        float len=length(d);
+        vec2 axis=len>.00001 ? d/len : vec2(1.,0.);
+        vec2 n=vec2(-axis.y,axis.x);
+        float margin=ink.w*9.;
+        local=vertex*vec2(.5*len+margin,margin)+vec2(.5*len,0.);
+        vec2 p=ends.xy+local.x*axis+local.y*n;
+        gl_Position=vec4(2.*p/view-1.,0.,1.);
+        paint=ink;
+        dims=vec3(len,shape);
+      }`, `
+      in vec2 local;
+      flat in vec4 paint;
+      flat in vec3 dims;
+      out vec4 colour;
+      void main(){
+        float u=clamp(local.x/max(.00001,dims.x),0.,1.);
+        float x=local.x-clamp(local.x,0.,dims.x);
+        float d=length(vec2(x,local.y))/paint.w;
+        float taper=mix(1.,.12+.88*u,dims.y);
+        float edge=1.-smoothstep(6.,8.7,d);
+        float core=exp(-d*d/max(taper,.25))*edge;
+        vec3 halo=vec3(1.,.48,.21)*dims.z*(exp(-.137*d*d)+.13*exp(-.039*d*d))*edge;
+        colour=vec4(paint.rgb*(core+halo)*taper,0.);
+      }`);
+    const bytes = new Uint8Array(256 * 256 * 2);
+    function random(seed) {
+      return () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296);
+    }
+    const texRand = random(150);
+    for (let i = 0; i < bytes.length; i++) bytes[i] = texRand() * 256;
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, 256, 256, 0, gl.RG, gl.UNSIGNED_BYTE, bytes);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+    const vao = gl.createVertexArray();
+    const data = new Float32Array(1024 * 10);
+    const buffer = gl.createBuffer();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(3);
+    gl.vertexAttribPointer(3, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, data.byteLength, gl.DYNAMIC_DRAW);
+    for (let i = 0; i < 3; i++) {
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(i, i === 2 ? 2 : 4, gl.FLOAT, false, 40, i * 16);
+      gl.vertexAttribDivisor(i, 1);
+    }
+    gl.bindVertexArray(null);
+    let used = 0, width = 16, pixel = 0.02, dpr = 1;
+    function line(x, y, x1, y1, r, g, b, size, taper, halo) {
+      const i = used;
+      data[i] = x; data[i+1] = y; data[i+2] = x1; data[i+3] = y1;
+      data[i+4] = r; data[i+5] = g; data[i+6] = b; data[i+7] = size;
+      data[i+8] = taper; data[i+9] = halo;
+      used += 10;
+    }
+    function flush() {
+      if (!used) return;
+      gl.useProgram(strokes.p);
+      gl.uniform2f(strokes.view, width, 10);
+      gl.bindVertexArray(vao);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, used);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, used / 10);
+      gl.bindVertexArray(null);
+      gl.useProgram(surface.p);
+      used = 0;
+    }
+    function patch(layer, x, y, w, h) {
+      gl.uniform1i(surface.layer, layer);
+      gl.uniform4f(surface.box, x, y, w, h);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+
+    // Keep four reusable hits. At most 640 ballistic particles and 144 drifting embers.
+    const TAU = 2 * Math.PI, step = 1 / 120;
+    const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+    const smooth = v => { v = clamp(v); return v*v*(3-2*v); };
+    const pool = Array.from({ length: 4 }, () => ({
+      chips: Array.from({ length: 160 }, () => ({})),
+      ash: Array.from({ length: 36 }, () => ({})),
+      veins: new Float32Array(384 * 6)
+    }));
+    const hits = [];
+    let serial = 0, revision = 0;
+
+    // Broken walks in the floor plane. Each fork inherits the distance already travelled.
+    function fracture(hit, rand) {
+      let i = 0;
+      function grow(x, z, a, start, span, n, strength, fork) {
+        const len = span / n;
+        for (let j = 0; j < n; j++) {
+          a += (rand() - .5) * .72;
+          const angle = a + (rand() - .5) * 1.24;
+          const dx = len * Math.cos(angle), dz = len * Math.sin(angle);
+          const v = hit.veins;
+          v[i++] = x; v[i++] = z * .4;
+          x += dx; z += dz;
+          v[i++] = x; v[i++] = z * .4;
+          v[i++] = start + len * j;
+          v[i++] = (.45 + .65 * rand()) * strength * (1 - .88 * j / n);
+          if (fork && (j === 4 || j === 10)) {
+            grow(x, z, a + (rand() < .5 ? -1 : 1) * (rand() + .55),
+              start + len * (j + 1), span * (.18 + .25 * rand()), 8, strength * .54, false);
+          }
+        }
+      }
+      for (let k = 0; k < 8; k++) {
+        const length = (k % 3 === 0 ? 4 : 1.5) + 1.95 * rand();
+        grow(0, 0, (k + rand() * .88) * TAU / 8, 0, length, 22, .72 + .45 * rand(), true);
+      }
+      hit.end = i;
+    }
+    function spawn(x, y, ax, az, seed, age = 0) {
+      const hit = pool[serial++ % pool.length];
+      if (hits.length === pool.length) hits.shift();
+      Object.assign(hit, { x, y, ax, az, age, seed, revision: -1, white: 0 });
+      const rand = random(seed);
+      fracture(hit, rand);
+      for (const p of hit.chips) {
+        // Uniform sphere before the bias along the strike axis.
+        const a = TAU * rand(), h = 2 * rand() - 1, radius = Math.sqrt(1 - h*h);
+        p.qx = radius * Math.cos(a); p.qz = radius * Math.sin(a); p.qy = h;
+        p.size = rand() ** 2;
+        p.speed = (.32 + .68 * rand()) * (1 - .33 * p.size);
+        p.life = .65 + rand() * .75;
+        p.hot = .7 + rand() * .87;
+        p.shutter = .024 + rand() * .05;
+      }
+      for (const a of hit.ash) {
+        a.start = rand() * .33; a.end = 1 + rand();
+        a.f = rand() * TAU; a.speed = .55 + 2 * rand();
+        a.wind = rand() * 2 - .83;
+        a.x = (rand() - .5) * 1.6; a.y = rand() * .19;
+        a.size = .009 + .026 * rand();
+      }
+      hits.push(hit);
+      return hit;
+    }
+
+    // A changed physics slider replays the same initial directions to the current age.
+    function launch(hit) {
+      const m = Math.sqrt(hit.ax**2 + hit.az**2);
+      const tilt = Math.min(1, m) * 1.34;
+      const scale = m ? Math.sin(tilt) / m : 0;
+      const nx = hit.ax * scale, ny = Math.cos(tilt), nz = hit.az * scale;
+      for (const p of hit.chips) {
+        const x = nx + p.qx * P.spread, y = ny + p.qy * P.spread, z = nz + p.qz * P.spread;
+        const v = P.speed * p.speed / Math.sqrt(x*x + y*y + z*z);
+        p.vx = v*x; p.vy = v*Math.abs(y); p.vz = v*z;
+        p.x = p.y = p.z = p.tick = 0;
+      }
+      hit.revision = revision;
+    }
+    function move(p) {
+      const speed = Math.sqrt(p.vx*p.vx + p.vy*p.vy + p.vz*p.vz);
+      const drag = 1 / (1 + P.drag * speed * step);
+      p.vx *= drag; p.vz *= drag; p.vy = p.vy * drag - P.gravity * step;
+      p.x += step * p.vx; p.y += step * p.vy; p.z += step * p.vz;
+      if (p.y < 0) {
+        p.y = 0; p.vy *= -.32; p.vx *= .76; p.vz *= .76;
+      }
+      p.tick++;
+    }
+    function sparks(hit, x, y, t) {
+      if (hit.revision !== revision) launch(hit);
+      for (let i = 0; i < P.count; i++) {
+        const p = hit.chips[i];
+        if (t >= p.life) continue;
+        // At most 168 steps, even on a seek. Extrapolate the fraction for slow playback.
+        const tick = Math.floor(t / step + 1e-9);
+        for (let n = p.tick; n < tick; n++) move(p);
+        const dt = t - tick * step;
+        const z = p.z + p.vz * dt, altitude = Math.max(0, p.y + p.vy * dt);
+        const perspective = clamp(1 - z * .047, .6, 1.55);
+        const sx = x + (p.x + p.vx * dt) * perspective;
+        const sy = y + (.9165 * altitude + .4 * z) * perspective;
+        const vx = p.vx * perspective, vy = (.9165 * p.vy + .4 * p.vz) * perspective;
+        const shutter = Math.min(t*.73, p.shutter);
+        const glow = Math.exp(-t / P.cool);
+        const focus = clamp((Math.abs(z) - 1.25) * .42);
+        const size = Math.max(pixel * .72, (.014 + .018 * p.size) * perspective);
+        const light = (1.02 + .57 * p.size) * glow * p.hot * smooth((p.life-t)/.34)
+                    * smooth(t/.068) / (1 + focus * 1.65);
+        const g = .19 + .73 * glow, b = .025 + .69 * glow * glow;
+        line(sx-vx*shutter, sy-vy*shutter, sx, sy, light, g*light, b*light,
+          size * (1 + 2.7*focus), .92, .41);
+        // A grazing fragment throws a short diffuse reflection underneath itself.
+        if (altitude < .72) {
+          const f = light * .18 * (1-altitude/.72) ** 2;
+          const fy = y + .4*z*perspective;
+          line(sx-.045, fy, sx+.045, fy, f, f*g, .02*f, .044, 0, .43);
+        }
+      }
+    }
+    function embers(hit, x, y, age) {
+      for (const p of hit.ash) {
+        const t = age - p.start;
+        if (t <= 0 || age >= p.end) continue;
+        const phi = p.f + 4*t;
+        const px = x + p.x + t * (p.wind + Math.sin(phi) * .22);
+        const py = y + p.y + t * (p.speed + Math.cos(phi*.7) * .24);
+        const hot = 1 - t / (p.end - p.start);
+        const f = (.95 + .22 * Math.sin(2*phi)) * smooth(t/.16) * smooth(hot*2.65);
+        line(px, py, px, py+.014, f, f*(.12+.45*hot), f*.1*hot, Math.max(pixel*.64, p.size), 0, .39);
+      }
+    }
+    function cracks(hit, x, y, heat, age) {
+      const v = hit.veins;
+      for (let i = 0; i < hit.end; i += 6) {
+        const dist = v[i+4];
+        const arrival = smooth((age - .046 * dist) / .04);
+        const coal = .83 + .17 * Math.sin(4.5 * age - 3 * dist + i);
+        const f = v[i+5] * heat * arrival * coal;
+        if (f < .012) continue;
+        line(x+v[i], y+v[i+1], x+v[i+2], y+v[i+3], f*1.29, f*(.13+.48*heat), f*.16*heat,
+          Math.max(pixel*.55, .009 + v[i+5]*.022), 0, .52);
+      }
+    }
+
+    let aim = null;
+    function draw() {
+      if (!canvas.height) return;
+      gl.useProgram(surface.p);
+      gl.uniform2f(surface.view, width, 10);
+      gl.uniform1f(surface.pixel, pixel);
+      patch(0, width/2, 5, width/2, 5);
+      if (on.effect) for (const hit of hits) {
+        const x = hit.x*width, y = hit.y*10;
+        // Remove floating-point drift at the cut without rounding the running clock.
+        const t = Math.round(hit.age * 1e9) / 1e9;
+        if (t >= Math.max(P.mark, P.smoke + .04, 2)) continue;
+        const u = on.ring ? clamp(t/P.duration) : 1;
+        const radius = P.radius * (on.ease ? 2*u-u*u : u);
+        const heat = on.mark ? Math.exp(-t/P.mark) * smooth((1-t/P.mark)*2) : 0;
+        gl.uniform2f(surface.centre, x, y);
+        gl.uniform1f(surface.age, t);
+        gl.uniform1f(surface.seed, hit.seed % 67);
+        if (heat > 0 || u < 1) {
+          gl.uniform1f(surface.radius, radius);
+          gl.uniform1f(surface.phase, u);
+          gl.uniform1f(surface.heat, heat);
+          const reach = u < 1 ? radius+5 : 0;
+          patch(1, x, y, Math.max(6, reach), Math.max(4, .4*reach));
+          if (heat > 0) { cracks(hit, x, y, heat, t); flush(); }
+        }
+        if (on.smoke && t > .04 && t < .04 + P.smoke) {
+          gl.uniform1f(surface.life, P.smoke);
+          patch(2, x, y+2.7, 5, 2.95);
+        }
+        if (on.sparks && t < 1.4) sparks(hit, x, y, t);
+        if (on.embers && t < 2) embers(hit, x, y, t);
+        flush();
+        if (on.flash && t + 1e-9 < hit.white) patch(3, x, y, 4, 2);
+      }
+      if (aim) {
+        const x = aim.x*width, y = aim.y*10;
+        gl.uniform2f(surface.centre, x, y);
+        gl.uniform2f(surface.aim, aim.ax*2, aim.az*2);
+        patch(4, x, y, 2.55, 2.55);
+      }
+    }
+    function resize() {
+      const r = demo.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.round(r.width*dpr);
+      canvas.height = Math.round(r.height*dpr);
+      width = 10 * canvas.width / canvas.height;
+      pixel = 10 / canvas.height;
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      draw();
+    }
+
+    let playing = !reduced.matches, raf = 0, last = 0, parentPaused = false;
+    let preset = null, waiting = false, pending = null, next = 0, index = 0;
+    let lastStrike = -Infinity, idle = 0;
+    // At 0.5x, one interval is exactly 90 recorder steps of 33 ms. Three make 8.91 s.
+    // All noise is local to hit age. Pre-roll the preceding mark across the cut.
+    const interval = 1.485, opening = .145;
+    const tour = [
+      [.482, .385, .12, .02, 5157],
+      [.628, .414, -.42, -.05, 6044],
+      [.375, .378, .46, .035, 9183]
+    ];
+    function preview() {
+      hits.length = 0;
+      spawn(...tour[2], interval + opening);
+      spawn(...tour[0], opening);
+      index = 1;
+      next = interval - opening;
+      lastStrike = performance.now();
+    }
+    function controlState() {
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed', String(playing));
+      for (const b of switches) {
+        const key = b.dataset.switch;
+        b.setAttribute('aria-pressed', String(on[key]));
+        if (key === 'effect') b.textContent = on.effect ? 'Effect on' : 'Effect off';
+      }
+    }
+    function clearPreset() {
+      preset = null;
+      waiting = false;
+      showing.textContent = '';
+      showing.className = 'fx-showing';
+      for (const b of tries) b.setAttribute('aria-pressed', 'false');
+    }
+    const physical = ['speed', 'gravity', 'spread', 'drag'];
+    for (const k of KNOBS) {
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.dataset.knob = k.id;
+      row.innerHTML = `<span>${k.label} <i class="fx-sym">${k.sym}</i></span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}"><small class="fx-knob-why"><b>${k.does}</b> ${k.cause}</small>`;
+      k.input = row.querySelector('input');
+      const out = row.querySelector('output');
+      k.show = () => {
+        P[k.id] = +k.input.value;
+        out.textContent = P[k.id] + k.unit;
+      };
+      k.input.addEventListener('input', () => {
+        clearPreset();
+        k.show();
+        if (physical.includes(k.id)) revision++;
+        if (k.id === 'flash') {
+          // The tail can move only while the same uninterrupted flash is still visible.
+          for (const h of hits) if (h.age < h.white) h.white = P.flash/60;
+        }
+        draw();
+      });
+      k.show();
+      $('knobs').append(row);
+    }
+
+    // Flash permission belongs to a new hit. No control, reset or preset resets the gate.
+    function extinguish() {
+      for (const h of hits) h.white = 0;
+    }
+    function strike(x, y, ax, az, seed, age) {
+      const now = performance.now();
+      if (now - lastStrike < 540) return false;
+      lastStrike = now;
+      extinguish();
+      const h = spawn(x, y, ax, az, seed, age);
+      if (playing && on.flash && on.effect) h.white = P.flash/60;
+      return true;
+    }
+    function requestHit(target) {
+      clearPreset();
+      on.auto = false;
+      idle = 0;
+      controlState();
+      pending = [target.x, target.y, target.ax, target.az, (Math.random()*4294967296) >>> 0];
+      if (!playing) {
+        if (!parentPaused && performance.now()-lastStrike >= 540) {
+          hits.length = 0;
+          strike(...pending, opening);
+        }
+        pending = null;
+        draw();
+      }
+    }
+    function automatic() {
+      const pr = PRESETS[preset];
+      const where = pr ? [.5, .355, ...(pr.aim || [0, 0]), 5157] : tour[index];
+      if (!strike(...where, Math.max(0, -next))) {
+        next = 0;
+        return;
+      }
+      index = (index+1) % tour.length;
+      // Isolated comparisons replay sooner, always with the same seed and aim.
+      next += pr ? Math.max(.65, P.rate*2.9) : interval;
+    }
+    function reset(pr) {
+      clearPreset();
+      aim = pending = null;
+      extinguish();
+      for (const k of KNOBS) {
+        k.input.value = pr?.knobs[k.id] ?? k.value;
+        k.show();
+      }
+      for (const key in on) on[key] = pr?.switches?.[key] ?? true;
+      revision++;
+      next = index = 0;
+      controlState();
+    }
+    $('reset').onclick = () => {
+      reset();
+      if (!playing && performance.now()-lastStrike >= 540) preview();
+      draw();
+    };
+    for (const b of switches) b.onclick = () => {
+      const key = b.dataset.switch;
+      clearPreset();
+      on[key] = !on[key];
+      if (key === 'auto') {
+        pending = null;
+        next = 0;
+      }
+      if (!on.effect || !on.flash) extinguish();
+      controlState();
+      draw();
+    };
+    // A held Enter must never strobe the comparison or repeatedly reset a preset.
+    for (const b of [...switches, ...tries, playBtn, $('reset')]) {
+      b.addEventListener('keydown', e => {
+        if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
+      });
+    }
+    for (const b of tries) b.onclick = () => {
+      const id = b.dataset.preset, pr = PRESETS[id];
+      if (preset === id) {
+        reset();
+      } else {
+        reset(pr);
+        preset = id;
+        waiting = true;
+        b.setAttribute('aria-pressed', 'true');
+        showing.textContent = pr.label;
+        showing.className = 'fx-showing is-on ' + (pr.good ? 'is-good' : 'is-bad');
+        playing = true;
+      }
+      window.fxReveal?.(demo);
+      sync();
+    };
+
+    // Drag away from the contact to tilt the normal. Keyboard aim uses the same vector.
+    const note = $('note'), hint = note.textContent;
+    const cursor = { x: .5, y: .355, ax: 0, az: 0 };
+    let pointer = null;
+    function point(e) {
+      const r = canvas.getBoundingClientRect();
+      return { x: (e.clientX-r.left)/r.width, y: (r.bottom-e.clientY)/r.height };
+    }
+    function lean(x, z) {
+      const m = Math.max(1, Math.sqrt(x*x+z*z));
+      cursor.ax = x/m;
+      cursor.az = z/m;
+    }
+    function drag(e) {
+      const p = point(e);
+      const x = (p.x-cursor.x)*width, z = (p.y-cursor.y)*10;
+      if (x*x+z*z > .017) lean(x/2, z/2);
+      else lean(0, 0);
+      if (!playing) draw();
+    }
+    canvas.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0) return;
+      canvas.setPointerCapture(e.pointerId);
+      pointer = e.pointerId;
+      const p = point(e);
+      cursor.x = clamp(p.x); cursor.y = clamp(p.y);
+      lean(0, 0);
+      aim = cursor;
+      if (!playing) draw();
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (e.pointerId === pointer) drag(e);
+    });
+    canvas.addEventListener('pointerup', e => {
+      if (pointer !== e.pointerId) return;
+      drag(e);
+      pointer = aim = null;
+      requestHit(cursor);
+    });
+    function cancelAim() {
+      pointer = aim = null;
+      note.textContent = hint;
+      if (!playing) draw();
+    }
+    canvas.addEventListener('pointercancel', cancelAim);
+    canvas.addEventListener('blur', cancelAim);
+    canvas.addEventListener('focus', () => {
+      if (canvas.matches(':focus-visible')) {
+        aim = cursor;
+        note.textContent = 'Arrows move. Shift + arrows aim. Enter hits.';
+        if (!playing) draw();
+      }
+    });
+    canvas.addEventListener('keydown', e => {
+      if (pointer !== null) return;
+      const dx = Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft');
+      const dy = Number(e.key === 'ArrowUp') - Number(e.key === 'ArrowDown');
+      if (dx || dy) {
+        e.preventDefault();
+        aim = cursor;
+        if (e.shiftKey) lean(cursor.ax + dx*.1, cursor.az + dy*.1);
+        else {
+          cursor.x = clamp(cursor.x + dx*.25/width);
+          cursor.y = clamp(cursor.y + dy*.025);
+        }
+      } else if (e.key === 'Escape') {
+        lean(0, 0);
+        cancelAim();
+      } else if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        if (!e.repeat) {
+          aim = null;
+          requestHit(cursor);
+        }
+      }
+      if (!playing) draw();
+    });
+    canvas.addEventListener('click', e => {
+      if (!e.detail && !e.pointerType) requestHit(cursor);
+    });
+
+    function advance(dt) {
+      if (waiting) {
+        const r = demo.getBoundingClientRect();
+        const visible = Math.min(innerHeight, r.bottom) - Math.max(0, r.top);
+        if (visible < Math.min(innerHeight, r.height)*.96 || performance.now()-lastStrike < 540) return;
+        hits.length = 0;
+        waiting = false;
+        dt = 0;
+      }
+      if (embed && !on.auto && (idle += dt) >= 3) {
+        on.auto = true;
+        next = 0;
+      }
+      const elapsed = dt*P.rate;
+      for (const h of hits) h.age += elapsed;
+      if (pending) {
+        if (strike(...pending, 0)) pending = null;
+      } else if (on.auto) {
+        if (next > 0) next -= elapsed;
+        if (next <= 1e-9) automatic();
+      }
+    }
+    function frame(now) {
+      const dt = clamp((now-last)/1000, 0, .05);
+      last = now;
+      advance(dt);
+      if (dpr !== Math.min(2, window.devicePixelRatio || 1)) resize();
+      else draw();
+      raf = requestAnimationFrame(frame);
+    }
+    function sync() {
+      controlState();
+      cancelAnimationFrame(raf);
+      if (playing && !document.hidden && !parentPaused) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    }
+    playBtn.onclick = () => { playing = !playing; sync(); };
+    document.addEventListener('visibilitychange', sync);
+    reduced.addEventListener('change', () => {
+      if (reduced.matches) { playing = false; sync(); }
+    });
+    if (embed) window.addEventListener('message', e => {
+      if (e.source !== parent) return;
+      if (e.data?.fx === 'pause') parentPaused = true;
+      else if (e.data?.fx === 'play') parentPaused = false;
+      else return;
+      sync();
+    });
+    preview();
+    new ResizeObserver(resize).observe(demo);
+    resize();
+    sync();
+  })();
+  </script>
+</body>
+
+</html>
