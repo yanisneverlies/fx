@@ -1027,3 +1027,9 @@ html.fx-benched, html.fx-benched body { height: 100%; overflow: hidden; }
 @media (hover: hover) and (pointer: fine) {
   .fx-rail a:hover .fx-rail-tip { opacity: 1; visibility: visible; transform: translateY(-50%) scale(1); transition-delay: 0s; }
 }
+
+/* Home header: the fx mark (same glyphs as icon.svg), drawn in the text colour so it follows the theme. */
+.fxh-logo { line-height: 0; }
+.fxh-mark { display: block; height: 4.5rem; width: auto; margin-left: -0.2rem; }
+.fxh-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 640px) { .fxh-mark { height: 3.5rem; } }
