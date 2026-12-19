@@ -142,9 +142,9 @@
   (() => {
     const KNOBS = [
       { id: 'mass', sym: 'ℳ', label: 'Chirp mass', min: 20, max: 45, step: 1, value: 30, unit: ' M☉',
-        does: 'Raise it for a shorter, stronger chirp.', cause: 'Both masses set how fast the pair loses orbital energy.' },
+        does: 'Raise it for a shorter, stronger chirp. The drawing still stops at 0.30 strain.', cause: 'Both masses set how fast the pair loses orbital energy.' },
       { id: 'distance', sym: 'D', label: 'Distance', min: 200, max: 1400, step: 10, value: 410, unit: ' Mpc',
-        does: 'Move twice as far away to halve the strain.', cause: 'The wave spreads out as it travels. Its timing stays the same here.' },
+        does: 'Move twice as far away to halve the strain, until the drawing hits its 0.30 limit up close.', cause: 'The wave spreads out as it travels. Its timing stays the same here.' },
       { id: 'gain', sym: 'X', label: 'Exaggeration', min: 0.05, max: 3, step: 0.05, value: 1.25, unit: ' × 10²⁰',
         does: 'Enlarge the stretch on screen. The drawing stops at 0.30 strain.', cause: 'The real change is far too small to see.' },
       { id: 'decay', sym: 'τ<sub>d</sub>', label: 'Ringdown time', min: 2, max: 24, step: 1, value: 4, unit: ' ms',
