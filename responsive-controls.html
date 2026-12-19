@@ -1,0 +1,726 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Responsive controls – fx – Yanis</title>
+  <meta name="description" content="Jump between glass ledges. Feel what a few milliseconds of input delay, coyote time and jump buffering do to a landing." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
+</head>
+
+<body>
+  <main class="fx-shell fx-page">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 43 · Game feel</p>
+    <h1 class="fx-title">Responsive controls</h1>
+    <p class="fx-def">The jump starts the moment you press. Miss the edge by a&nbsp;few frames, early or late, and the game still takes your&nbsp;jump.</p>
+
+    <div class="fx-demo" id="demo">
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <canvas id="cv" role="button" tabindex="0" aria-label="Jump. Hold Space, Enter or a press for a higher jump. Use the left and right arrows to steer." style="cursor:pointer; touch-action:none; outline-offset:-4px"></canvas>
+      <p class="fx-demo-note"><span id="note"></span> <strong id="status"></strong></p>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="auto" aria-pressed="true">Auto jumps</button>
+      <button class="fx-button" type="button" id="effect" aria-pressed="true">Assists on</button>
+      <button class="fx-button" type="button" id="coyote" aria-pressed="true">Coyote time</button>
+      <button class="fx-button" type="button" id="buffer" aria-pressed="true">Jump buffer</button>
+      <button class="fx-button" type="button" id="variable" aria-pressed="true">Variable height</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section" id="cooking">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Let the jump outlast the&nbsp;ledge.</strong> Watch the first edge. The drop falls for 50&nbsp;ms before the press. Give it 100&nbsp;ms of coyote time and it can still push&nbsp;off.</p><button class="fx-try" type="button" data-preset="late">Show me</button></li>
+            <li><p><strong class="lead">Catch the next press on the way&nbsp;down.</strong> Hold jump 50&nbsp;ms before the middle ledge. The buffer remembers it. Look for a&nbsp;white flare as the drop springs straight back&nbsp;up.</p><button class="fx-try" type="button" data-preset="early">Show me</button></li>
+            <li><p><strong class="lead">Give a&nbsp;tap and a&nbsp;hold the same start.</strong> Release after 100&nbsp;ms on the first jump and hold through the second. Watch how much lower the first arc&nbsp;sits.</p><button class="fx-try" type="button" data-preset="hop">Show me</button></li>
+          </ol>
+        </div>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Taking the edge literally.</strong> Turn off coyote time. The same press, three frames late at 60&nbsp;Hz, sends the drop down the&nbsp;gap.</p><button class="fx-try" type="button" data-preset="strict">Show me</button></li>
+            <li><p><strong class="lead">Making me press twice.</strong> Switch off the buffer. The drop reaches the middle ledge with jump held, runs across it and falls. You’d have to let go and press&nbsp;again.</p><button class="fx-try" type="button" data-preset="lost">Show me</button></li>
+            <li><p><strong class="lead">Making the jump wait.</strong> Add 200&nbsp;ms. At full speed the drop travels 40&nbsp;px before the jump arrives. Take over and feel how far ahead you have to&nbsp;play.</p><button class="fx-try" type="button" data-preset="lag">Show me</button></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section" id="how">
+      <h2 class="fx-h">What’s going on</h2>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+          <p>Tap or press Space to start your own run. Hold to go higher. The drop runs for you until you use the arrow keys. Try jumping just as you leave the glass, then press again just before you touch down. A&nbsp;rescued jump shines white for a&nbsp;moment.</p>
+          <p>Keep two short memories. <strong>Coyote time</strong> remembers the ground you just left. <strong>Jump buffering</strong> remembers a&nbsp;press you’re still holding when you land. Spend both on take-off. Otherwise one hold can bounce forever, or a&nbsp;second press can buy a&nbsp;second jump in mid-air.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">How soon can you tell?</h3>
+          <p>From physical contact to the first visible change is <strong>input-to-photon latency</strong>. Waiting for release adds the whole hold. Start the jump on <code>pointerdown</code> or <code>keydown</code>. Save <a href="anticipation.html">fx 17 · Anticipation</a> for a&nbsp;move you can afford to wind&nbsp;up.</p>
+          <p>Annett and colleagues (2014) report that people drawing a&nbsp;line with a&nbsp;stylus could tell 7&nbsp;ms from 53&nbsp;ms. They cite earlier finger tests where people could tell 1&nbsp;ms from 6&nbsp;ms dragging a&nbsp;box, yet couldn’t tell 1&nbsp;ms from 63&nbsp;ms tapping. None of those tests measured a&nbsp;jump.</p>
+          <p>Nielsen’s tenth of a&nbsp;second is a&nbsp;guideline for feedback. See <a href="timing-budgets.html">fx 39 · Timing budgets</a>. A&nbsp;100&nbsp;ms grace period costs you no wait at all. You’re looking backwards to see whether the press counts.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">On a&nbsp;page</h3>
+          <p>Show the pressed look on contact. Let a&nbsp;normal link or button act on click, so you can slide off before release to cancel. Give a&nbsp;small icon a&nbsp;larger hit area and you forgive a&nbsp;miss in space. For a&nbsp;hover menu, wait to see if the pointer stays before opening it. That’s hover intent. Crossing the menu on the way somewhere else shouldn’t count.</p>
+          <p>For a&nbsp;flick, keep recent positions to estimate <a href="gesture-velocity.html">fx 33 · Gesture velocity</a>. For a&nbsp;jump, all the buffer needs is when you pressed and whether you’ve let&nbsp;go.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Pick the height and the time to the&nbsp;top</h3>
+          <p>Take up as positive. With constant gravity, speed falls evenly from launch speed <span class="tex">v</span> to zero. The average on the way up is half the launch speed. Multiply that by the rise time in seconds to get the height.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">\knob{height}{h}=\tfrac12 v\knob{rise}{t},\qquad 0=v-g\knob{rise}{t}</div><p>At the top, gravity has taken away all the upward speed.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">v=\frac{2\knob{height}{h}}{\knob{rise}{t}},\qquad g=\frac{2\knob{height}{h}}{\knob{rise}{t}^2}</div><p>For 208&nbsp;px in 0.4&nbsp;s, launch at 1,040&nbsp;px/s and pull down at 2,600&nbsp;px/s². Set the hang band to zero to see that arc.</p></div>
+            <div class="fx-eq"><div class="tex-d">v_r=v-g t_r,\qquad h_r=vt_r-\tfrac12gt_r^2+\frac{(\knob{keep}{k}v_r)^2}{2g}</div><p>Let go while rising at time <span class="tex">t_r</span>, before the hang starts. After 0.1&nbsp;s you’re 91&nbsp;px up. Keep half the remaining 780&nbsp;px/s and you climb another 29.25&nbsp;px. That makes 120.25&nbsp;px.</p></div>
+          </div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p><em>Celeste</em> gives you 100&nbsp;ms off the edge and holds your launch speed for part of the rise. Here you cut speed once on release. Turn off <strong>Variable height</strong> and every jump behaves like a&nbsp;hold. The 100&nbsp;ms buffer is this demo’s own choice. Added delay queues presses and releases on top of your device’s own delay.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">t_{\rm input}=t_{\rm event}+\knob{delay}{D}</div><p>At zero delay, handle the press immediately. Accept it on glass or within <span class="tex">\knob{grace}{C}</span> of walking off. Otherwise keep it for up to <span class="tex">\knob{memory}{B}</span> or until release, whichever comes first.</p></div>
+            <div class="fx-eq"><div class="tex-d">y'=y+u\Delta t-\tfrac12g_*\Delta t^2,\quad u'=u-g_*\Delta t</div><p>Step every 5&nbsp;ms, taking at most 50&nbsp;ms per frame. For <strong>apex hang</strong>, halve gravity while held near the top, from <span class="tex">u=\knob{band}{b}v</span> until <span class="tex">u=-\knob{band}{b}v</span>. That gives you longer to steer. At the defaults a&nbsp;hold rises 211.25&nbsp;px in 0.45&nbsp;s.</p></div>
+            <div class="fx-eq"><div class="tex-d">t_{\rm run}=\frac{\knob{speed}{V}}{\knob{accel}{a}},\qquad s_{\rm stop}=\frac{\knob{speed}{V}^2}{2\knob{brake}{d}}</div><p>Steer towards the chosen speed. Release the arrow to slow down more gently. At the defaults you reach 200&nbsp;px/s in 0.1&nbsp;s and coast 20&nbsp;px in 0.2&nbsp;s. Each step uses the average of the old and new speeds.</p></div>
+          </div>
+          <dl class="fx-where">
+            <div><dt class="tex">y,u,g_*</dt><dd>Height, upward speed and gravity for this step. The canvas measures 800 by 500 before scaling. Its vertical axis points down, so the code flips the signs.</dd></div>
+            <div><dt>Assists off</dt><dd>Only a&nbsp;grounded press counts. Every jump follows the same full arc with no hang. Steering and added delay stay as you set them.</dd></div>
+            <div><dt>Knobs</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="delay">D delay</button><button class="fx-var" type="button" data-knob="grace">C coyote</button><button class="fx-var" type="button" data-knob="memory">B buffer</button><button class="fx-var" type="button" data-knob="height">h height</button><button class="fx-var" type="button" data-knob="rise">t rise</button><button class="fx-var" type="button" data-knob="keep">k retained speed</button><button class="fx-var" type="button" data-knob="band">b hang</button><button class="fx-var" type="button" data-knob="speed">V run</button><button class="fx-var" type="button" data-knob="accel">a acceleration</button><button class="fx-var" type="button" data-knob="brake">d braking</button></dd></div>
+          </dl>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fx-section" id="sources">
+      <h2 class="fx-h">Sources</h2>
+      <ol class="fx-refs">
+        <li><a href="https://webdocs.cs.ualberta.ca/~wfb/publications/C-2014-GI-Latency.pdf" target="_blank" rel="noopener">How Low Should We Go? Understanding the Perception of Latency While Inking</a><span class="fx-src-host">Annett et al., Graphics Interface 2014</span><p>Stylus tests and a&nbsp;summary of earlier results for finger taps and drags.</p></li>
+        <li><a href="https://www.nngroup.com/articles/response-times-3-important-limits/" target="_blank" rel="noopener">Response Times: The 3 Important Limits</a><span class="fx-src-host">Jakob Nielsen, 1993, updated 2014</span><p>Where the tenth of a&nbsp;second guideline comes from.</p></li>
+        <li><a href="https://github.com/NoelFB/Celeste/blob/master/Source/Player/Player.cs" target="_blank" rel="noopener">Celeste, Player.cs</a><span class="fx-src-host">Noel Berry</span><p>The grace timer, launch speed clamp and gravity near the top.</p></li>
+        <li><a href="https://www.mattmakesgames.com/articles/celeste_and_forgiveness/index.html" target="_blank" rel="noopener">Celeste &amp; Forgiveness</a><span class="fx-src-host">Maddy Thorson</span><p>Why a&nbsp;late jump counts and an&nbsp;early hold fires on landing.</p></li>
+        <li><a href="https://www.w3.org/TR/WCAG22/" target="_blank" rel="noopener">Web Content Accessibility Guidelines 2.2</a><span class="fx-src-host">W3C, 2024</span><p>Pointer cancellation in 2.5.2 and target size in 2.5.8.</p></li>
+        <li><a href="https://www.w3.org/TR/pointerevents3/" target="_blank" rel="noopener">Pointer Events Level 3</a><span class="fx-src-host">W3C</span><p>What triggers <code>pointerdown</code> and <code>pointerover</code>.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    Anticipation: absent on purpose, a windup would spend the player's input time.
+    Attack and recovery: present, instant launch and slower recoil after a landing.
+    Z axis: present, the drop swells towards us and its reflection recedes.
+    Material change: present, light pools inside the glass under the drop.
+    Secondary motion: present, fine threads peel away from the wake and settle.
+    Falloff: present, the reflection broadens and dims with height.
+    Size: n/a, the same drop makes every jump.
+    Alive: present, fixed-step physics and a wake built from actual positions, periodic in auto play.
+    Impact: present, a short contact flare and squash without camera shake.
+  --> */
+  (() => {
+    // Canvas 2D draws the changing flight path and pools of light without a per-pixel shader.
+    const KNOBS = [
+      { id: 'delay', sym: 'D', label: 'Added delay', min: 0, max: 200, step: 5, value: 0, unit: ' ms',
+        does: 'Holds your inputs in a queue.', cause: 'Try 200 ms, then go back to zero. Feel when the drop leaves the glass.' },
+      { id: 'grace', sym: 'C', label: 'Coyote time', min: 0, max: 300, step: 5, value: 100, unit: ' ms',
+        does: 'Accepts a jump after you run off the edge.', cause: 'Too long and you can push off thin air halfway down the gap.' },
+      { id: 'memory', sym: 'B', label: 'Jump buffer', min: 0, max: 300, step: 5, value: 100, unit: ' ms',
+        does: 'Keeps an early press alive while you hold it.', cause: 'A longer window lets an older press launch you on landing.' },
+      { id: 'keep', sym: 'k', label: 'Speed kept on release', min: 10, max: 100, step: 5, value: 50, unit: '%',
+        does: 'Keeps part of your upward speed when you let go.', cause: 'Lower it for a shorter hop. A full hold keeps its height.' },
+      { id: 'height', sym: 'h', label: 'Jump height', min: 100, max: 248, step: 4, value: 208, unit: ' px',
+        does: 'Sets the rise before adding hang time.', cause: 'Raise it to clear a taller ledge in the same time.' },
+      { id: 'rise', sym: 't', label: 'Time to apex', min: 260, max: 560, step: 10, value: 400, unit: ' ms',
+        does: 'Sets how long the basic climb takes.', cause: 'A longer climb gives you more time to cross the gap.' },
+      { id: 'band', sym: 'b', label: 'Hang band', min: 0, max: 30, step: 2.5, value: 12.5, unit: '%',
+        does: 'Halves gravity near the top of a held jump.', cause: 'A wider band starts the hang at a larger fraction of launch speed.' },
+      { id: 'speed', sym: 'V', label: 'Run speed', min: 120, max: 320, step: 10, value: 200, unit: ' px/s',
+        does: 'Sets your top speed in either direction.', cause: 'Go too fast and the same jump can sail past the next ledge.' },
+      { id: 'accel', sym: 'a', label: 'Acceleration', min: 400, max: 4000, step: 100, value: 2000, unit: ' px/s²',
+        does: 'Sets how quickly steering changes your speed.', cause: 'Raise it to turn faster, even in the air.' },
+      { id: 'brake', sym: 'd', label: 'Braking', min: 400, max: 4000, step: 100, value: 1000, unit: ' px/s²',
+        does: 'Slows you after you release an arrow.', cause: 'Lower it to slide further before stopping or turning on an auto run.' }
+    ];
+    const PRESETS = {
+      late:   { good: true, label: '50 ms late', knobs: { grace: 100 } },
+      early:  { good: true, label: '50 ms early', knobs: { memory: 100 } },
+      hop:    { good: true, label: 'Tap, then hold', knobs: { keep: 50 } },
+      strict: { good: false, label: 'No coyote time', flags: { coyote: false } },
+      lost:   { good: false, label: 'No jump buffer', flags: { buffer: false } },
+      lag:    { good: false, label: '200 ms late', knobs: { delay: 200 } }
+    };
+    const P = Object.fromEntries(KNOBS.map(k => [k.id, k.value]));
+    const flags = { effect: true, coyote: true, buffer: true, variable: true };
+    const on = key => flags.effect && flags[key];
+    const ledges = [[26,227,380], [294,506,336], [573,774,380]];
+    const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+    const STEP = 5, dt = STEP / 1000, PERIOD = 6600;
+    let auto = true, preset = null, clock = 0, remainder = 0, s;
+    const history = [], lights = [], queue = [];
+    function start(x = 85, moving = false) {
+      s = {
+        x, y: 380, vx: moving ? P.speed : 0, vy: 0, floor: 0, dir: 1, steering: null, ready: false,
+        stage: 0, upAt: Infinity, held: false, sustain: false,
+        edge: -Infinity, pending: -Infinity, rescue: -Infinity, impact: -Infinity,
+        launched: -Infinity, status: '', until: 0
+      };
+      history.length = lights.length = queue.length = 0;
+    }
+    function tell(message) {
+      s.status = message;
+      s.until = clock + 570;
+    }
+    function flash(kind) {
+      lights.push({ x: s.x, y: s.y, floor: s.floor, at: clock, kind });
+    }
+    function launch(reason) {
+      if (reason) s.rescue = clock;
+      tell(reason || 'Jump');
+      flash(reason ? 'saved' : 'lift');
+      s.floor = -1;
+      s.edge = s.pending = -Infinity;
+      s.vy = -2 * P.height / (P.rise / 1000);
+      s.launched = clock;
+      s.sustain = true;
+    }
+    function apply(key, value) {
+      if (key === 'steer') {
+        s.steering = value;
+        return;
+      }
+      if (value === s.held) return;
+      s.held = value;
+      if (!value) {
+        s.pending = -Infinity;
+        if (s.sustain && on('variable')) {
+          if (s.vy < 0) s.vy *= P.keep / 100;
+          s.sustain = false;
+        }
+      } else if (s.floor >= 0) launch('');
+      else if (on('coyote') && P.grace && clock - s.edge <= P.grace) launch('Late jump');
+      else if (on('buffer') && P.memory) {
+        s.pending = clock;
+        tell('Press stored');
+      } else tell('Missed');
+    }
+    function input(key, value) {
+      if (key === 'jump' && value && P.delay) tell('Pressed');
+      if (!P.delay && !queue.length) apply(key, value);
+      else queue.push({ key, value, at: clock + P.delay });
+    }
+    function pressFor(ms) {
+      input('jump', true);
+      s.upAt = clock + ms;
+      s.stage++;
+    }
+    // Script only the buttons. The same collision test decides every landing.
+    function pilot(g) {
+      if (clock >= s.upAt) {
+        input('jump', false);
+        s.upAt = Infinity;
+      }
+      const out = s.dir > 0;
+      if (s.stage === 0) {
+        if (!out && s.x <= (preset === 'lag' ? 630 : 590)) pressFor(560);
+        else if (out && (preset === 'hop' || preset === 'lag')) {
+          if (s.x >= 204) pressFor(preset === 'hop' ? 100 : 560);
+        } else if (out && clock - s.edge >= 50 && Number.isFinite(s.edge)) pressFor(560);
+      } else if (s.stage === 1 && s.upAt === Infinity) {
+        if (!out && s.x <= (preset === 'lag' ? 364 : 324)) pressFor(100);
+        else if (out && preset === 'hop') {
+          if (s.x >= 425) pressFor(560);
+        } else if (out && s.vy > 0 && s.y < 336 && s.y + .05*s.vy + .5*g*.05**2 >= 336) {
+          pressFor(620);
+        }
+      }
+    }
+    function run() {
+      if (s.ready) return;
+      // The two turns are mirror images. At the defaults: 630 px in 3.3 s each way.
+      const brake = s.dir > 0 ? s.x >= 695 : s.x <= 105;
+      if (s.steering === null && brake && s.vx === 0) {
+        s.dir *= -1;
+        s.stage = 0;
+      }
+      const steer = s.steering ?? ((s.dir > 0 ? s.x >= 695 : s.x <= 105) ? 0 : s.dir);
+      const limit = (steer ? P.accel : P.brake) * dt;
+      const vx = s.vx + clamp(steer * P.speed - s.vx, -limit, limit);
+      s.x += (vx + s.vx) * dt / 2;
+      s.vx = vx;
+      if (s.x < 42 || s.x > 758) {
+        s.x = clamp(s.x, 42, 758);
+        s.vx = 0;
+      }
+    }
+    function step() {
+      clock += STEP;
+      run();
+      const t = P.rise / 1000, g = (2 * P.height / t) / t;
+      const under = ledges.findIndex(([a,b]) => s.x >= a && s.x <= b);
+      if (s.floor >= 0 && under !== s.floor) {
+        s.edge = clock;
+        s.floor = -1;
+      }
+      if (s.floor < 0 && s.edge !== clock) {
+        const band = g * t * P.band / 100;
+        const gravity = flags.effect && s.sustain && s.vy >= -band && s.vy < band ? g/2 : g;
+        const before = s.y;
+        s.y += s.vy * dt + .5 * gravity * dt * dt;
+        s.vy += gravity * dt;
+        const floorY = ledges[under]?.[2];
+        if (before <= floorY && s.y >= floorY && s.vy > 0) {
+          s.floor = under;
+          s.y = floorY;
+          s.vy = 0;
+          s.sustain = false;
+          s.impact = clock;
+          s.edge = -Infinity;
+          flash('land');
+          if (on('buffer') && s.held && clock - s.pending <= P.memory) launch('Early jump');
+          s.pending = -Infinity;
+        }
+      }
+      if (Number.isFinite(s.pending) && clock - s.pending > P.memory) {
+        s.pending = -Infinity;
+        tell('Missed');
+      }
+      while (queue.length && queue[0].at <= clock) {
+        const action = queue.shift();
+        apply(action.key, action.value);
+      }
+      if (auto) pilot(g);
+      if (s.y > 565) {
+        const steering = s.steering;
+        const ready = !auto && steering === null;
+        start(ready ? 204 : 85);
+        s.steering = steering;
+        s.ready = ready;
+      }
+      if (clock % 10 === 0) {
+        history.push({ x: s.x, y: s.y, at: clock, floor: s.floor, saved: clock - s.rescue });
+        if (history.length > 230) history.shift();
+      }
+      while (lights.length && clock - lights[0].at > 1050) lights.shift();
+    }
+    function advance(ms) {
+      remainder += ms;
+      for (let i = 0; i < 10 && remainder >= STEP; i++) {
+        step();
+        remainder -= STEP;
+      }
+    }
+    function restart(preview = false) {
+      clock = remainder = 0;
+      start();
+      // Open 2.34 s into the route with both arcs visible and the entire 2.3 s trail populated.
+      if (preview) for (let i = 0; i < 468; i++) step();
+    }
+
+    const demo = document.getElementById('demo');
+    const canvas = document.getElementById('cv');
+    const ctx = canvas.getContext('2d', { alpha: false });
+    const embed = document.documentElement.classList.contains('fx-embed');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const note = document.getElementById('note'), status = document.getElementById('status');
+    const showing = document.getElementById('showing');
+    const playBtn = document.getElementById('play'), autoBtn = document.getElementById('auto');
+    const TAU = Math.PI * 2;
+    const copper = '255,103,44', peach = '255,169,104', ivory = '255,235,207';
+    const rgb = (c,a) => 'rgba(' + c + ',' + clamp(a,0,1) + ')';
+    let dpr, playing = !reduced.matches, waiting = null, raf = 0, last = 0;
+    // Reuse a smooth light profile. Transparent padding keeps the boundary invisible.
+    function lamp(colour) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 160;
+      const g = c.getContext('2d');
+      const profile = g.createRadialGradient(80,80,0,80,80,78);
+      for (let i=0; i<=24; i++) profile.addColorStop(i/24, rgb(colour, (1-(i/24)**2)**4));
+      g.fillStyle = profile;
+      g.fillRect(0,0,160,160);
+      return c;
+    }
+    const amber = lamp(copper), gold = lamp(peach), white = lamp(ivory);
+    function glow(image,x,y,w,h,a) {
+      if (a < .001) return;
+      ctx.globalAlpha = Math.min(a,1);
+      ctx.drawImage(image,x-w,y-h,2*w,2*h);
+      ctx.globalAlpha = 1;
+    }
+    function ledge([a,b,y],i) {
+      const w = b-a, mid = (a+b)/2;
+      const above = Math.abs(y-s.y), dx = Math.max(0,a-s.x,s.x-b);
+      const near = 1/(1+(above/73)**2+(dx/45)**2);
+      const spread = 1 + above/135;
+      ctx.save();
+      ctx.translate(0,y);
+      // A smoked face dissolves into the field. Only the light inside it is clipped.
+      const face = ctx.createLinearGradient(0,0,0,76);
+      face.addColorStop(0,'rgba(78,58,51,.63)');
+      face.addColorStop(.17,'rgba(40,32,31,.62)');
+      face.addColorStop(1,'rgba(18,14,14,0)');
+      ctx.beginPath();
+      ctx.roundRect(a,0,w,78,[5,5,0,0]);
+      ctx.fillStyle = face;
+      ctx.fill();
+      ctx.save();
+      ctx.clip();
+      ctx.globalCompositeOperation = 'lighter';
+      glow(gold,mid,0,w*.8,12,.095);
+      glow(amber,s.x,0,145*spread,82,near*.38);
+      glow(gold,s.x,6,49*spread,50,near*.47);
+      glow(white,s.x,0,36*spread,16,near*.64);
+      for (const p of lights) {
+        if (p.floor !== i) continue;
+        const t = (clock-p.at)/1050, power = (1-t)**3;
+        glow(amber,p.x,0,100+220*t,85,power*.42);
+        glow(gold,p.x,0,65+180*t,17+37*t,power*.62);
+      }
+      ctx.restore();
+      ctx.globalCompositeOperation = 'lighter';
+      glow(gold,mid,0,w*.59,4,.23);
+      glow(amber,s.x,0,133*spread,36,near*.24);
+      glow(white,s.x,0,79,7,near*.52);
+      for (const p of lights) {
+        if (p.floor !== i) continue;
+        const t = (clock-p.at)/1050, fade = (1-t)**4;
+        glow(amber,p.x,0,158+60*t,100,fade*.3);
+        glow(white,p.x,0,86+120*t,8+26*t,fade*.65);
+      }
+      ctx.restore();
+    }
+
+    // A ribbon follows the measured path. Vary its width instead of breaking it into strokes.
+    function wake(phase) {
+      const path = [];
+      let prevX = s.x, prevY = s.y-19;
+      for (let i=history.length-1; i>=0; i--) {
+        const p = history[i], age = (clock-p.at)/2300;
+        // Fresh light leaves the centre. The older trace settles down to the glass.
+        const u = clamp((336-p.y)/120,0,1);
+        const offset = Math.max(u*u*(3-2*u),Math.max(0,1-age*11)**2);
+        const x=p.x, y=p.y-19*offset, dx=x-prevX, dy=y-prevY;
+        const len = Math.hypot(dx,dy);
+        if (len < .05) continue;
+        const fade = (1-age)**1.4;
+        const hot = Math.max(0,1-p.saved/390);
+        const power = p.floor === -1 ? fade : 0;
+        const strength = power*len;
+        glow(amber,x,y,68,68,.009*strength);
+        glow(gold,x,y,20,20,.026*strength);
+        if (hot) glow(white,x,y,36,36,.028*strength*hot);
+        path.push({x,y,age,nx:-dy/len,ny:dx/len,power,hot});
+        prevX=x; prevY=y;
+      }
+      if (path.length < 2) return;
+      function thread(k,thickness,colour) {
+        ctx.beginPath();
+        for (const side of [-1,1]) {
+          for (let j=0; j<path.length; j++) {
+            const p=path[side===1 ? path.length-1-j : j];
+            const t=p.age, a=k*.73+phase*3;
+            const roll = Math.sin(14*t + a) + .42*Math.sin(22*t - phase*2 + k*.48);
+            const width = thickness * p.power * (1 + .8*p.hot);
+            const d = side*width + (k ? (6+35*t)*roll*p.power*clamp((338-p.y)/68,0,1) : 0);
+            ctx.lineTo(p.x+p.nx*d,p.y+p.ny*d);
+          }
+        }
+        ctx.closePath();
+        ctx.fillStyle=colour;
+        ctx.fill();
+      }
+      thread(0,3.5,rgb(copper,.21));
+      for (let k=1;k<=9;k++) thread(k,.61,rgb(peach,.28));
+      thread(0,1.32,rgb(ivory,.9));
+    }
+    function drop(phase) {
+      const hit = Math.max(0,1-(clock-s.impact)/420);
+      const hot = Math.max(0,1-(clock-s.rescue)/420);
+      const lift = Math.max(0,1-(clock-s.launched)/270);
+      const squash = hit ? .33*hit*hit*Math.cos((clock-s.impact)*.039) : 0;
+      const height = clamp((380-s.y)/238,0,1);
+      const r = 19+3.6*height;
+      const x = s.x, y = s.y-r*(1-squash);
+      const k = .16*Math.sin(phase*6);
+      glow(amber,x,y,214,205,.18+.18*hit);
+      glow(amber,x,y,103,103,.34+.12*lift);
+      glow(gold,x,y,63,63,.6);
+      glow(white,x,y,95,95,.66*hot);
+      ctx.save();
+      ctx.translate(x,y);
+      ctx.scale(1+squash,1-squash);
+      ctx.rotate(Math.atan2(s.vy,s.vx));
+      const stretch = Math.min(1,Math.abs(s.vy)/1000);
+      ctx.scale(1+.26*stretch,1-.15*stretch);
+      // The leading face is round. Only the trailing side stretches into the wake.
+      ctx.beginPath();
+      ctx.arc(0,0,r,-Math.PI/2,Math.PI/2);
+      const tail = r*(1+.76*stretch+.23*Math.abs(s.vx)/200);
+      ctx.bezierCurveTo(-r*.59,r,-tail,r*.39,-tail,0);
+      ctx.bezierCurveTo(-tail,-r*.39,-r*.59,-r,0,-r);
+      const bead = ctx.createRadialGradient(4,-4+k*10,2,0,0,r*1.22);
+      bead.addColorStop(0,'#ffffff');
+      bead.addColorStop(.4,'#fffaf0');
+      bead.addColorStop(.68,hot>.1?'#ffefd7':'#ffce95');
+      bead.addColorStop(1,'#f26b32');
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle=bead;
+      ctx.fill();
+      ctx.globalCompositeOperation = 'lighter';
+      glow(white,2,0,r*1.45,r*1.45,.35+hot);
+      glow(gold,-tail,0,2.5*r,1.5*r,.24);
+      ctx.restore();
+    }
+    function draw() {
+      const w=canvas.width, h=canvas.height;
+      if (!w || !h) return;
+      const phase = TAU * (clock % PERIOD) / PERIOD;
+      const scale = Math.min(w/800,h/500);
+      ctx.setTransform(1,0,0,1,0,0);
+      ctx.fillStyle = '#090809';
+      ctx.fillRect(0,0,w,h);
+      ctx.setTransform(scale,0,0,scale,w/2-400*scale,h/2-250*scale);
+      ctx.globalCompositeOperation = 'lighter';
+      glow(amber,400,310,690,401,.048);
+      glow(amber,s.x,s.y-32,420,356,.056);
+      ledges.forEach(ledge);
+      wake(phase);
+      for (const p of lights) {
+        const t = (clock-p.at)/450;
+        if (t >= 1) continue;
+        const saved=p.kind==='saved', fade=(1-t)**3;
+        glow(saved ? white : gold,p.x,p.y-18,97+64*t,85,fade*(saved ? .88 : .44));
+      }
+      drop(phase);
+      ctx.globalCompositeOperation='source-over';
+      const message = playing && s.until > clock ? s.status : '';
+      if (status.textContent !== message) status.textContent = message;
+    }
+    function resize() {
+      const rect = demo.getBoundingClientRect();
+      dpr = Math.min(2,window.devicePixelRatio || 1);
+      canvas.width=Math.round(rect.width*dpr);
+      canvas.height=Math.round(rect.height*dpr);
+      draw();
+    }
+
+    const knobsEl = document.getElementById('knobs');
+    for (const k of KNOBS) {
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.dataset.knob = k.id;
+      row.innerHTML = `<span>${k.label} <i class="fx-sym">${k.sym}</i></span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}"><small class="fx-knob-why"><b>${k.does}</b> ${k.cause}</small>`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      k.set = v => {
+        input.value = v;
+        P[k.id] = +input.value;
+        out.textContent = P[k.id] + k.unit;
+      };
+      input.addEventListener('input', () => {
+        clearPreset();
+        k.set(input.value);
+        if (['grace','memory','keep','band'].includes(k.id)) flags.effect = true;
+        if (k.id === 'grace') flags.coyote = true;
+        if (k.id === 'memory') flags.buffer = true;
+        if (k.id === 'keep') flags.variable = true;
+        controls();
+        draw();
+        if (playing && !raf) sync();
+      });
+      k.set(k.value);
+      knobsEl.append(row);
+    }
+    function controls() {
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed', String(playing));
+      autoBtn.setAttribute('aria-pressed', String(auto));
+      for (const key in flags) document.getElementById(key).setAttribute('aria-pressed', String(on(key)));
+      document.getElementById('effect').textContent = flags.effect ? 'Assists on' : 'Assists off';
+      note.textContent = !playing ? 'Paused. Press Play or jump to start.' :
+        auto ? 'Tap or Space to jump. Hold for height. ← → to steer.' :
+        s.steering === null ? 'Hold to jump higher. ← → to steer.' : '← → to run. Hold Space or tap to jump.';
+    }
+    function clearPreset() {
+      waiting?.disconnect();
+      waiting = null;
+      preset = null;
+      showing.textContent = '';
+      showing.className = 'fx-showing';
+      document.querySelectorAll('.fx-try[aria-pressed="true"]').forEach(b => b.setAttribute('aria-pressed','false'));
+    }
+    function reset(pr) {
+      clearPreset();
+      auto = true;
+      for (const k of KNOBS) k.set(pr?.knobs?.[k.id] ?? k.value);
+      for (const key in flags) flags[key] = pr?.flags?.[key] ?? true;
+      restart(!pr);
+    }
+    document.querySelectorAll('.fx-try').forEach(btn => btn.addEventListener('click', () => {
+      const id = btn.dataset.preset, pr = PRESETS[id];
+      if (preset === id) {
+        reset();
+        sync();
+        return;
+      }
+      reset(pr);
+      preset = id;
+      showing.textContent = pr.label;
+      showing.className = 'fx-showing is-on ' + (pr.good ? 'is-good' : 'is-bad');
+      btn.setAttribute('aria-pressed','true');
+      playing = true;
+      const threshold = Math.min(.97, .9*innerHeight / demo.getBoundingClientRect().height);
+      const reveal = new IntersectionObserver(entries => {
+        if (waiting !== reveal || entries.at(-1).intersectionRatio < threshold) return;
+        reveal.disconnect();
+        waiting = null;
+        sync();
+      }, { threshold });
+      waiting = reveal;
+      sync();
+      reveal.observe(demo);
+      window.fxReveal?.(demo);
+    }));
+    document.getElementById('reset').onclick = () => { reset(); sync(); };
+    for (const key in flags) document.getElementById(key).onclick = () => {
+      clearPreset();
+      flags[key] = !on(key);
+      if (key !== 'effect') flags.effect = true;
+      if (auto) restart();
+      sync();
+    };
+    autoBtn.onclick = () => {
+      clearPreset();
+      auto = !auto;
+      restart();
+      if (!auto) { start(204); s.ready = true; }
+      sync();
+    };
+    playBtn.onclick = () => { playing = !playing; sync(); };
+
+    const keys = new Set();
+    let pointer = null, idle = 0;
+    function manual(key, value) {
+      idle = 0;
+      if (auto) {
+        clearPreset();
+        auto = false;
+        restart();
+        s.ready = true;
+      }
+      if (s.ready) {
+        // A first jump starts a fresh run, even if the automatic drop was in mid-air.
+        if (key === 'jump') start(204,true);
+        else { s.ready = false; s.steering = 0; }
+      }
+      playing = true;
+      input(key, value);
+      controls();
+      draw();
+      if (!raf) sync();
+    }
+    const jumpDown = () => pointer !== null || keys.has('Space') || keys.has('Enter');
+    const steer = () => Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'));
+    canvas.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0 || jumpDown()) return;
+      canvas.focus({ preventScroll:true });
+      canvas.setPointerCapture(e.pointerId);
+      pointer = e.pointerId;
+      manual('jump',true);
+    });
+    function release(e) {
+      if (pointer !== e.pointerId) return;
+      pointer = null;
+      if (!auto && !jumpDown()) input('jump',false);
+    }
+    for (const event of ['pointerup','pointercancel','lostpointercapture']) canvas.addEventListener(event,release);
+    canvas.addEventListener('click', e => {
+      if (e.detail === 0 && !e.pointerType && !jumpDown()) {
+        manual('jump',true);
+        input('jump',false);
+      }
+    });
+    window.addEventListener('keydown', e => {
+      if (e.altKey || e.metaKey || e.ctrlKey || (e.target !== canvas && e.target !== document.body)) return;
+      if (!['Space','Enter','ArrowLeft','ArrowRight'].includes(e.code)) return;
+      if (e.target !== canvas && (e.code === 'Enter' || demo.getBoundingClientRect().bottom < 60)) return;
+      e.preventDefault();
+      if (e.repeat || keys.has(e.code)) return;
+      const down = jumpDown();
+      keys.add(e.code);
+      if (e.code.startsWith('Arrow')) manual('steer',steer());
+      else if (!down) manual('jump',true);
+    });
+    window.addEventListener('keyup', e => {
+      if (!keys.delete(e.code) || auto) return;
+      if (e.code.startsWith('Arrow')) input('steer',steer());
+      else if (!jumpDown()) input('jump',false);
+    });
+    window.addEventListener('blur', () => {
+      if (!auto) {
+        if (jumpDown()) input('jump',false);
+        if (steer()) input('steer',0);
+      }
+      keys.clear();
+      pointer = null;
+    });
+    function frame(now) {
+      const elapsed = clamp(now-last,0,50);
+      last = now;
+      if (embed && !auto && !jumpDown() && !keys.size && (idle += elapsed)>4000) {
+        auto = true;
+        restart();
+        controls();
+      }
+      advance(elapsed);
+      if (dpr !== Math.min(2,window.devicePixelRatio || 1)) resize();
+      else draw();
+      raf = requestAnimationFrame(frame);
+    }
+    function sync() {
+      cancelAnimationFrame(raf);
+      raf = 0;
+      controls();
+      draw();
+      if (playing && !waiting && !document.hidden) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    }
+    document.addEventListener('visibilitychange',sync);
+    reduced.addEventListener('change', () => {
+      if (reduced.matches) { playing = false; sync(); }
+    });
+    if (embed) window.addEventListener('message', e => {
+      if (e.source !== parent) return;
+      if (e.data?.fx === 'pause') playing = false;
+      else if (e.data?.fx === 'play') playing = true;
+      else return;
+      sync();
+    });
+    restart(true);
+    new ResizeObserver(resize).observe(demo);
+    resize();
+    sync();
+  })();
+  </script>
+</body>
+
+</html>
