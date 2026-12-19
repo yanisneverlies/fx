@@ -1,0 +1,620 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Accretion disk and Doppler beaming – fx – Yanis</title>
+  <meta name="description" content="Tilt a glowing disk around a black hole and see how orbital speed, gravity and bent light change what reaches you." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
+</head>
+
+<body>
+  <main class="fx-shell fx-page">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 50 · Gravitation</p>
+    <h1 class="fx-title">Accretion disk and Doppler beaming</h1>
+    <p class="fx-def">Gas spiralling into a&nbsp;black hole heats up and glows in a&nbsp;flat disk. The side coming towards you looks brighter and bluer than the side moving away.</p>
+
+    <div class="fx-demo" id="demo">
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <canvas id="gl" tabindex="0" aria-label="A glowing disk around a black hole. The left side approaches you. Up and down tilt the disk, left and right turn the view." style="cursor:grab; touch-action:none; outline-offset:-4px"></canvas>
+      <p class="fx-demo-note">Drag or use the arrow keys to tilt and turn.</p>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="beam" aria-pressed="true">Beaming</button>
+      <button class="fx-button" type="button" id="gravity" aria-pressed="true">Gravitational redshift</button>
+      <button class="fx-button" type="button" id="bend" aria-pressed="true">Light bending</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section" id="cooking">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Skim the surface.</strong> Tilt to 85°. Follow the bright band from the left. One part crosses in front of the hole. The rest curls up and over it.</p><button class="fx-try" type="button" data-preset="skim">Show me</button></li>
+            <li><p><strong class="lead">Give the gas room to shear.</strong> Look down at 42°. Pick two streaks at different distances from the centre. The inner one pulls ahead.</p><button class="fx-try" type="button" data-preset="shear">Show me</button></li>
+            <li><p><strong class="lead">Separate the two shifts.</strong> Switch off beaming. Gravity dims both sides equally at the same radius. Switch off gravitational redshift too and watch the inner band brighten.</p><button class="fx-try" type="button" data-preset="climb">Show me</button></li>
+          </ol>
+        </div>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Trying to show beaming face-on.</strong> The gas moves across your view. No side comes towards you, so there’s no bright side to find.</p><button class="fx-try" type="button" data-preset="face">Show me</button></li>
+            <li><p><strong class="lead">Leaving the rays straight.</strong> The far side flattens into a&nbsp;strip behind the hole. You lose both the arch and the glimpse of the underside.</p><button class="fx-try" type="button" data-preset="straight">Show me</button></li>
+            <li><p><strong class="lead">Exposing for the faint side.</strong> Turn up the exposure until the red streaks stand out. On the left, the white streaks start to run together. See <a href="bloom.html">fx 03 · Bloom</a>.</p><button class="fx-try" type="button" data-preset="wash">Show me</button></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section" id="how">
+      <h2 class="fx-h">What’s going on</h2>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+          <p>As gas works its way inwards, it gives up orbital energy as heat. We see light from this process in quasars and X-ray binaries. The dark centre here is the hole’s shadow. The glowing gas around it is a&nbsp;model.</p>
+          <p>Watch the left side. The gas comes towards you, so the light waves reach you closer together. More light also goes in your direction. That brightening is <strong>Doppler beaming</strong>.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Where does the arch come from?</h3>
+          <p>The whole disk lies in one plane. Light from the far side can pass above the hole and bend down to your eye. Trace it back in a&nbsp;straight line and it looks as if the gas is up there. Light passing underneath gives you a&nbsp;second, thinner image. See <a href="gravitational-lensing.html">fx 48 · Gravitational lensing</a> and <a href="black-holes.html">fx 49 · Black holes</a>.</p>
+          <p>The filmmakers behind <em>Interstellar</em> left out the frequency shifts to keep both sides bright enough to see the shadow clearly.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">How fast is the gas?</h3>
+          <p>Take a&nbsp;hole that doesn’t spin. Measure distance from its centre in horizon radii, <span class="tex">R_s=2GM/c^2</span>. The innermost stable circular orbit is at <span class="tex">3R_s</span>. That’s the default inner edge here. Further in, the gas plunges.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">\rho=r/R_s,\qquad \Omega=\sqrt{\frac{1}{2\rho^3}}</div><p>Angular speed seen from far away, in radians per light-crossing time <span class="tex">R_s/c</span>.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">\beta=\frac{v}{c}=\frac{1}{\sqrt{2(\rho-1)}}</div><p>Hover beside the gas and you measure <strong>half the speed of light</strong> at <span class="tex">\rho=3</span> and <span class="tex">0.236c</span> at <span class="tex">\rho=10</span>.</p></div>
+          </div>
+          <p>For a&nbsp;hole of ten solar masses, the inner edge is 88.6&nbsp;km from the centre. One lap takes 4.55&nbsp;ms on a&nbsp;distant clock.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">The hottest ring sits a&nbsp;little way out</h3>
+          <p>In the simplest thin disk, the gas radiates heat where it’s made and the inner edge feels no twisting force. That makes the surface go dark right at the edge.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">x=\frac{\knob{edge}{\rho_{\rm in}}}{\rho},\qquad T^4\propto x^3(1-\sqrt{x})</div><p>Newtonian surface temperature at a&nbsp;fixed inner edge. Far out, <span class="tex">T\propto r^{-3/4}</span>.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">\rho_{\rm peak}=\frac{49}{36}\knob{edge}{\rho_{\rm in}}</div><p>Start at 3 and the peak falls at <strong>4.08</strong>. Relativistic corrections change that number.</p></div>
+          </div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Why the bright side gets so bright</h3>
+          <p>Call the shift in frequency due to motion <span class="tex">\delta</span>. A&nbsp;value of 2 means the frequency doubles. The brightness depends on which light you count.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">\delta=\frac{\sqrt{1-\beta^2}}{1-\beta\cos\theta}</div><p>Measure the angle <span class="tex">\theta</span> between the gas velocity and the outgoing ray beside the gas. Directly towards you gives zero degrees.</p></div>
+            <div class="fx-eq"><div class="tex-d">I_\nu(\nu)=\delta^3 I'_\nu(\nu/\delta)</div><p>Per unit frequency, <span class="tex">I_\nu/\nu^3</span> stays constant along the ray. Use the cube and look up the emitted intensity at the shifted frequency.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">I_{\rm total}=\delta^4 I'_{\rm total}</div><p>Count <strong>all frequencies</strong> and the frequency interval stretches too. That gives one more factor of <span class="tex">\delta</span>.</p></div>
+          </div>
+          <p>At half light speed, head-on and tail-on give <span class="tex">\sqrt3</span> and <span class="tex">1/\sqrt3</span>. That’s a&nbsp;factor of 3 in frequency and <strong>81 in total intensity</strong>. A&nbsp;camera with a&nbsp;fixed colour band sees a&nbsp;different slice of the spectrum on each side. Neither power alone tells you what it records.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p>Trace each ray backwards from <span class="tex">48R_s</span>. A&nbsp;table stores solutions of the Schwarzschild light equation. Look up the radius where the ray first crosses the disk plane, then again half a&nbsp;turn later for the underside.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">u=1/\rho,\qquad \frac{d^2u}{d\psi^2}=\frac32 u^2-u</div><p>The angle <span class="tex">\psi</span> runs around the hole in the ray’s own plane. With bending off, a&nbsp;straight ray gives both the crossing and the direction used for beaming.</p></div>
+            <div class="fx-eq"><div class="tex-d">A=\sqrt{1-1/\rho},\qquad g=A\,\delta</div><p>Gravity alone multiplies frequency by <span class="tex">A</span>. Beaming alone gives <span class="tex">\delta</span>. Colours use the shift to infinity, omitting the camera’s own small blueshift.</p></div>
+            <div class="fx-eq"><div class="tex-d">g=A\,\frac{\sqrt{1-(\knob{speed}{s}\beta)^2}}{1-\knob{speed}{s}\Omega\lambda}</div><p>For bent rays, use the conserved angular momentum about the disk axis divided by the photon energy, <span class="tex">\lambda=L_z/E_{\rm photon}</span>. At normal speed the whole numerator reduces to <span class="tex">\sqrt{1-3/(2\rho)}</span>.</p></div>
+            <div class="fx-eq"><div class="tex-d">T_{\rm colour}=g\,\knob{heat}{T_p}\,\frac{T}{T_{\rm peak}}</div><p>The slider sets the peak before the shift. The palette runs from ember red to blue-white. See <a href="colour-temperature.html">fx 28 · Colour temperature</a>.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">B=\knob{exposure}{E}\left(\frac{T_{\rm colour}}{6100\,\mathrm K}\right)^4</div><p>Use total intensity for brightness, then vary it with streaks, fade the outer gas, add bloom and roll off the highlights.</p></div>
+          </div>
+          <dl class="fx-where">
+            <div><dt class="tex">\lambda</dt><dd>At the camera, <span class="tex">\lambda=-48\,d_x\sin\knob{tilt}{i}/A_{48}</span>. Here <span class="tex">A_{48}=\sqrt{1-1/48}</span> and <span class="tex">d_x</span> is the backward ray’s sideways component after undoing the <button class="fx-var" type="button" data-knob="turn">view rotation</button>. Reverse the ray to get the sign for light travelling towards you.</dd></div>
+            <div><dt class="tex">\knob{speed}{s}</dt><dd>Only 1× follows free circular orbits. The slider scales both the gas speed and the streaks. One second on screen advances the orbit by <span class="tex">18R_s/c</span> at 1×. Two patterns take turns fading out before they rewind.</dd></div>
+            <div><dt>Colour</dt><dd>The palette and the faster fade on the underside are art choices. A&nbsp;thin disk around a&nbsp;ten-solar-mass hole can peak near 2.5&nbsp;million K. Both hot sides would look blue-white. The demo scales that peak down to a&nbsp;few thousand kelvin.</dd></div>
+            <div><dt>Knobs</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="tilt">i tilt</button><button class="fx-var" type="button" data-knob="turn">φ turn</button><button class="fx-var" type="button" data-knob="speed">s speed</button><button class="fx-var" type="button" data-knob="edge">ρᵢₙ inner edge</button><button class="fx-var" type="button" data-knob="heat">Tₚ temperature</button><button class="fx-var" type="button" data-knob="exposure">E exposure</button></dd></div>
+          </dl>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fx-section" id="sources">
+      <h2 class="fx-h">Sources</h2>
+      <ol class="fx-refs">
+        <li><a href="https://ar5iv.labs.arxiv.org/html/1502.03808" target="_blank" rel="noopener">James et&nbsp;al., Gravitational Lensing by Spinning Black Holes in Astrophysics, and in the Movie Interstellar</a><span class="fx-src-host">Classical and Quantum Gravity 2015</span><p>How the disk folds around the shadow and which shifts the filmmakers left out.</p></li>
+        <li><a href="https://ar5iv.labs.arxiv.org/html/1104.5499" target="_blank" rel="noopener">Abramowicz and Fragile, Foundations of Black Hole Accretion Disk Theory</a><span class="fx-src-host">arXiv 1104.5499</span><p>Circular orbits, the inner boundary and how a&nbsp;thin disk radiates heat.</p></li>
+        <li><a href="https://ar5iv.labs.arxiv.org/html/astro-ph/9506063" target="_blank" rel="noopener">Urry and Padovani, Unified Schemes for Radio-Loud Active Galactic Nuclei</a><span class="fx-src-host">PASP 1995</span><p>The Doppler factor and the different powers for specific and total intensity.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    Anticipation: absent on purpose, the gas is already in orbit.
+    Attack and recovery: n/a, steady flow without a trigger.
+    Z axis: present, gas comes towards you and recedes in perspective.
+    Material change: present, each ray shifts the colour and intensity of the gas.
+    Secondary motion: present, short-lived filaments shear past one another.
+    Falloff: present, the outer disk cools and turns more slowly.
+    Size: present, a larger orbit takes longer to complete.
+    Alive: present, two evolving fields of noise repeat exactly for the card.
+    Impact: n/a, nothing strikes the disk.
+  --> */
+  (() => {
+    const KNOBS = [
+      { id: 'tilt', sym: 'i', label: 'Tilt', min: 0, max: 88, step: 0.5, value: 85, unit: '°',
+        does: 'Go from overhead to just above the surface.', cause: 'The closer you get to edge-on, the faster one side comes towards you.' },
+      { id: 'turn', sym: 'φ', label: 'Turn', min: -35, max: 35, step: 0.5, value: 7, unit: '°',
+        does: 'Rotate the whole view.', cause: 'Rolling the camera leaves the gas speed and colour alone.' },
+      { id: 'speed', sym: 's', label: 'Orbital speed', min: 0.1, max: 1.25, step: 0.05, value: 1, unit: '×',
+        does: 'Speed up the streaks and push the two sides further apart in colour.', cause: 'Gravity sets the speed at each radius. Only 1× models free orbits.' },
+      { id: 'edge', sym: 'ρᵢₙ', label: 'Inner edge', min: 3, max: 5.5, step: 0.1, value: 3, unit: ' Rₛ',
+        does: 'Move the hottest ring out and lose the fastest gas.', cause: 'For a hole without spin, stable circular orbits end at three horizon radii.' },
+      { id: 'heat', sym: 'Tₚ', label: 'Peak temperature', min: 3500, max: 9000, step: 100, value: 6100, unit: ' K',
+        does: 'Shift the palette from red to blue and raise the light output.', cause: 'A faster supply of gas heats the disk. The demo scales the temperature down to visible colours.' },
+      { id: 'exposure', sym: 'E', label: 'Exposure', min: 0.1, max: 10, step: 0.05, value: 1.65, unit: '×',
+        does: 'Lift the dim side at the cost of detail in the bright side.', cause: 'A longer exposure collects more light from both sides.' },
+    ];
+    const byId = id => document.getElementById(id);
+    const demo = byId('demo'), canvas = byId('gl'), showing = byId('showing');
+    const playBtn = byId('play');
+    const embed = document.documentElement.classList.contains('fx-embed');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const switches = { beam: true, gravity: true, bend: true };
+    const P = {};
+    let playing = !reduced.matches, preset = null, waiting = false, auto = embed;
+    let phase = 0, orbit = 0;
+    for (const k of KNOBS) {
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.dataset.knob = k.id;
+      row.innerHTML = `<span>${k.label} <i class="fx-sym">${k.sym}</i></span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}"><small class="fx-knob-why"><b>${k.does}</b> Real world: ${k.cause}</small>`;
+      k.input = row.querySelector('input');
+      const out = row.querySelector('output');
+      k.show = () => { P[k.id] = +k.input.value; out.textContent = P[k.id] + k.unit; };
+      k.input.addEventListener('input', () => { k.show(); clearPreset(); draw(); });
+      k.show();
+      byId('knobs').append(row);
+    }
+    const K = Object.fromEntries(KNOBS.map(k => [k.id,k]));
+    function setKnob(id, value) {
+      const k = K[id];
+      k.input.value = value;
+      k.show();
+    }
+    const PRESETS = {
+      skim: { good: true, label: 'Just above the surface', knobs: { tilt: 85 } },
+      shear: { good: true, label: 'The inner streak pulls ahead', knobs: { tilt: 42, speed: 1 } },
+      climb: { good: true, label: 'Gravity alone shifts the colour', knobs: { tilt: 65 }, toggles: { beam: false } },
+      face: { good: false, label: 'No approaching side', knobs: { tilt: 0, turn: 0 } },
+      straight: { good: false, label: 'No arch', knobs: {}, toggles: { bend: false } },
+      wash: { good: false, label: 'Lost detail on the left', knobs: { exposure: 10 } }
+    };
+    function toggle(id,on) {
+      switches[id] = on;
+      byId(id).setAttribute('aria-pressed',String(on));
+    }
+    function clearPreset() {
+      if (preset) document.querySelector(`[data-preset="${preset}"]`).setAttribute('aria-pressed','false');
+      preset = null;
+      showing.textContent = '';
+      showing.className = 'fx-showing';
+      if (waiting) { waiting = false; sync(); }
+    }
+    function reset() {
+      clearPreset();
+      for (const k of KNOBS) setKnob(k.id,k.value);
+      for (const id in switches) toggle(id,true);
+      phase = orbit = 0;
+      auto = embed;
+    }
+    for (const id in switches) byId(id).onclick = () => {
+      clearPreset();
+      toggle(id,!switches[id]);
+      draw();
+    };
+    byId('reset').onclick = () => { reset(); draw(); };
+
+    // WebGL2 samples curved paths and shades the moving gas per pixel, then spreads the light.
+    const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false });
+    if (!gl) {
+      demo.querySelector('.fx-demo-note').textContent = 'This demo needs WebGL2.';
+      document.querySelectorAll('.fx-button, .fx-try, .fx-knob input').forEach(el => { el.disabled = true; });
+      return;
+    }
+
+    // Integrate inverse radius u in the plane of a ray. All rays start at
+    // D. More columns near the capture threshold resolve the underside.
+    const D = 48, NX = 768, NY = 257;
+    function paths() {
+      const data = new Uint8Array(NX * NY * 2);
+      const h = 2 * Math.PI / (NY - 1);
+      const acc = u => u * (1.5 * u - 1);
+      for (let x = 0; x < NX; ++x) {
+        const s = 6 * x / (NX - 1) - 1.62;
+        const b = Math.max(0.001, 1.5 * Math.sqrt(3) + s * Math.abs(s));
+        let u = 1 / D, v = Math.sqrt(1 / (b * b) - u * u * (1 - u));
+        for (let y = 0; y < NY; ++y) {
+          // Two digits in base 255 so bilinear filtering works across carries.
+          const n = Math.round(65025 * Math.min(1, Math.max(0, u)));
+          const i = 2 * (y * NX + x);
+          data[i] = Math.floor(n / 255);
+          data[i + 1] = n % 255;
+          if (u <= 0 || u >= 1) continue;
+          const a = acc(u), v2 = v + h * a / 2, a2 = acc(u + h * v / 2);
+          const v3 = v + h * a2 / 2, a3 = acc(u + h * v2 / 2);
+          const v4 = v + h * a3, a4 = acc(u + h * v3);
+          u += h * (v + 2 * (v2 + v3) + v4) / 6;
+          v += h * (a + 2 * (a2 + a3) + a4) / 6;
+        }
+      }
+      return data;
+    }
+
+    // Each channel repeats after a different number of cells around the orbit.
+    function noise() {
+      const data = new Uint8Array(128 * 128 * 4);
+      let seed = 517;
+      for (let j = 0; j < 128 * 128; ++j) {
+        for (let k = 0; k < 4; ++k) {
+          const period = 8 << k;
+          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+          data[4*j+k] = j % 128 < period ? seed >>> 24 : data[4*(j-period)+k];
+        }
+      }
+      return data;
+    }
+
+    const VS = `#version 300 es
+    out vec2 uv;
+    void main() {
+      uv = vec2(gl_VertexID == 1 ? 2. : 0., gl_VertexID == 2 ? 2. : 0.);
+      gl_Position = vec4(2. * uv - 1., 0., 1.);
+    }`;
+    const DISK = `#version 300 es
+    precision highp float;
+    uniform highp sampler2D rays, fibres;
+    uniform vec2 res, view, roll;
+    uniform float span, edge, speed, heat, exposure, clock;
+    uniform bool beam, gravity, bend;
+    in vec2 uv;
+    out vec4 pixel;
+    const float PI = 3.14159265, D = 48.;
+    const float critical = 2.59807621;
+
+    float inverseRadius(float b, float angle) {
+      float d = b - critical;
+      float x = (sign(d) * sqrt(abs(d)) + 1.62) / 6.;
+      vec2 size = vec2(textureSize(rays, 0));
+      vec2 st = (vec2(x, angle / (2.*PI)) * (size - 1.) + .5) / size;
+      return dot(textureLod(rays, st, 0.).rg, vec2(1., 1./255.));
+    }
+
+    // Smooth value noise with a periodic angular coordinate.
+    vec4 field(vec2 q) {
+      vec2 f = fract(q);
+      return textureLod(fibres, (floor(q) + f*f*(3.-2.*f) + .5) / 128., 0.) - .5;
+    }
+    float threads(float a, float l, float footprint) {
+      float n = field(vec2(a * 8., l * 9.)).r;
+      float r = l + .034*n;
+      float m = field(vec2(a * 16., r * 38.)).g;
+      float f = field(vec2(a * 32., r * 103. + .77*m)).b;
+      float w = field(vec2(a * 64., r * 225. + 1.4*m)).a;
+      vec4 visible = 1. - smoothstep(.35, 1.8, footprint * vec4(9.,38.,103.,225.));
+      return dot(visible, vec4(n*1.17, m*1.73, f*1.6, w*1.18));
+    }
+    float turbulence(float phi, float r, float omega, float footprint) {
+      float l = log(r);
+      float t = fract(clock), s = fract(clock + .5);
+      float w = .5 - .5*cos(2.*PI*t);
+      float a = phi / (2.*PI);
+      float travel = 9.9 * 18. * omega / (2.*PI);
+      float n = threads(a - (t-.5)*travel, l, footprint);
+      float m = threads(a - (s-.5)*travel + .3, l+2.1, footprint);
+      return exp2(2.36 * mix(m,n,w) / sqrt(w*w + (1.-w)*(1.-w)));
+    }
+
+    vec3 colour(float k) {
+      vec3 c = mix(vec3(1.,.012,.002), vec3(1.,.26,.032), smoothstep(3100.,4900.,k));
+      c = mix(c, vec3(1.,.78,.5), smoothstep(4500.,5650.,k));
+      c = mix(c, vec3(.13,.39,1.), smoothstep(5100.,6800.,k));
+      return c;
+    }
+
+    vec3 emission(float u, float phi, float lambda, float footprint) {
+      float r = 1./max(.0001,u);
+      if (r < edge || r > 15.) return vec3(0.);
+      float lapse = sqrt(1. - u);
+      float omega = sqrt(.5*u*u*u);
+      float beta2 = speed*speed * .5 / (r-1.);
+      if (!bend) lambda /= lapse;
+      float delta = sqrt(1.-beta2) / (1. - speed*omega*lambda);
+      float g = (gravity ? lapse : 1.) * (beam ? delta : 1.);
+      float x = edge*u;
+      float flux = x*x*x * (1.-sqrt(x)) * 17.65138;
+      float temp = heat * pow(max(flux,0.), .25) * g;
+      float intensity = exposure * pow(temp / 6100., 4.);
+      intensity *= turbulence(phi, r, omega, footprint);
+      return colour(temp) * intensity;
+    }
+
+    vec3 trace(vec2 p, bool centre, inout vec2 width) {
+      float lengthP = max(length(p), .00001);
+      vec2 dir = p / lengthP;
+      float sinRay = lengthP * inversesqrt(D*D + lengthP*lengthP);
+      float b = D * sinRay * inversesqrt(1.-1./D);
+      // Camera at (0,-D sin i,D cos i). The gas moves anticlockwise
+      // as seen from +z. Reverse the ray to get the photon's Lz/E.
+      float lambda = -b * dir.x * view.x;
+      float angle = PI*.5 + atan(dir.y * view.x / view.y);
+      float phi = atan(dir.y, view.y * dir.x + .000001);
+      float u = bend ? inverseRadius(b, angle) : cos(angle) / D + sin(angle) / lengthP;
+      float v = bend ? inverseRadius(b, angle + PI) : 0.;
+      if (!bend) {
+        lambda = -dir.x * view.x * D * sinRay;
+        if (D * sinRay < 1. && angle > .5*PI) u = 0.;
+      }
+      // Only the centre sample takes derivatives, before the adaptive branch.
+      if (centre) width = fwidth(vec2(u,v)) / max(vec2(u,v),vec2(.001));
+      float wu = width.x, wv = width.y;
+      float front = 1./max(.0001,u);
+      float back = 1./max(.0001,v);
+      float cover = smoothstep(edge,edge+.04,front) * (1. - smoothstep(8.,15.,front));
+      vec3 col = cover * emission(u,phi,lambda,wu);
+      if (bend && cover < 1.) {
+        col += (1.-cover) * (1.-smoothstep(edge*1.45, min(edge*2.6,15.),back)) * emission(v,phi+PI,lambda,wv);
+      }
+      return col;
+    }
+
+    void main() {
+      vec2 p = (uv - vec2(.5,.465)) * res / res.y * span;
+      mat2 rotation = mat2(roll.x,-roll.y,roll.y,roll.x);
+      p = rotation * p;
+      vec2 width = vec2(0.);
+      vec3 light = trace(p,true,width);
+      float aa = bend ? 1. - smoothstep(.2, .68, abs(length(p)-2.98)) : 0.;
+      if (aa > 0.) {
+        vec2 a = rotation * vec2(.125,.375) * span / res.y;
+        vec2 b = vec2(-a.y,a.x);
+        vec3 sum = trace(p+a,false,width);
+        sum += trace(p-a,false,width);
+        sum += trace(p+b,false,width);
+        sum += trace(p-b,false,width);
+        light = mix(light,.25*sum,aa);
+      }
+      pixel = vec4(log2(1. + 6.*light) / 10., 1.);
+    }`;
+    const FINISH = `#version 300 es
+    precision highp float;
+    in vec2 uv;
+    uniform highp sampler2D image;
+    uniform float lod;
+    out vec4 pixel;
+    vec3 blur(float level) {
+      vec2 d = vec2(exp2(level)*.54)/vec2(textureSize(image,0));
+      vec3 c = textureLod(image,uv + d,level).rgb + textureLod(image,uv - d,level).rgb;
+      d.x = -d.x;
+      c += textureLod(image,uv + d,level).rgb + textureLod(image,uv - d,level).rgb;
+      return .25*c;
+    }
+    void main() {
+      vec3 light = (exp2(textureLod(image,uv,0.).rgb*10.) - 1.) / 6.;
+      vec3 halo = .42*blur(lod) + .47*blur(lod+1.9) + .48*blur(lod+3.8);
+      vec3 c = light + halo * halo * 2.9 + halo * .22;
+      vec3 bg = vec3(.011,.016,.029);
+      pixel = vec4(bg + (1.-bg)*pow(c/(1.+c),vec3(.53)),1.);
+    }`;
+
+    function shader(type,src) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s,src);
+      gl.compileShader(s);
+      return s;
+    }
+    function program(src) {
+      const p = gl.createProgram();
+      const vs = shader(gl.VERTEX_SHADER,VS), fs = shader(gl.FRAGMENT_SHADER,src);
+      gl.attachShader(p,vs);
+      gl.attachShader(p,fs);
+      gl.linkProgram(p);
+      if (!gl.getProgramParameter(p,gl.LINK_STATUS)) {
+        throw new Error(gl.getShaderInfoLog(vs) + gl.getShaderInfoLog(fs) + gl.getProgramInfoLog(p));
+      }
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+      return p;
+    }
+    function texture(unit, wrap, mip = false) {
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D,t);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,wrap);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,wrap);
+      return t;
+    }
+    let disk, finish, target, screen, lod, dpr, ready = false;
+    const U = {};
+    function setup() {
+      disk = program(DISK);
+      finish = program(FINISH);
+      gl.useProgram(disk);
+      for (const name of ['res','view','roll','span','edge','speed','heat','exposure','clock','beam','gravity','bend']) {
+        U[name] = gl.getUniformLocation(disk,name);
+      }
+      texture(0,gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RG8,NX,NY,0,gl.RG,gl.UNSIGNED_BYTE,paths());
+      gl.uniform1i(gl.getUniformLocation(disk,'rays'),0);
+      texture(1,gl.REPEAT);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,128,128,0,gl.RGBA,gl.UNSIGNED_BYTE,noise());
+      gl.uniform1i(gl.getUniformLocation(disk,'fibres'),1);
+      gl.useProgram(finish);
+      gl.uniform1i(gl.getUniformLocation(finish,'image'),2);
+      lod = gl.getUniformLocation(finish,'lod');
+      target = gl.createFramebuffer();
+      screen = texture(2,gl.CLAMP_TO_EDGE,true);
+      ready = false;
+      resize();
+    }
+
+    const rad = Math.PI / 180;
+    function view() {
+      const t = 2 * Math.PI * phase / 9900;
+      return auto ? [84 + Math.cos(t) + 2.65*Math.sin(t), 7 + 3.5*Math.sin(t)] : [P.tilt,P.turn];
+    }
+    function draw() {
+      if (!canvas.height || !canvas.width || gl.isContextLost()) return;
+      const [tilt,turn] = view();
+      const ci = Math.cos(rad*tilt);
+      gl.useProgram(disk);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,target);
+      gl.uniform2f(U.res,canvas.width,canvas.height);
+      gl.uniform2f(U.view,Math.sin(rad*tilt),ci);
+      gl.uniform2f(U.roll,Math.cos(rad*turn),Math.sin(rad*turn));
+      // Pull back as the disk opens, keeping the hot ring in the frame.
+      gl.uniform1f(U.span,12.6 + 6*ci*ci + (P.edge-3)*2);
+      gl.uniform1f(U.clock,orbit / 9900);
+      gl.uniform1f(U.edge,P.edge);
+      gl.uniform1f(U.speed,P.speed);
+      gl.uniform1f(U.heat,P.heat);
+      gl.uniform1f(U.exposure,P.exposure);
+      for (const id in switches) gl.uniform1i(U[id],switches[id] ? 1 : 0);
+      gl.drawArrays(gl.TRIANGLES,0,3);
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.useProgram(finish);
+      gl.uniform1f(lod,Math.max(0,Math.log2(canvas.height/140)));
+      gl.drawArrays(gl.TRIANGLES,0,3);
+    }
+    const scale = () => Math.min(2, window.devicePixelRatio || 1);
+    function resize() {
+      const r = demo.getBoundingClientRect();
+      if (!r.width || !r.height || gl.isContextLost()) return;
+      dpr = scale();
+      const w = Math.round(r.width*dpr), h = Math.round(r.height*dpr);
+      if (ready && canvas.width === w && canvas.height === h) return;
+      canvas.width = w;
+      canvas.height = h;
+      ready = true;
+      gl.viewport(0,0,canvas.width,canvas.height);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,canvas.width,canvas.height,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,target);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,screen,0);
+      draw();
+    }
+
+    function aim(tilt,turn) {
+      clearPreset();
+      auto = false;
+      setKnob('tilt',tilt);
+      setKnob('turn',turn);
+      draw();
+    }
+    let drag = null;
+    canvas.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0) return;
+      const [tilt,turn] = view();
+      drag = { x:e.clientX, y:e.clientY, tilt, turn };
+      canvas.setPointerCapture(e.pointerId);
+      canvas.style.cursor = 'grabbing';
+      aim(tilt,turn);
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (!drag || !canvas.hasPointerCapture(e.pointerId)) return;
+      aim(drag.tilt + 105*(e.clientY-drag.y)/canvas.clientHeight,
+          drag.turn + 90*(e.clientX-drag.x)/canvas.clientWidth);
+    });
+    canvas.addEventListener('lostpointercapture', () => {
+      drag = null;
+      canvas.style.cursor = 'grab';
+    });
+    canvas.addEventListener('keydown', e => {
+      const delta = { ArrowUp: [-1,0], ArrowDown: [1,0], ArrowLeft: [0,-1], ArrowRight: [0,1] }[e.key];
+      if (!delta) return;
+      e.preventDefault();
+      const [tilt,turn] = view(), step = e.shiftKey ? 5 : .5;
+      aim(tilt+step*delta[0],turn+step*delta[1]);
+    });
+
+    // 300 steps of the recorder's 33 ms clock. The noise rewinds only at zero weight.
+    let raf = 0, last = 0;
+    function frame(now) {
+      const dt = Math.max(0,Math.min(50,now-last));
+      last = now;
+      phase = (phase + dt) % 9900;
+      orbit = (orbit + P.speed*dt) % 9900;
+      if (dpr !== scale()) resize();
+      else draw();
+      raf = requestAnimationFrame(frame);
+    }
+    function sync() {
+      cancelAnimationFrame(raf);
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed',String(playing));
+      if (playing && !waiting && !document.hidden && !gl.isContextLost()) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    }
+    function startVisible() {
+      if (!waiting) return;
+      const r = demo.getBoundingClientRect();
+      const visible = Math.min(innerHeight,r.bottom) - Math.max(0,r.top);
+      if (visible < .96*Math.min(innerHeight,r.height)) return;
+      waiting = false;
+      sync();
+    }
+    if (!embed) {
+      window.addEventListener('scroll',startVisible,{ passive:true });
+      window.addEventListener('resize',startVisible);
+    }
+    document.querySelectorAll('.fx-try').forEach(btn => btn.addEventListener('click', () => {
+      const id = btn.dataset.preset, pr = PRESETS[id], active = preset === id;
+      reset();
+      if (!active) {
+        for (const [key,v] of Object.entries(pr.knobs)) setKnob(key,v);
+        for (const [key,v] of Object.entries(pr.toggles || {})) toggle(key,v);
+        preset = id;
+        showing.textContent = pr.label;
+        showing.className = 'fx-showing is-on ' + (pr.good ? 'is-good' : 'is-bad');
+        btn.setAttribute('aria-pressed','true');
+        playing = !reduced.matches || playing;
+        waiting = true;
+      }
+      sync();
+      draw();
+      window.fxReveal?.(demo);
+      startVisible();
+    }));
+    playBtn.onclick = () => { waiting = false; playing = !playing; sync(); };
+    document.addEventListener('visibilitychange',sync);
+    reduced.addEventListener('change', () => {
+      if (reduced.matches) { playing = false; sync(); }
+    });
+    if (embed) window.addEventListener('message',e => {
+      if (e.source !== parent) return;
+      if (e.data?.fx === 'pause') playing = false;
+      else if (e.data?.fx === 'play') playing = true;
+      else return;
+      sync();
+    });
+    canvas.addEventListener('webglcontextlost',e => { e.preventDefault(); cancelAnimationFrame(raf); });
+    canvas.addEventListener('webglcontextrestored',() => { setup(); sync(); });
+    setup();
+    new ResizeObserver(resize).observe(demo);
+    sync();
+  })();
+  </script>
+</body>
+
+</html>
