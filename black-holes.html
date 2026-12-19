@@ -1,0 +1,571 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Black holes – fx – Yanis</title>
+  <meta name="description" content="Orbit a black hole and see how gravity folds the same sky around its shadow more than once." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
+</head>
+
+<body>
+  <main class="fx-shell fx-page">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 49 · Gravitation</p>
+    <h1 class="fx-title">Black holes</h1>
+    <p class="fx-def">A&nbsp;black hole is a&nbsp;region where gravity is so strong that even light can’t get out. You see its shadow against the stars and the way it bends their light around the&nbsp;edge.</p>
+
+    <div class="fx-demo" id="demo">
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <canvas id="gl" tabindex="0" role="application" aria-label="Orbit a black hole with the arrow keys. A band of stars curves round a black shadow and repeats in a fine ring." style="touch-action:none; cursor:grab; outline-offset:-4px"></canvas>
+      <p class="fx-demo-note">Drag or use the arrow keys to&nbsp;orbit.</p>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="effect" aria-pressed="true">Light bending</button>
+      <button class="fx-button" type="button" id="horizon" aria-pressed="false">Horizon size</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section" id="cooking">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Give the eye a&nbsp;trail to follow.</strong> Use a&nbsp;band of stars when you want to show what gravity does to light. Follow the bright streak round the shadow. Look for the same dust squeezed into a&nbsp;thinner arc on the other side.</p><button class="fx-try" type="button" data-preset="fold">Show me</button></li>
+            <li><p><strong class="lead">Keep the centre black.</strong> Switch on <strong>Horizon size</strong> for a&nbsp;moment. The blue circle gives you the scale of the hole. Switch it off and watch how much farther out the light stops.</p><button class="fx-try" type="button" data-preset="guide">Show me</button></li>
+            <li><p><strong class="lead">Scale the camera with the mass.</strong> Go from one solar mass at 18&nbsp;km to one and a&nbsp;half at 27&nbsp;km. Hit <strong>Reset knobs</strong> to go back. The shadow stays exactly the same size.</p><button class="fx-try" type="button" data-preset="ratio">Show me</button></li>
+          </ol>
+        </div>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Cutting a&nbsp;hole in the sky.</strong> Send light straight past a&nbsp;black circle the size of the horizon. The stars slide behind it like a&nbsp;cardboard cutout. Turn bending back on to see the missing arcs.</p><button class="fx-try" type="button" data-preset="flat">Show me</button></li>
+            <li><p><strong class="lead">Flooding the rim.</strong> At 4× boost the halo washes out the faint copies of the stars. Turn it down until you can pick out the thin line again.</p><button class="fx-try" type="button" data-preset="glare">Show me</button></li>
+            <li><p><strong class="lead">Getting too close.</strong> At 15&nbsp;km from a&nbsp;hole of 1.5&nbsp;solar masses, the shadow spills past the top and bottom. You lose the curve that tells you where the dust went.</p><button class="fx-try" type="button" data-preset="close">Show me</button></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section" id="how">
+      <h2 class="fx-h">What’s going on</h2>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+          <p>Pick a&nbsp;pixel and follow the light backwards. Far from the middle you reach a&nbsp;star. Closer in you can reach that same star the long way round. In the black patch you never reach the sky. That patch is the <strong>shadow</strong>.</p>
+          <p>Just outside the shadow, light can go round the hole several times. Each extra turn fits another copy of the sky into less space. Together they trace the fine <strong>photon ring</strong>. All the light here comes from far away. Glowing gas close to the hole gets its own entry, fx&nbsp;50, Accretion disk.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">How big is the hole?</h3>
+          <p>The <strong>event horizon</strong> is the boundary beyond which light can’t escape. There’s no solid surface there. For a&nbsp;hole with no spin, theory puts that boundary at the Schwarzschild radius.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">R_s=\frac{2G\knob{mass}{M}}{c^2}</div><p>Multiply the mass by the gravitational constant <span class="tex">G</span>, double it and divide by the square of the speed of light. Use <span class="tex">c=299\,792.458</span>&nbsp;km/s here.</p></div>
+            <div class="fx-eq"><div class="tex-d">\frac{2(398\,600)}{c^2}\approx 8.87\times10^{-6}\,\mathrm{km}</div><p>Earth’s mass squeezed inside a&nbsp;radius of just <strong>8.87&nbsp;mm</strong>.</p></div>
+            <div class="fx-eq"><div class="tex-d">\frac{2(1.32712\times10^{11})}{c^2}\approx 2.953\,\mathrm{km}</div><p>The Sun’s mass. Both calculations use NASA’s values of <span class="tex">GM</span> in <span class="tex">\mathrm{km^3/s^2}</span>.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">4.30\times10^6\times 2.953\,\mathrm{km}</div><p>Stars orbiting Sagittarius&nbsp;A* tell us its mass is about 4.3&nbsp;million Suns. That gives a&nbsp;radius of <strong>12.7&nbsp;million&nbsp;km</strong> if we ignore spin.</p></div>
+          </div>
+          <p>A&nbsp;black hole doesn’t suck things in like a&nbsp;vacuum cleaner. Replace the Sun with a&nbsp;black hole of the same mass and Earth keeps its orbit.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Why the shadow looks bigger</h3>
+          <p>Take a&nbsp;ray coming in from far away. Extend its original path in a&nbsp;straight line. The distance from that line to the centre is the <strong>impact parameter</strong> <span class="tex">b</span>. Gravity can catch the ray even when that line clears the horizon.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">r_{\rm ph}=1.5R_s</div><p>Light can travel in a&nbsp;circle here. The slightest nudge sends it in or out. All those possible circles form the <strong>photon sphere</strong>.</p></div>
+            <div class="fx-eq"><div class="tex-d">r_{\rm ISCO}=3R_s</div><p>For matter, the innermost stable circular orbit is twice as far out. Inside this limit a&nbsp;planet can’t stay on a&nbsp;stable circle.</p></div>
+            <div class="fx-eq"><div class="tex-d">b_c=\frac{3\sqrt3}{2}R_s\approx2.598R_s</div><p>A&nbsp;ray aimed this wide spirals towards the photon sphere. Aim any closer and it falls in. This critical aim sets the shadow’s edge.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">\sin\alpha=\frac{b_c}{\knob{distance}{D}}\sqrt{1-\frac{R_s}{\knob{distance}{D}}}</div><p>For a&nbsp;stationary camera outside the photon sphere, measure from the centre to the edge. At <span class="tex">D=6R_s</span> that’s <strong>23.28°</strong>, or 46.56° all the way across.</p></div>
+          </div>
+          <p>Only from far away does the shadow look 2.6&nbsp;times as wide as the horizon would look in flat space. <strong>Horizon size</strong> draws a&nbsp;circle of radius <span class="tex">R_s</span> at the centre’s distance, as if light went straight.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the telescope saw</h3>
+          <p>The Event Horizon Telescope team reconstructed a&nbsp;radio image of M87* from waves 1.3&nbsp;mm long. The 2019 image shows a&nbsp;dim centre surrounded by a&nbsp;bright ring. That light comes from hot plasma, blurred by the telescope’s limited resolution. The image can’t separate out the fine photon ring or show the horizon itself.</p>
+          <p>Theory predicts that spin can flatten one side of the shadow and move the innermost stable orbit. See fx&nbsp;56, Frame dragging.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p>Each pixel points at an&nbsp;angle <span class="tex">\theta</span> from the centre. Replace <span class="tex">\alpha</span> and <span class="tex">b_c</span> above with <span class="tex">\theta</span> and <span class="tex">b</span> to find that ray’s aim. Colour captured rays black straight away. For the rest, step round the hole in the plane of the ray.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">u_0=\frac{R_s}{\knob{distance}{D}},\quad B=\frac{b}{R_s}</div><p>Measure everything in horizon radii. Track inverse distance <span class="tex">u</span> so reaching the distant sky just means reaching zero.</p></div>
+            <div class="fx-eq"><div class="tex-d">v_0=\sqrt{B^{-2}-u_0^2(1-u_0)}</div><p>Start inwards. At the default 18&nbsp;km with one solar mass, a&nbsp;ray with <span class="tex">B=4</span> starts at <span class="tex">u_0\approx0.16407</span> with slope <span class="tex">v_0\approx0.19999</span>.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">\frac{du}{d\varphi}=v,\quad \frac{dv}{d\varphi}=1.5u^2-u</div><p>The Schwarzschild light path. The slope starts changing at about −0.12369 per radian. After one step of 0.125&nbsp;radians the ray is at <strong>5.317</strong> horizon radii, down from 6.095.</p></div>
+          </div>
+          <dl class="fx-where">
+            <div><dt class="tex">\varphi</dt><dd>Angle swept round the hole. Each step samples the slopes four times and combines them with weights 1, 2, 2, 1 divided by six. That’s fourth-order Runge–Kutta.</dd></div>
+            <div><dt class="tex">u,v</dt><dd>As the ray turns, <span class="tex">v</span> changes sign and <span class="tex">u</span> starts falling. Interpolate to <span class="tex">u=0</span> or use the last direction after 96&nbsp;steps.</dd></div>
+            <div><dt class="tex">\knob{period}{T}</dt><dd>Reuse those angles to look up the stars as the camera goes round once every <button class="fx-var" type="button" data-knob="period">T seconds</button>. Each view treats the camera as stationary and ignores its speed.</dd></div>
+            <div><dt class="tex">\knob{gain}{A}</dt><dd>The sky is drawn from noise. The tightest folds fade into a&nbsp;blue haze over four pixels. <button class="fx-var" type="button" data-knob="gain">Ring boost</button> adds a&nbsp;hairline and glow whose brightness follows two patches of that sky. It’s an&nbsp;artistic shortcut. Bending alone preserves surface brightness for a&nbsp;distant stationary viewer.</dd></div>
+          </dl>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fx-section" id="sources">
+      <h2 class="fx-h">Sources</h2>
+      <ol class="fx-refs">
+        <li><a href="https://ar5iv.labs.arxiv.org/html/2105.07101" target="_blank" rel="noopener">Perlick and Tsupko, Calculating black hole shadows</a><span class="fx-src-host">arXiv 2105.07101</span><p>The photon sphere, critical aim, shadow angle at a&nbsp;finite distance and effects of spin.</p></li>
+        <li><a href="https://arxiv.org/pdf/1906.11238.pdf" target="_blank" rel="noopener">Event Horizon Telescope Collaboration, First M87 results, I</a><span class="fx-src-host">ApJL 2019</span><p>The radio ring, the dark centre and what the array could resolve.</p></li>
+        <li><a href="https://science.nasa.gov/universe/black-holes/" target="_blank" rel="noopener">NASA, Black Hole Basics</a><span class="fx-src-host">science.nasa.gov</span><p>What the horizon means and why Earth would keep its orbit.</p></li>
+        <li><a href="https://arxiv.org/html/2610.22399v1" target="_blank" rel="noopener">Piattella, Geodesics in Black-Hole Spacetimes</a><span class="fx-src-host">arXiv 2610.22399</span><p>The equation for a&nbsp;light ray and the stability limit for circular orbits.</p></li>
+        <li><a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html" target="_blank" rel="noopener">Williams, Sun Fact Sheet</a><span class="fx-src-host">NASA Goddard 2024</span><p>Values of <span class="tex">GM</span> for the Sun and Earth.</p></li>
+        <li><a href="https://arxiv.org/pdf/2112.07478.pdf" target="_blank" rel="noopener">GRAVITY Collaboration, Mass distribution in the Galactic Center</a><span class="fx-src-host">arXiv 2112.07478</span><p>How the paths of several stars give the mass of Sagittarius&nbsp;A*.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    Anticipation: absent on purpose, the camera tracks the hand immediately.
+    Attack and recovery: present, a drag takes control instantly, then the orbit eases back in.
+    Z axis: present, moving closer changes the angles of the shadow and both sky images.
+    Material change: present, each ray samples the sky in its new direction.
+    Secondary motion: present, tiny images of stars stretch and vanish along the folds.
+    Falloff: present, rays passing farther out bend less.
+    Size: n/a, deflection is independent of the size of the source.
+    Alive: present, a live view of a fixed sky, periodic on autopilot for the recording.
+    Impact: n/a, nothing collides.
+  --> */
+  (() => {
+    // WebGL2 steps a light path per pixel, then reuses that map as the camera orbits.
+    const canvas = document.getElementById('gl');
+    const demo = document.getElementById('demo');
+    const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false });
+    const VS = `#version 300 es
+    void main() {
+      vec2 p = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.);
+      gl_Position = vec4(p, 0., 1.);
+    }`;
+
+    // A seamless panorama. All noise lives on the sky, never on the glass.
+    const SKY = `#version 300 es
+    precision highp float;
+    precision highp int;
+    uniform vec2 res;
+    out vec4 colour;
+    const float TAU = 6.28318530718;
+    vec3 hash(vec2 p) {
+      uvec3 q = uvec3(p.x, p.y, p.x) * uvec3(1597334677u, 3812015801u, 2798796415u);
+      q = (q ^ q.yzx) * 2246822519u;
+      q = (q ^ q.zxy ^ (q >> 16)) * 3266489917u;
+      return vec3(q ^ (q >> 15)) / 4294967296.;
+    }
+    float noise(vec2 p, float period) {
+      vec2 a = floor(p), f = fract(p);
+      a.x = mod(a.x,period);
+      vec2 b = vec2(mod(a.x+1., period), a.y+1.);
+      f = f*f*(3.-2.*f);
+      return mix(mix(hash(a).z, hash(vec2(b.x,a.y)).z, f.x),
+                 mix(hash(vec2(a.x,b.y)).z, hash(b).z, f.x), f.y);
+    }
+    float cloud(vec2 uv, float n) {
+      float v = 0., w = .51;
+      for (int i=0; i<6; i++) {
+        v += w * noise(uv*n, n);
+        n *= 2.;
+        w *= .52;
+      }
+      return v;
+    }
+    float stars(vec2 uv, float n, float size) {
+      vec2 p = uv*n;
+      vec3 a = hash(floor(p)+n);
+      vec2 delta = fract(p)-.25-.5*a.xy;
+      vec2 f = delta/size;
+      float d = dot(f,f);
+      return pow(a.z, 9.)*(exp(-d)+.095*exp(-.1*d))*(1.-smoothstep(.18,.25,length(delta)));
+    }
+    float bell(float d) { return exp(-d*d); }
+    void main() {
+      vec2 uv = gl_FragCoord.xy/res;
+      uv.y *= .5;
+      float y = (uv.y-.25)*TAU;
+      float s = stars(uv, 96.,.055)*1.6 + stars(uv, 238.,.091)*.8 + stars(uv, 508.,.14)*.44;
+      s *= 1.-smoothstep(1.12,1.56,abs(y));
+      if (abs(y) > .8) { colour = vec4(0.,0.,0.,.7*s); return; }
+      float a = cloud(uv*vec2(1.,2.)+vec2(0.,3.), 12.);
+      float b = cloud(uv*vec2(1.,3.)+vec2(0.,1.), 37.);
+      float c = cloud(uv*vec2(1.,1.6)+vec2(0.,4.), 118.);
+      float v = y + .12*(a-.5) + .046*(b-.5) + .02*(c-.5);
+      float w = .65 + a*.72;
+      float mist = bell(v/(.195*w));
+      float ridge = bell(v/(.072*w));
+      float lane = bell((v+.016+.028*(b-.5))/.019);
+      float dust = (.36+.64*a)*pow(1.82*b, 1.8)*(.5+c);
+      vec3 light = vec3(.055,.115,.28)*mist*(.3+dust);
+      light += vec3(.38,.64,1.04)*ridge*dust;
+      light += vec3(1.25,.78,.48)*bell((v-.021)/.036)*dust*a;
+      light *= 1.-.82*lane;
+      colour = vec4(1.-exp(-light), s*(.7+mist*.6));
+    }`;
+
+    // Lengths in Schwarzschild radii. Solve u'' = 1.5 u² - u in the plane of the ray.
+    const TRACE = `#version 300 es
+    precision highp float;
+    uniform vec2 res;
+    uniform float invD;
+    out vec4 colour;
+    vec2 slope(vec2 q) { return vec2(q.y, q.x*(1.5*q.x-1.)); }
+    void main() {
+      vec2 p = (gl_FragCoord.xy-.5*res)/res.y;
+      float t = length(p)/.65;
+      float b = t*inversesqrt((1.+t*t)*(1.-invD))/invD;
+      if (b <= 2.598076211) { colour = vec4(0.); return; }
+      vec2 q = vec2(invD, sqrt(1./(b*b)-invD*invD*(1.-invD)));
+      const float h = .125;
+      float phi = 0.;
+      for (int i=0; i<96; i++) {
+        vec2 k1 = slope(q);
+        vec2 k2 = slope(q+.5*h*k1);
+        vec2 k3 = slope(q+.5*h*k2);
+        vec2 k4 = slope(q+h*k3);
+        vec2 next = q+(h/6.)*(k1+2.*(k2+k3)+k4);
+        if (next.x <= 0.) {
+          phi += h*q.x/(q.x-next.x);
+          break;
+        }
+        q = next;
+        phi += h;
+      }
+      // Store the sweep in three normalised bytes. No float framebuffer extension.
+      vec3 digits = fract(phi/16.*vec3(1.,255.,65025.));
+      colour = vec4(digits-vec3(digits.yz/255.,0.), 1.);
+    }`;
+
+    const VIEW = `#version 300 es
+    precision highp float;
+    uniform highp sampler2D paths, sky;
+    uniform vec2 res, orbit;
+    uniform float invD, gain;
+    uniform bool bend, horizon;
+    out vec4 colour;
+    const float TAU = 6.28318530718;
+    vec2 coords(vec3 d) {
+      return vec2(atan(d.z,d.x)/TAU+.5, asin(clamp(d.y,-1.,1.))/3.14159265+.5);
+    }
+    float bell(float x) { return exp(-x*x); }
+    void main() {
+      vec2 p = gl_FragCoord.xy-.5*res;
+      float r = length(p);
+      vec2 axis = p/max(r,.0001);
+      float f = .65*res.y;
+      float s = 2.598076211*invD*sqrt(1.-invD);
+      float radius = f*s*inversesqrt(1.-s*s);
+      float scale = f*invD;
+      float edge = r-(bend ? radius : scale);
+      if (edge < -1.) {
+        float guide = horizon ? bell((r-scale)/max(.7,res.y*.0014)) : 0.;
+        colour = vec4(vec3(.47,.79,1.)*guide,1.);
+        return;
+      }
+      float a = orbit.x, e = orbit.y;
+      vec3 outwards = vec3(cos(e)*cos(a), sin(e), cos(e)*sin(a));
+      vec3 right = vec3(-sin(a),0.,cos(a));
+      vec3 up = cross(right,outwards);
+      vec2 k = mat2(.921061,-.389418,.389418,.921061)*axis;
+      vec3 side = right*k.x + up*k.y;
+      float phi = 3.14159265-atan(r/f);
+      if (bend) {
+        vec3 code = texelFetch(paths,ivec2(gl_FragCoord.xy),0).rgb;
+        phi = dot(code,vec3(16.,16./255.,16./65025.));
+      }
+      vec3 d = cos(phi)*outwards+sin(phi)*side;
+      vec2 uv = coords(d);
+      float footprint = max(length(dFdx(d)),length(dFdy(d)));
+      float lod = log2(max(1.,footprint*float(textureSize(sky,0).x)/TAU));
+      vec4 field = textureLod(sky,uv,lod);
+      vec3 light = vec3(.012,.018,.038) + field.rgb + field.a*vec3(1.,1.07,1.2);
+      if (bend) {
+        // The last images fall below a pixel. Give them a fine, sky-lit core and bloom.
+        float dist = max(0.,edge)/radius;
+        float source = textureLod(sky,coords(.6*outwards+.8*side),5.).b
+                     + textureLod(sky,coords(.8*outwards-.6*side),5.).b;
+        float intensity = gain*(.62+2.1*source);
+        light = mix(vec3(.025,.045,.09),light,smoothstep(.5,4.,edge));
+        light += intensity*vec3(.27,.53,1.)*(.59*exp(-dist*39.)+.2*exp(-dist*8.));
+        light += intensity*vec3(1.,.98,.92)*bell((edge-.38)/max(.82,res.y*.00175));
+      }
+      colour = vec4(light*smoothstep(-.65,.65,edge),1.);
+    }`;
+
+    const KNOBS = [
+      { id: 'mass', sym: 'M', label: 'Mass', min: 0.5, max: 1.5, step: 0.01, value: 1, unit: ' M☉',
+        does: 'Grow the shadow without moving the camera.', cause: 'One solar mass gives a horizon radius of 2.953 km. Double the mass and you double that radius.' },
+      { id: 'distance', sym: 'D', label: 'Camera distance', min: 15, max: 48, step: 1, value: 18, unit: ' km',
+        does: 'Pull back to see more sky around the shadow.', cause: 'The angle the shadow fills depends on distance from the centre divided by horizon radius.' },
+      { id: 'gain', sym: 'A', label: 'Ring boost', min: 0, max: 4, step: 0.05, value: 1, unit: '×',
+        does: 'Lift the fine line and its halo. Zero removes the extra light.', cause: 'The last copies of the sky are too narrow to resolve. This extra light is a drawing aid.' },
+      { id: 'period', sym: 'T', label: 'Time per orbit', min: 4, max: 80, step: 1, value: 36, unit: ' s',
+        does: 'Take longer to go round so you can follow a star.', cause: 'A free orbit has a speed set by gravity. This camera runs on a playback clock.' }
+    ];
+    const PRESETS = {
+      fold: { good: true, label: 'Follow the dust', knobs: { period: 48 } },
+      guide: { good: true, label: 'Inner circle · horizon size', knobs: {}, horizon: true },
+      ratio: { good: true, label: 'Same view at 1.5× scale', knobs: { mass: 1.5, distance: 27 } },
+      flat: { good: false, label: 'Straight rays', knobs: {}, bend: false },
+      glare: { good: false, label: 'Too much bloom', knobs: { gain: 4 } },
+      close: { good: false, label: 'Too close', knobs: { mass: 1.5, distance: 15 } }
+    };
+    const embed = document.documentElement.classList.contains('fx-embed');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const playBtn = document.getElementById('play');
+    const effectBtn = document.getElementById('effect');
+    const horizonBtn = document.getElementById('horizon');
+    const showing = document.getElementById('showing');
+    const knobsEl = document.getElementById('knobs');
+    const buttons = document.querySelectorAll('.fx-try');
+    const P = {};
+    let playing = !reduced.matches, bend = true, horizon = false, preset = null;
+    for (const k of KNOBS) {
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.dataset.knob = k.id;
+      row.innerHTML = `<span>${k.label} <i class="fx-sym">${k.sym}</i></span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}"><small class="fx-knob-why"><b>${k.does}</b> Real world: ${k.cause}</small>`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      k.set = value => {
+        input.value = value;
+        P[k.id] = +input.value;
+        out.textContent = P[k.id] + k.unit;
+      };
+      k.set(k.value);
+      input.oninput = () => { clearPreset(); k.set(input.value); draw(); };
+      knobsEl.append(row);
+    }
+    function controls() {
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed', String(playing));
+      effectBtn.setAttribute('aria-pressed', String(bend));
+      effectBtn.textContent = bend ? 'Bending on' : 'Bending off';
+      horizonBtn.setAttribute('aria-pressed', String(horizon));
+      horizonBtn.disabled = !bend;
+    }
+    let reveal = null;
+    function clearPreset() {
+      reveal?.disconnect();
+      reveal = null;
+      preset = null;
+      showing.textContent = '';
+      showing.className = 'fx-showing';
+      buttons.forEach(btn => btn.setAttribute('aria-pressed', 'false'));
+    }
+    function reset(pr) {
+      clearPreset();
+      bend = pr?.bend ?? true;
+      horizon = pr?.horizon ?? false;
+      for (const k of KNOBS) k.set(pr?.knobs[k.id] ?? k.value);
+      phase = loopMs = yaw = pitch = recovery = 0;
+      controls();
+      draw();
+    }
+    buttons.forEach(btn => btn.addEventListener('click', () => {
+      const id = btn.dataset.preset;
+      if (preset === id) { reset(); return; }
+      playing = false;
+      sync();
+      const pr = PRESETS[id];
+      reset(pr);
+      preset = id;
+      btn.setAttribute('aria-pressed', 'true');
+      showing.textContent = pr.label;
+      showing.className = 'fx-showing is-on ' + (pr.good ? 'is-good' : 'is-bad');
+      window.fxReveal?.(demo);
+      if (reduced.matches) return;
+      const h = demo.getBoundingClientRect().height;
+      const threshold = .98 * Math.min(1, innerHeight / h);
+      reveal = new IntersectionObserver(entries => {
+        if (preset !== id || entries[0].intersectionRatio < threshold) return;
+        reveal.disconnect();
+        reveal = null;
+        playing = true;
+        sync();
+      }, { threshold });
+      reveal.observe(demo);
+    }));
+    document.getElementById('reset').onclick = () => reset();
+    effectBtn.onclick = () => { clearPreset(); bend = !bend; horizon = false; controls(); draw(); };
+    horizonBtn.onclick = () => { clearPreset(); horizon = !horizon; controls(); draw(); };
+
+    if (!gl) {
+      demo.querySelector('.fx-demo-note').textContent = 'This demo needs WebGL2.';
+      document.querySelectorAll('.fx-button, .fx-try, .fx-knob input').forEach(el => { el.disabled = true; });
+      return;
+    }
+
+    function program(source, names) {
+      const handle = gl.createProgram();
+      for (const [type, text] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, source]]) {
+        const shader = gl.createShader(type);
+        gl.shaderSource(shader, text);
+        gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+        gl.attachShader(handle, shader);
+        gl.deleteShader(shader);
+      }
+      gl.linkProgram(handle);
+      if (!gl.getProgramParameter(handle, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(handle));
+      const pass = { handle };
+      for (const name of ['res', ...names]) pass[name] = gl.getUniformLocation(handle, name);
+      return pass;
+    }
+    function target(unit, mip) {
+      const texture = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return { unit, texture, buffer: gl.createFramebuffer() };
+    }
+    function begin(pass, w, h, dest) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, dest ? dest.buffer : null);
+      if (dest && (dest.w !== w || dest.h !== h)) {
+        dest.w = w; dest.h = h;
+        gl.activeTexture(gl.TEXTURE0 + dest.unit);
+        gl.bindTexture(gl.TEXTURE_2D, dest.texture);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, dest.texture, 0);
+      }
+      gl.useProgram(pass.handle);
+      gl.viewport(0, 0, w, h);
+      gl.uniform2f(pass.res, w, h);
+    }
+    const paint = () => gl.drawArrays(gl.TRIANGLES, 0, 3);
+    const sky = program(SKY, []);
+    const trace = program(TRACE, ['invD']);
+    const view = program(VIEW, ['paths', 'sky', 'orbit', 'invD', 'gain', 'bend', 'horizon']);
+    // Dithering the high byte would deflect a ray by several degrees.
+    gl.disable(gl.DITHER);
+    const panorama = target(0, true);
+    begin(sky, 2048, 1024, panorama);
+    paint();
+    gl.generateMipmap(gl.TEXTURE_2D);
+    const paths = target(1, false);
+    const solarRadius = 2 * 132712e6 / 299792.458 ** 2;
+    const tau = 2 * Math.PI;
+    let phase = 0, loopMs = 0, yaw = 0, pitch = 0, recovery = 0;
+    let cached = 0, DPR = 1, W = 0, H = 0;
+    function draw() {
+      if (!W || !H) return;
+      const invD = solarRadius * P.mass / P.distance;
+      if (cached !== invD) {
+        begin(trace, W, H, paths);
+        gl.uniform1f(trace.invD, invD);
+        paint();
+        cached = invD;
+      }
+      const a = .7 + yaw + tau * phase;
+      const e = .16 + .075 * Math.cos(a) + pitch;
+      begin(view, W, H);
+      gl.uniform1i(view.sky, panorama.unit);
+      gl.uniform1i(view.paths, paths.unit);
+      gl.uniform2f(view.orbit, a, e);
+      gl.uniform1f(view.invD, invD);
+      gl.uniform1f(view.gain, P.gain);
+      gl.uniform1i(view.bend, bend);
+      gl.uniform1i(view.horizon, horizon);
+      paint();
+    }
+    const density = () => Math.min(2, window.devicePixelRatio || 1);
+    function resize() {
+      const rect = demo.getBoundingClientRect();
+      DPR = density();
+      W = Math.round(rect.width * DPR);
+      H = Math.round(rect.height * DPR);
+      if (!W || !H) return;
+      canvas.width = W; canvas.height = H;
+      cached = 0;
+      draw();
+    }
+
+    let drag = null;
+    function steer(dx, dy) {
+      yaw += dx;
+      pitch = Math.max(-1.3, Math.min(1.1, pitch + dy));
+      recovery = 1;
+      draw();
+    }
+    canvas.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0) return;
+      canvas.setPointerCapture(e.pointerId);
+      canvas.style.cursor = 'grabbing';
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (drag?.id !== e.pointerId) return;
+      const scale = 2.4 * DPR / H;
+      steer((e.clientX - drag.x)*scale, (drag.y - e.clientY)*scale);
+      drag.x = e.clientX; drag.y = e.clientY;
+    });
+    canvas.addEventListener('lostpointercapture', () => {
+      drag = null;
+      recovery = 1;
+      canvas.style.cursor = 'grab';
+    });
+    canvas.addEventListener('keydown', e => {
+      const steps = { ArrowLeft: [-1,0], ArrowRight: [1,0], ArrowUp: [0,1], ArrowDown: [0,-1] };
+      const step = steps[e.key];
+      if (!step) return;
+      e.preventDefault();
+      steer(step[0]*.055, step[1]*.055);
+    });
+
+    let raf = 0, last = 0;
+    function frame(now) {
+      const ms = Math.min(50, Math.max(0, now-last));
+      last = now;
+      if (!drag) {
+        recovery *= Math.exp(-.003*ms);
+        if (embed) {
+          // 300 recording ticks of 33 ms. The entire sky is locked to this one angle.
+          loopMs = (loopMs + ms*(1-recovery)) % 9900;
+          phase = loopMs/9900;
+        } else {
+          phase = (phase + ms*(1-recovery)/(1000*P.period)) % 1;
+        }
+      }
+      if (DPR !== density()) resize();
+      else draw();
+      raf = requestAnimationFrame(frame);
+    }
+    function sync() {
+      controls();
+      cancelAnimationFrame(raf);
+      if (playing && !document.hidden) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    }
+    playBtn.onclick = () => { playing = !playing; sync(); };
+    document.addEventListener('visibilitychange', sync);
+    reduced.addEventListener('change', () => {
+      if (reduced.matches) { playing = false; sync(); }
+    });
+    if (embed) window.addEventListener('message', e => {
+      if (e.source !== parent) return;
+      if (e.data?.fx === 'pause') playing = false;
+      else if (e.data?.fx === 'play') playing = !reduced.matches;
+      else return;
+      sync();
+    });
+    new ResizeObserver(resize).observe(demo);
+    resize();
+    sync();
+  })();
+  </script>
+</body>
+
+</html>
