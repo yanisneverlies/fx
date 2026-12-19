@@ -1,0 +1,636 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Flow maps – fx – Yanis</title>
+  <meta name="description" content="Paint a current and watch strands of light follow it around three stones." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
+</head>
+
+<body>
+  <main class="fx-shell fx-page">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 31 · VFX</p>
+    <h1 class="fx-title">Flow maps</h1>
+    <p class="fx-def">A&nbsp;flow map stores a&nbsp;direction and a&nbsp;speed at each point on a&nbsp;surface. It tells a&nbsp;second texture which way to&nbsp;move, so a&nbsp;stream can split round a&nbsp;stone and meet again downstream.</p>
+
+    <div class="fx-demo" id="demo">
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <canvas id="gl" tabindex="0" role="application" aria-label="Light flows round three stones. Drag to paint a current. Use arrows to move the brush and Shift with arrows to paint." style="cursor:crosshair; touch-action:none; outline-offset:-4px"></canvas>
+      <p class="fx-demo-note" id="note">Drag to paint the current. Try a&nbsp;stroke upstream.</p>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="effect" aria-pressed="true">Flow map on</button>
+      <button class="fx-button" type="button" id="directions" aria-pressed="false">Show directions</button>
+      <button class="fx-button" type="button" id="blend" aria-pressed="true">Two phases</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section" id="cooking">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Give the current room to turn.</strong> Look at the strokes just before the biggest stone. They slow down at the nose and fan out to either side. Drag across them to paint a&nbsp;new path.</p><button class="fx-try" type="button" data-preset="turn">Show me</button></li>
+            <li><p><strong class="lead">Keep each slide short.</strong> Follow a&nbsp;white thread through the narrow gap. Here the longest slide covers 14% of the frame height in one second. For more speed, shorten the period.</p><button class="fx-try" type="button" data-preset="short">Show me</button></li>
+            <li><p><strong class="lead">Stagger the handover.</strong> Give different patches of water different start times. Watch the light catch one side of the big stone while it fades on the&nbsp;other.</p><button class="fx-try" type="button" data-preset="stagger">Show me</button></li>
+          </ol>
+        </div>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Scrolling straight through.</strong> With the map off, every thread heads the same way. Watch one disappear under a&nbsp;stone instead of turning along its edge.</p><button class="fx-try" type="button" data-preset="scroll">Show me</button></li>
+            <li><p><strong class="lead">Dragging one patch too far.</strong> Each pixel keeps going straight even where the current turns. The threads stretch and fold back on themselves beside the stones.</p><button class="fx-try" type="button" data-preset="fold">Show me</button></li>
+            <li><p><strong class="lead">One clock for the whole stream.</strong> Set the phase spread to zero. The threads sharpen and soften together. Switch off <strong>Two phases</strong> to see the jump that the blend hides.</p><button class="fx-try" type="button" data-preset="pulse">Show me</button></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section" id="how">
+      <h2 class="fx-h">What’s going on</h2>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+          <p>Imagine sliding a&nbsp;print under a&nbsp;sheet of glass. You can move the whole print to the right. You can’t send half of it up and half down. For water round a&nbsp;rock, lava round a&nbsp;bend or smoke past a&nbsp;ledge, give each point on the glass its own arrow.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">An&nbsp;arrow in two colours</h3>
+          <p>Each pixel reads the print at a&nbsp;pair of coordinates called UV. Red stores how far the arrow points left or right. Green stores how far it points up or down. Both channels run from 0 to 1, so put zero in the middle.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">\mathbf f=(2r-1,\,2g-1)</div><p>Red 1 and green 0.5 mean right. Two halves mean still. Keep the length of the arrow. It tells you the speed.</p></div>
+            <div class="fx-eq"><div class="tex-d">\mathbf x'=\mathbf x-\knob{travel}{\sigma}\,\mathbf f\,p</div><p>Partway through a&nbsp;slide, read from behind the pixel. If you fetch the colour on your left, that colour moves right.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">\Delta u'=\Delta u-\knob{travel}{\sigma}\,\Delta f_u\,p</div><p>Start two neighbours together. The longer they slide at different speeds, the more their sampling gap changes. At <strong>zero gap</strong> they read the same column. Past it, the order reverses.</p></div>
+          </div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Hide the jump</h3>
+          <p>Restart the slide before it stretches too far. That makes the print jump back. Run a&nbsp;second copy half a&nbsp;cycle ahead so there’s always one halfway through when the other jumps.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">c=t/\knob{period}{T}+\knob{spread}{\alpha}\,n</div><p>Give each patch of water a&nbsp;head start. Without it, the whole surface pulses as the copies trade places.</p></div>
+            <div class="fx-eq"><div class="tex-d">p=\{c\},\quad q=\{c+0.5\}</div><p>Keep only the fraction after the decimal point. At 1.25 cycles the two copies are a&nbsp;quarter and three quarters of the way through.</p></div>
+            <div class="fx-eq"><div class="tex-d">w=1-|1-2p|</div><p>A&nbsp;triangle is the simplest straight ramp up and back. It gives the first copy zero weight at either end and full weight halfway. The second gets exactly what’s left.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">C=wC_A+(1-w)C_B</div><p>Mix the <strong>two samples</strong>. If you average the progress first, <span class="tex">wp+(1-w)q</span> is always 0.5. The slide stops.</p></div>
+          </div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p>This is an&nbsp;art model. There’s no fluid simulation. Start with a&nbsp;number that increases across the stream. Bend its contour lines by bringing that number to a&nbsp;constant along each stone’s edge. Turn the slope through a&nbsp;right angle to get arrows that follow the contours.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">\mathbf f_0\propto(\psi_y,-\psi_x)</div><p>Estimate the two slopes from neighbouring cells. Closely spaced contours give faster water. Cap the speed and store the arrows in red and green.</p></div>
+            <div class="fx-eq"><div class="tex-d">\mathbf x_s=\mathbf x-\knob{travel}{\sigma}\,\mathbf f\,(s+\knob{bias}{\beta})</div><p>Use <span class="tex">s=p</span> for A and <span class="tex">s=q</span> for B. At −0.5 the print is undistorted just when that copy is brightest.</p></div>
+          </div>
+          <p>The print is a&nbsp;texture of long streaks. Read along it with the horizontal position and across it with the contour value at the shifted point. With the map off, use straight rows and the same arrow everywhere.</p>
+          <p>Move along by a&nbsp;fifth of a&nbsp;tile at each hidden restart. Give B an&nbsp;extra <button class="fx-var" type="button" data-knob="offset">δ</button> of a&nbsp;tile so it picks up different glints. After blending, brighten the fast water and shade the stones.</p>
+          <dl class="fx-where">
+            <div><dt class="tex">\psi</dt><dd>The contour value. Two points with the same value lie on the same row of the print.</dd></div>
+            <div><dt class="tex">\mathbf f</dt><dd>The decoded arrow after painting. A&nbsp;drag turns nearby arrows towards your stroke, strongest at the centre of the <button class="fx-var" type="button" data-knob="brush">brush</button>. They ease back over a&nbsp;few seconds.</dd></div>
+            <div><dt class="tex">t,\,n</dt><dd>Elapsed seconds at a&nbsp;fixed period, and a&nbsp;smooth noise value between 0 and 1 at each point.</dd></div>
+            <div><dt>Knobs</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="travel">σ travel</button><button class="fx-var" type="button" data-knob="period">T period</button><button class="fx-var" type="button" data-knob="spread">α phase spread</button><button class="fx-var" type="button" data-knob="bias">β slide offset</button></dd></div>
+          </dl>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fx-section" id="sources">
+      <h2 class="fx-h">Sources</h2>
+      <ol class="fx-refs">
+        <li><a href="https://steamcdn-a.akamaihd.net/apps/valve/2010/siggraph2010_vlachos_waterflow.pdf" target="_blank" rel="noopener">Alex Vlachos, Water Flow in Portal 2</a><span class="fx-src-host">Valve · SIGGRAPH 2010</span><p>Replacing a&nbsp;uniform scroll, staggering the resets and keeping debris sharp.</p></li>
+        <li><a href="https://steamcdn-a.akamaihd.net/apps/valve/2011/gdc_2011_grimes_nonstandard_textures.pdf" target="_blank" rel="noopener">Bronwen Grimes, Making and Using Non-Standard Textures</a><span class="fx-src-host">Valve · GDC 2011</span><p>Painting vectors with a&nbsp;brush and storing their direction and speed in two channels.</p></li>
+        <li><a href="https://catlikecoding.com/unity/tutorials/flow/texture-distortion/" target="_blank" rel="noopener">Catlike Coding, Texture Distortion</a><span class="fx-src-host">catlikecoding.com</span><p>Decoding the map, subtracting the offset and blending two samples with a&nbsp;triangle wave.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    Anticipation: absent on purpose, a brush stroke redirects the current immediately.
+    Attack and recovery: present, a quick turn under the brush decays slowly after release.
+    Z axis: present, soft reflected light lifts wet stones above the moving water.
+    Material change: present, the map shifts the samples that form the strands themselves.
+    Secondary motion: present, short glints ride the longer strands and fade in the blend.
+    Falloff: present, the stroke weakens smoothly to zero at the brush edge.
+    Size: present, larger stones turn the stream over a wider area.
+    Alive: present, noise varies each handover and strokes edit the field in real time.
+    Impact: n/a, steady flow has no sudden collision.
+  --> */
+  (() => {
+    const KNOBS = [
+      { id: 'travel', sym: 'σ', label: 'Travel', min: 0, max: 1, step: 0.01, value: 0.16, unit: '',
+        does: 'Distance a full-length arrow covers in one slide.', cause: 'One unit spans the frame height. Longer slides stretch more at bends.' },
+      { id: 'period', sym: 'T', label: 'Period', min: 0.5, max: 6, step: 0.1, value: 1.6, unit: ' s',
+        does: 'Time for one slide and fade.', cause: 'Double it to halve the speed without changing the stretch.' },
+      { id: 'spread', sym: 'α', label: 'Phase spread', min: 0, max: 1, step: 0.01, value: 1, unit: ' cycles',
+        does: 'How far apart the local clocks can run.', cause: 'At zero, every part of the stream changes copies at once.' },
+      { id: 'offset', sym: 'δ', label: 'Second patch', min: 0, max: 1, step: 0.01, value: 0.5, unit: ' tiles',
+        does: 'Where the second copy starts along the print.', cause: 'At half a tile the copies pick up different highlights.' },
+      { id: 'bias', sym: 'β', label: 'Slide offset', min: -0.5, max: 0, step: 0.01, value: -0.5, unit: ' cycles',
+        does: 'Shifts the slide relative to the fade.', cause: 'At zero the sharpest frame is hidden at the start of the slide.' },
+      { id: 'brush', sym: 'R', label: 'Brush radius', min: 4, max: 35, step: 1, value: 17, unit: ' %',
+        does: 'How far a stroke reaches, as a share of the height.', cause: 'A wide brush turns more of the stream together.' }
+    ];
+    const PRESETS = {
+      turn:    { good: true, label: 'Room to turn', knobs: {}, directions: true },
+      short:   { good: true, label: 'Short slides', knobs: { travel: 0.14, period: 1 } },
+      stagger: { good: true, label: 'Staggered handover', knobs: { spread: 1, period: 2.4 } },
+      scroll:  { good: false, label: 'One direction', knobs: {}, effect: false },
+      fold:    { good: false, label: 'Too far', knobs: { travel: 0.84, period: 3.2, bias: 0 } },
+      pulse:   { good: false, label: 'One clock', knobs: { spread: 0, period: 1, travel: 0.32, bias: -0.5 } }
+    };
+    const byId = id => document.getElementById(id);
+    const demo = byId('demo'), canvas = byId('gl'), showing = byId('showing');
+    const embed = document.documentElement.classList.contains('fx-embed');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const P = {};
+    const toggles = { effect: true, directions: false, blend: true };
+    let playing = !reduced.matches, preset = null, waiting = null;
+    for (const k of KNOBS) {
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.dataset.knob = k.id;
+      row.innerHTML = `<span>${k.label} <i class="fx-sym">${k.sym}</i></span><output></output><input aria-label="${k.label}" type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}"><small class="fx-knob-why"><b>${k.does}</b> ${k.cause}</small>`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      k.set = v => {
+        input.value = v;
+        P[k.id] = +input.value;
+        out.textContent = P[k.id] + k.unit;
+      };
+      k.set(k.value);
+      input.addEventListener('input', () => { k.set(input.value); clearPreset(); draw(); });
+      byId('knobs').append(row);
+    }
+
+    // WebGL2 filters two warped strand samples and lights the water at every pixel.
+    const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false });
+    if (!gl) {
+      byId('note').textContent = 'This demo needs WebGL2.';
+      canvas.tabIndex = -1;
+      document.querySelectorAll('.fx-button, .fx-try, .fx-knob input').forEach(el => { el.disabled = true; });
+      return;
+    }
+
+    // Coordinates in frame heights, y up. Pad the chart for lookups outside the frame.
+    const NX = 320, NY = 200, scale = 125;
+    const chart = new Float32Array(4 * NX * NY);
+    const base = new Float32Array(chart.length), flow = new Float32Array(chart.length);
+    const stones = [
+      [-0.202, 0.044, 0.157, 0.125, -0.38],
+      [0.137, -0.149, 0.113, 0.089, 0.56],
+      [0.353, 0.149, 0.085, 0.064, -0.18]
+    ];
+    function buildField() {
+      const river = (x, y) => y - 0.22*x - 0.046*Math.sin(6.5*x + 0.45);
+      // Pull each contour towards the value at the centre. The influence
+      // reaches one on the shore, with a smooth continuation under the rock.
+      const rocks = stones.map(([x,y,a,b,t]) => ({
+        x,y,a,b, c: Math.cos(t), s: Math.sin(t), level: river(x,y)
+      }));
+      for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+        const x = (i + 0.5 - NX/2)/scale, y = (j + 0.5 - NY/2)/scale;
+        const k = 4*(j*NX+i);
+        let psi = river(x,y), nearest = 10, free = 1, total = 1;
+        for (const r of rocks) {
+          const dx = x-r.x, dy = y-r.y;
+          const u = (dx*r.c+dy*r.s)/r.a, v = (dy*r.c-dx*r.s)/r.b;
+          const l = u*u + v*v;
+          const d = l + (0.16*u*(u*u-3*v*v) + 0.09*v*l)/(1+l);
+          const gap = (Math.sqrt(d)-1)*r.b;
+          if (gap < nearest) {
+            nearest = gap;
+            chart[k+1] = gap;
+            chart[k+2] = dx/r.a;
+            chart[k+3] = dy/r.b;
+          }
+          const fall = Math.max(0, 1 - Math.max(0,d-1)/10);
+          const influence = d < 1 ? 2-d : fall*fall/d;
+          // Normalised weights keep a neighbouring rock from pulling
+          // contours across this one, even when the two wakes overlap.
+          const w = free*influence;
+          psi = psi*(1-influence) + r.level*w;
+          total = total*(1-influence) + w;
+          free *= 1-influence;
+        }
+        chart[k] = psi/total;
+        base[k+2] = 0.5 + 0.24*Math.sin(9*x+7*y+1.1*Math.cos(13*y))
+          + 0.17*Math.cos(12*y-5*x) + 0.09*Math.sin(17*x+19*y);
+      }
+      for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+        const k = 4*(j*NX+i);
+        const vx = (chart[j===NY-1?k:k+4*NX] - chart[j===0?k:k-4*NX])*scale/2;
+        const vy = (chart[i===0?k:k-4] - chart[i===NX-1?k:k+4])*scale/2;
+        const gain = 0.5/Math.max(1, Math.sqrt(vx*vx+vy*vy)*0.5);
+        base[k] = 0.5 + 0.5*gain*vx;
+        base[k+1] = 0.5 + 0.5*gain*vy;
+      }
+      flow.set(base);
+    }
+    buildField();
+
+    const VS = `#version 300 es
+    out vec2 uv;
+    void main() {
+      uv = vec2(gl_VertexID == 1 ? 2. : 0., gl_VertexID == 2 ? 2. : 0.);
+      gl_Position = vec4(uv*2.-1.,0.,1.);
+    }`;
+    // Bake a seamless print once. Long soft washes, fine fibres and fleeting
+    // white reflections have separate length scales and share the same bend.
+    const PRINT = `#version 300 es
+    precision highp float;
+    precision highp int;
+    in vec2 uv;
+    out vec4 frag;
+    float hash(ivec2 id) {
+      uint h = uint(id.x)*1597334677u + uint(id.y)*3812015801u;
+      h = (h ^ (h >> 16u))*2246822519u;
+      return float(h ^ (h >> 13u)) / 4294967296.;
+    }
+    float noiseAt(vec2 p, ivec2 grid) {
+      vec2 r = p*vec2(grid);
+      ivec2 a = ivec2(floor(r)) & (grid-1), b = (a+1) & (grid-1);
+      vec2 f = smoothstep(vec2(0.),vec2(1.),fract(r));
+      return mix(mix(hash(a),hash(ivec2(b.x,a.y)),f.x),
+                 mix(hash(ivec2(a.x,b.y)),hash(b),f.x),f.y);
+    }
+    void main() {
+      vec2 p = uv;
+      p.y += .012*(noiseAt(p,ivec2(8,8))-.5) + .0025*(noiseAt(p,ivec2(32,32))-.5);
+      float veil = noiseAt(p,ivec2(8,32));
+      float silk = noiseAt(p,ivec2(16,128));
+      float fine = noiseAt(p,ivec2(32,512));
+      float glint = noiseAt(p,ivec2(128,256));
+      float thread = noiseAt(p,ivec2(16,256));
+      frag = vec4(pow(silk,3.)*.68+pow(fine,3.)*.32, veil,
+                  pow(glint,5.)*(.24+.76*fine), pow(thread,5.));
+    }`;
+
+    const FS = `#version 300 es
+    precision highp float;
+    precision highp sampler2D;
+    uniform sampler2D uChart, uFlow, uPrint;
+    uniform vec2 res, brushPos;
+    uniform float cycle, travel, spread, bias, patchShift, radius, pixelRatio;
+    uniform bool effect, directions, blend;
+    in vec2 uv;
+    out vec4 frag;
+    vec2 coord(vec2 x) { return x/vec2(2.56,1.6)+.5; }
+    vec2 velocity(vec4 m) { return effect ? 2.*m.rg-1. : vec2(.5,.11); }
+    float bell(float x) { return exp(-x*x); }
+
+    vec4 layer(vec2 x, vec2 f, float c, float shift) {
+      vec2 pos = x - travel*f*(fract(c)+bias);
+      float row = effect ? textureLod(uChart,coord(pos),0.).r : pos.y-.22*pos.x;
+      vec2 st = vec2(pos.x/2.4 + .2*mod(floor(c),5.) + shift, row/1.5) + .5;
+      // Phase resets are invisible at zero weight. Exclude their large
+      // coordinate jumps from the mip level of the neighbouring pixels.
+      vec2 footprint = vec2(1./2.4,1./1.5)/res.y;
+      return textureGrad(uPrint, st, vec2(footprint.x,0.), vec2(0.,footprint.y));
+    }
+
+    float strokes(vec2 x) {
+      float stepSize = max(.056,18.*pixelRatio/res.y);
+      vec2 centre = floor(x/stepSize+.5)*stepSize;
+      vec2 f = velocity(textureLod(uFlow,coord(centre),0.));
+      float speed = length(f);
+      vec2 dir = f/max(.0001,speed);
+      vec2 r = (x-centre)/stepSize;
+      float t = dot(r,dir), w = dot(r,vec2(-dir.y,dir.x));
+      float span = .13+.28*speed;
+      float fade = smoothstep(-span,span,t);
+      float width = max(.032, .83*pixelRatio/(stepSize*res.y));
+      return bell(w/width)*fade*(1.-smoothstep(span-width,span+width,t))*smoothstep(.02,.25,speed);
+    }
+
+    void main() {
+      vec2 x = (uv-.5)*vec2(res.x/res.y,1.);
+      vec4 shape = texture(uChart,coord(x));
+      vec4 m = texture(uFlow,coord(x));
+      vec2 f = velocity(m);
+      float speed = length(f), d = shape.g;
+      float c = cycle + spread*m.b;
+      vec4 a = layer(x,f,c,0.);
+      vec4 b = layer(x,f,c+.5,patchShift);
+      float weight = 1.-abs(1.-2.*fract(c));
+      vec4 ink = blend ? mix(b,a,weight) : a;
+
+      // Bank to bank, a bright run of water with much darker side currents.
+      float y = effect ? shape.r : x.y-.22*x.x;
+      float bank = .12*bell(y/.39) + .66*bell((y+.025)/.216)
+                 + .44*bell((y-.073)/.043) + .55*bell((y+.112)/.033);
+      float edge = 1.-smoothstep(.28,.53,abs(x.y));
+      float light = bank*edge*(.36+1.4*speed*speed + .48*m.a);
+      float haze = ink.g*ink.g;
+      float v = light*(.042+.21*haze + (.52+1.05*haze)*ink.r + 1.09*ink.a + 1.34*ink.b);
+      vec3 dark = vec3(.009,.021,.036);
+      vec3 water = dark + vec3(.008,.14,.20)*light*(.27+.73*haze);
+      water += vec3(.01,.53,.62)*(1.-exp(-v*2.2));
+      water += vec3(.96,.39,.32)*(1.-exp(-v*v*1.38));
+
+      // A soft sky reflection on the upstream shoulder and a wet meniscus.
+      vec2 r = shape.ba;
+      float sky = bell((r.x+.4)*1.42)*bell((r.y-.63)*1.94);
+      float lip = bell((d+.004)/.007);
+      vec3 stone = vec3(.012,.022,.034) + vec3(.088,.125,.15)*sky;
+      stone += vec3(.16,.29,.31)*lip*(.07+.78*sky+.28*v);
+      water *= .48+.52*smoothstep(.0,.024,d);
+      water += vec3(.04,.24,.28)*bell(d/.043)*light;
+      // Roll bright reflections into white without clipping their cores.
+      vec3 peak = max(water-.79,vec3(0.));
+      water = min(water,vec3(.79)) + .205*(1.-exp(-peak/.205));
+      if (directions) water = .3*water + vec3(.78,1.,1.)*strokes(x);
+      vec3 col = mix(stone, water, smoothstep(-.003,.004,d));
+      if (radius>0.) {
+        float line = abs(distance(x,brushPos)-radius)*res.y;
+        col = mix(col,vec3(.9,1.,1.),.72*(1.-smoothstep(.5,2.,line)));
+      }
+      frag = vec4(col,1.);
+    }`;
+    function program(source) {
+      const prog = gl.createProgram();
+      for (const [type, code] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, source]]) {
+        const shader = gl.createShader(type);
+        gl.shaderSource(shader, code);
+        gl.compileShader(shader);
+        gl.attachShader(prog, shader);
+        gl.deleteShader(shader);
+      }
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+        throw new Error(gl.getAttachedShaders(prog).map(s => gl.getShaderInfoLog(s)).join('\n') + gl.getProgramInfoLog(prog));
+      }
+      gl.useProgram(prog);
+      return prog;
+    }
+    function texture(unit,w,h,data) {
+      const tex = gl.createTexture(), target = gl.TEXTURE_2D;
+      gl.activeTexture(gl.TEXTURE0+unit);
+      gl.bindTexture(target,tex);
+      gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      const wrap = data ? gl.CLAMP_TO_EDGE : gl.REPEAT;
+      gl.texParameteri(target, gl.TEXTURE_WRAP_S, wrap);
+      gl.texParameteri(target, gl.TEXTURE_WRAP_T, wrap);
+      gl.texImage2D(target,0,data ? gl.RGBA16F : gl.RGBA8,w,h,0,gl.RGBA,data ? gl.FLOAT : gl.UNSIGNED_BYTE,data);
+      return tex;
+    }
+    texture(0,NX,NY,chart);
+    texture(1,NX,NY,flow);
+    const print = texture(2,1024,2048,null);
+    const fb = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,print,0);
+    const bake = program(PRINT);
+    gl.viewport(0,0,1024,2048);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    gl.deleteFramebuffer(fb);
+    gl.deleteProgram(bake);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+
+    const prog = program(FS);
+    const U = {};
+    for (const name of ['res','cycle','travel','spread','bias','patchShift','brushPos','radius','pixelRatio',...Object.keys(toggles)]) {
+      U[name] = gl.getUniformLocation(prog,name);
+    }
+    ['uChart','uFlow','uPrint'].forEach((name,i) => gl.uniform1i(gl.getUniformLocation(prog,name),i));
+    gl.activeTexture(gl.TEXTURE1);
+
+    let cycle = 0, dirty = false, painted = false, keyboard = false;
+    let W = 0, H = 0, DPR = 1;
+    const cursor = { x: 0, y: 0 };
+    function draw() {
+      if (!W || !H) return;
+      if (dirty) {
+        gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,NX,NY,gl.RGBA,gl.FLOAT,flow);
+        dirty = false;
+      }
+      gl.uniform2f(U.res,canvas.width,canvas.height);
+      gl.uniform1f(U.pixelRatio,DPR);
+      gl.uniform1f(U.cycle,cycle);
+      gl.uniform1f(U.travel,P.travel);
+      gl.uniform1f(U.spread,P.spread);
+      gl.uniform1f(U.bias,P.bias);
+      gl.uniform1f(U.patchShift,P.offset);
+      gl.uniform2f(U.brushPos,cursor.x,cursor.y);
+      gl.uniform1f(U.radius,keyboard ? P.brush/100 : 0);
+      for (const [name,on] of Object.entries(toggles)) gl.uniform1i(U[name],Number(on));
+      gl.drawArrays(gl.TRIANGLES,0,3);
+    }
+    const pixelRatio = () => Math.min(2, window.devicePixelRatio || 1);
+    function resize() {
+      const r = demo.getBoundingClientRect();
+      W = r.width; H = r.height;
+      if (!W || !H) return;
+      DPR = pixelRatio();
+      canvas.width = Math.round(W*DPR);
+      canvas.height = Math.round(H*DPR);
+      gl.viewport(0,0,canvas.width,canvas.height);
+      draw();
+    }
+
+    // Paint a capsule between consecutive events, even on a fast swipe.
+    function paint(from,to) {
+      const dx = to.x-from.x, dy = to.y-from.y;
+      const len = Math.hypot(dx,dy);
+      if (len < .0001) return;
+      if (!toggles.effect) { clearPreset(); toggle('effect',true); }
+      const r = P.brush/100, vx = .5 + .43*dx/len, vy = .5 + .43*dy/len;
+      const left = Math.max(0, Math.floor(NX/2+(Math.min(from.x,to.x)-r)*scale));
+      const right = Math.min(NX, NX/2+(Math.max(from.x,to.x)+r)*scale);
+      const bottom = Math.max(0, Math.floor(NY/2+(Math.min(from.y,to.y)-r)*scale));
+      const top = Math.min(NY, NY/2+(Math.max(from.y,to.y)+r)*scale);
+      for (let j = bottom; j < top; j++) for (let i = left; i < right; i++) {
+        const x = (i+.5-NX/2)/scale-from.x, y = (j+.5-NY/2)/scale-from.y;
+        const t = Math.max(0, Math.min(1,(x*dx+y*dy)/(len*len)));
+        const fall = 1 - ((x-dx*t)**2+(y-dy*t)**2)/(r*r);
+        if (fall <= 0) continue;
+        const k = 4*(j*NX+i);
+        const a = 1-Math.exp(-fall*fall*(.44+20*len));
+        flow[k] += (vx-flow[k])*a;
+        flow[k+1] += (vy-flow[k+1])*a;
+        flow[k+3] += (1-flow[k+3])*a;
+      }
+      painted = dirty = true;
+      if (!playing || waiting) draw();
+    }
+    function recover(dt) {
+      const fade = Math.exp(-dt*1.35);
+      let peak = 0;
+      for (let k = 0; k < flow.length; k+=4) {
+        if (flow[k+3] === 0) continue;
+        flow[k] = base[k]+(flow[k]-base[k])*fade;
+        flow[k+1] = base[k+1]+(flow[k+1]-base[k+1])*fade;
+        flow[k+3] *= fade;
+        peak = Math.max(peak,flow[k+3]);
+      }
+      if (peak < .004) { flow.set(base); painted = false; }
+      dirty = true;
+    }
+    function note() {
+      byId('note').textContent = keyboard ? 'Arrows move. Shift + arrows paint.' :
+        !toggles.effect ? 'One scroll for the whole surface. Drag to paint again.' :
+        toggles.directions ? 'The bright end points downstream. Drag to turn it.' :
+        'Drag to paint the current. Try a stroke upstream.';
+    }
+    function toggle(name,on) {
+      toggles[name] = on;
+      byId(name).setAttribute('aria-pressed', String(on));
+      byId('effect').textContent = toggles.effect ? 'Flow map on' : 'Flow map off';
+      note();
+    }
+    function clearPreset() {
+      preset = null;
+      showing.textContent = '';
+      showing.className = 'fx-showing';
+      document.querySelectorAll('.fx-try').forEach(el => el.setAttribute('aria-pressed','false'));
+      if (waiting) {
+        waiting.disconnect();
+        waiting = null;
+        sync();
+      }
+    }
+    function reset(pr = {}) {
+      clearPreset();
+      for (const k of KNOBS) k.set(pr.knobs?.[k.id] ?? k.value);
+      toggle('effect',pr.effect ?? true);
+      toggle('directions',pr.directions ?? false);
+      toggle('blend',true);
+      cycle = 0;
+      flow.set(base);
+      painted = false;
+      dirty = true;
+      draw();
+    }
+    for (const name of Object.keys(toggles)) {
+      byId(name).onclick = () => { clearPreset(); toggle(name,!toggles[name]); draw(); };
+    }
+    byId('reset').onclick = () => reset();
+    document.querySelectorAll('.fx-try').forEach(btn => btn.addEventListener('click', () => {
+      const id = btn.dataset.preset;
+      if (preset === id) { reset(); return; }
+      const pr = PRESETS[id];
+      reset(pr);
+      preset = id;
+      btn.setAttribute('aria-pressed','true');
+      showing.textContent = pr.label;
+      showing.className = 'fx-showing is-on ' + (pr.good ? 'is-good' : 'is-bad');
+      // Hold the first frame until the scroll exposes the demo. On short
+      // landscape screens a centred demo can be taller than the viewport.
+      const threshold = Math.min(.98,.94*innerHeight/H);
+      waiting = new IntersectionObserver(([entry],observer) => {
+        if (observer !== waiting || entry.intersectionRatio < threshold) return;
+        observer.disconnect();
+        waiting = null;
+        playing = true;
+        sync();
+      }, {threshold});
+      waiting.observe(demo);
+      sync();
+      window.fxReveal(demo);
+    }));
+
+    function point(e) {
+      const r = canvas.getBoundingClientRect();
+      return { x: (e.clientX-r.left-W/2)/H, y: (H/2-e.clientY+r.top)/H };
+    }
+    let pen = null;
+    canvas.addEventListener('pointerdown',e => {
+      if (!e.isPrimary || e.button !== 0) return;
+      keyboard = false;
+      note();
+      canvas.setPointerCapture(e.pointerId);
+      pen = point(e);
+      draw();
+    });
+    function drag(e) {
+      if (!pen || !canvas.hasPointerCapture(e.pointerId)) return;
+      const next = point(e);
+      paint(pen,next);
+      pen = next;
+    }
+    canvas.addEventListener('pointermove',drag);
+    canvas.addEventListener('pointerup',drag);
+    canvas.addEventListener('lostpointercapture',() => { pen = null; });
+    canvas.addEventListener('focus',() => {
+      keyboard = canvas.matches(':focus-visible') && !pen;
+      note(); draw();
+    });
+    canvas.addEventListener('blur',() => { keyboard = false; note(); draw(); });
+    canvas.addEventListener('keydown',e => {
+      const dir = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key];
+      if (!dir || e.altKey || e.ctrlKey || e.metaKey) return;
+      e.preventDefault();
+      keyboard = true;
+      note();
+      const xmax = .5*W/H;
+      const next = {
+        x: Math.max(-xmax,Math.min(xmax,cursor.x+.032*dir[0])),
+        y: Math.max(-.5,Math.min(.5,cursor.y+.032*dir[1]))
+      };
+      if (e.shiftKey) paint(cursor,next);
+      Object.assign(cursor,next);
+      draw();
+    });
+
+    let raf = 0, last = 0;
+    function frame(now) {
+      const dt = Math.max(0,Math.min(.05,(now-last)/1000));
+      last = now;
+      // Five hidden jumps by 1/5 tile return both layers to their starts.
+      // At 1.6 seconds per slide the whole unattended loop lasts 8 seconds.
+      cycle = (cycle+dt/P.period)%5;
+      if (painted) recover(dt);
+      if (DPR !== pixelRatio()) resize();
+      else draw();
+      raf = requestAnimationFrame(frame);
+    }
+    function sync() {
+      byId('play').textContent = playing ? 'Pause' : 'Play';
+      byId('play').setAttribute('aria-pressed',String(playing));
+      cancelAnimationFrame(raf);
+      if (playing && !document.hidden && !waiting) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    }
+    byId('play').onclick = () => {
+      if (waiting) { waiting.disconnect(); waiting = null; }
+      playing = !playing;
+      sync();
+    };
+    document.addEventListener('visibilitychange',sync);
+    reduced.addEventListener('change',() => {
+      if (reduced.matches) { playing = false; clearPreset(); sync(); }
+    });
+    if (embed) window.addEventListener('message',e => {
+      if (e.source !== parent) return;
+      if (e.data?.fx === 'pause') playing = false;
+      else if (e.data?.fx === 'play') playing = !reduced.matches;
+      else return;
+      sync();
+    });
+    new ResizeObserver(resize).observe(demo);
+    resize();
+    sync();
+  })();
+  </script>
+</body>
+
+</html>
