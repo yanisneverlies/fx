@@ -1,0 +1,662 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Juice – fx – Yanis</title>
+  <meta name="description" content="Build a bounce one layer at a time. Hold to throw a glowing drop harder, then see how much feedback is too much." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
+</head>
+
+<body>
+  <main class="fx-shell fx-page">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 44 · Game feel</p>
+    <h1 class="fx-title">Juice</h1>
+    <p class="fx-def">Juice is a&nbsp;stack of small responses that makes one action feel bigger. On a&nbsp;single bounce the ball flattens, the floor gives way and a&nbsp;handful of drops fly&nbsp;up.</p>
+
+    <div class="fx-demo" id="demo">
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <canvas id="cv" role="button" tabindex="0" aria-label="Throw the ball down. Hold Space or Enter and release for a harder hit." style="cursor:pointer; touch-action:none; outline-offset:-4px"></canvas>
+      <p class="fx-demo-note" id="note">Tap to throw. Hold for a&nbsp;harder hit.</p>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="effect" aria-pressed="true">Effect on</button>
+      <button class="fx-button" type="button" data-layer="squash" aria-pressed="true">Squash</button>
+      <button class="fx-button" type="button" data-layer="wobble" aria-pressed="true">Overshoot</button>
+      <button class="fx-button" type="button" data-layer="wave" aria-pressed="true">Membrane</button>
+      <button class="fx-button" type="button" data-layer="light" aria-pressed="true">Light</button>
+      <button class="fx-button" type="button" data-layer="drops" aria-pressed="true">Droplets</button>
+      <button class="fx-button" type="button" data-layer="stop" aria-pressed="true">Hit stop</button>
+      <button class="fx-button" type="button" data-layer="shake" aria-pressed="true">Shake</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section" id="cooking">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">3</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Start with the shape.</strong> Turn off everything except squash. You can already tell what the ball is made of. Add overshoot and watch it go tall on the way back&nbsp;up.</p><button class="fx-try" type="button" data-preset="shape">Show me</button></li>
+            <li><p><strong class="lead">Let the drops finish last.</strong> Watch the ball leave the membrane. It’s round again while the little drops are still falling. Your eye has time to catch both.</p><button class="fx-try" type="button" data-preset="tails">Show me</button></li>
+            <li><p><strong class="lead">Save something for the hard hit.</strong> Watch a&nbsp;low bounce and a&nbsp;high one. Only the high one lands hard enough to throw off drops. Try that distinction on a&nbsp;regular hit and a&nbsp;critical hit.</p><button class="fx-try" type="button" data-preset="grade">Show me</button></li>
+          </ol>
+        </div>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">2</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Giving a&nbsp;tap the weight of a&nbsp;smash.</strong> The ball falls from the same two heights. Now both landings get the full splash. Which hit earned&nbsp;it?</p><button class="fx-try" type="button" data-preset="cap">Show me</button></li>
+            <li><p><strong class="lead">Spending everything on every bounce.</strong> At 100% the ball sticks to the floor and the spray competes with the next jump. What’s left for the last hit of the fight?</p><button class="fx-try" type="button" data-preset="excess">Show me</button></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section" id="how">
+      <h2 class="fx-h">What’s going on</h2>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+          <p>Take Juice down to zero. A&nbsp;disc reaches a&nbsp;line and changes direction. Bring the slider up slowly. The disc still makes the same trip. Now you can feel the landing.</p>
+          <p>The Experimental Gameplay Project described “juice” in a&nbsp;2005 article on making games in a&nbsp;week. In 2012 Martin Jonasson and Petri Purho showed how it works by adding one response at a&nbsp;time to a&nbsp;brick breaker.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">One start, several endings</h3>
+          <p>Fire everything on contact. A&nbsp;late sound or a&nbsp;second jolt can suggest another hit. If you use sound, start it here too. This demo is silent.</p>
+          <p><a href="squash-and-stretch.html">Squash and stretch (09)</a> shows the ball taking the load. <a href="hit-stop.html">Hit stop (16)</a> holds it down for a&nbsp;moment. As the ball springs back it goes past round, then settles. That’s overshoot.</p>
+          <p>A&nbsp;little <a href="screen-shake.html">screen shake (13)</a> puts some of the blow in your hands. Light and other <a href="impact-effects.html">impact effects (30)</a> tell you where it landed. Let the drops keep moving after the ball recovers. If everything stops together, the whole splash seems to switch&nbsp;off.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Does more feel better?</h3>
+          <p>It depends on what the feedback tells you. In a&nbsp;game study with 1,699 players, Kao and colleagues (2024) found that tying feedback to success made players feel more capable and more able to affect the game. Turning up the feedback alone reduced both feelings.</p>
+          <p>The same paper reviews earlier mixed results. Hicks and colleagues found more appeal without better scores. In a&nbsp;study with 3,018 players, the two middle settings beat both extremes on enjoyment and performance.</p>
+          <p>Give yourself a&nbsp;feedback budget. On a&nbsp;common hit, keep the squash and a&nbsp;little light. Save the pause and shake for a&nbsp;hit that changes the fight. Vary the angles of the drops so repeats look fresh, but keep a&nbsp;weak hit recognisably weak.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Leave a&nbsp;way out</h3>
+          <p>Shake can make people dizzy. Let them turn it off separately. With reduced motion this page starts paused and skips shake even after you press Play.</p>
+          <p>Check flashing separately. WCAG 2.2 sets a&nbsp;limit of three flashes in any second unless they fall below its thresholds. Here the light stays local to the bounce and the demo spaces the pulses at least 540&nbsp;ms apart.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">The numbers</h3>
+          <p>Give each layer its own clock, all set to zero by the same hit. These timings and strengths are choices for this demo.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">t_{0,i}=t_h,\qquad t_{1,i}=t_h+d_i</div><p>Start layer <span class="tex">i</span> at the hit. At full strength and the default setting, hit stop lasts 50&nbsp;ms, squash lasts 140&nbsp;ms and the last drops fade by 520&nbsp;ms.</p></div>
+            <div class="fx-eq"><div class="tex-d">q=\min(1,\knob{juice}{J}/24),\qquad A=0.22\,q\,s^{0.55}</div><p>Here’s how the slider sets peak squash up to 80% Juice. Once you reach 24%, a&nbsp;quarter-strength hit makes the ball about 10% wider. A&nbsp;full hit gives 22%. The exponent gives even a&nbsp;light tap some weight.</p></div>
+          </div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p>The liquid is an illusion. The demo animates a&nbsp;few shapes and lights them from inside. Hit strength starts at a&nbsp;quarter. Hold for 0.8&nbsp;s to lift the ball and throw at full strength. The automatic bounce follows a&nbsp;parabola.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">u=\frac{t-p}{T-p},\qquad y=4H\,u(1-u)</div><p>Hold the ball down for <span class="tex">p</span> seconds, then use the remaining time to reach height <span class="tex">H</span> and come back. The next automatic hit still lands after <span class="tex">T=0.99</span> seconds.</p></div>
+          </div>
+          <p>Widen the ball and divide its height by the same factor. A&nbsp;fading wobble takes over as the squash wears off. The membrane dips under the ball and sends a&nbsp;wave outwards. The wave bends the reflection. Each drop gets a&nbsp;new height and angle on each hit. Smaller drops tend to fly further.</p>
+          <p>Each layer fades in over its own part of the slider. Above 80% the squash, spray and pause keep growing. The two demos with alternating heights change one rule. One scales the landing with the fall. The other treats every landing as a&nbsp;full hit.</p>
+          <dl class="fx-where" style="margin-block:1rem">
+            <div><dt class="tex">t_h,d_i</dt><dd>Time of contact and length of each response, in seconds.</dd></div>
+            <div><dt class="tex">s,A</dt><dd>Hit strength from 0 to 1 and the extra width as a&nbsp;fraction of the resting width.</dd></div>
+            <div><dt class="tex">t,y</dt><dd>Time since contact and height above the membrane before the ball changes shape.</dd></div>
+            <div><dt>Knobs</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="juice">J Juice (%)</button></dd></div>
+          </dl>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fx-section" id="sources">
+      <h2 class="fx-h">Sources</h2>
+      <ol class="fx-refs">
+        <li><a href="https://www.gamedeveloper.com/game-platforms/how-to-prototype-a-game-in-under-7-days" target="_blank" rel="noopener">How to Prototype a Game in Under 7 Days</a><span class="fx-src-host">Matt Kucic, Game Developer, 2005</span><p>The Experimental Gameplay Project’s early account of how much a&nbsp;game can do with one small input.</p></li>
+        <li><a href="https://www.youtube.com/watch?v=Fy0aCDmgnxg" target="_blank" rel="noopener">Juice it or lose it</a><span class="fx-src-host">Martin Jonasson and Petri Purho, 2012</span><p>Watch the same brick breaker pick up movement, particles, shake and sound in stages.</p></li>
+        <li><a href="https://people.csail.mit.edu/dkao/pdf/3613904.3642656.pdf" target="_blank" rel="noopener">How does Juicy Game Feedback Motivate?</a><span class="fx-src-host">Kao et al., CHI 2024</span><p>Feedback tied to success, the cost of amplification and a&nbsp;review of earlier player studies.</p></li>
+        <li><a href="https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html" target="_blank" rel="noopener">Animation from Interactions</a><span class="fx-src-host">W3C, WCAG 2.2, 2.3.3</span><p>Why people need a&nbsp;way to disable motion triggered by an&nbsp;action.</p></li>
+        <li><a href="https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html" target="_blank" rel="noopener">Three Flashes or Below Threshold</a><span class="fx-src-host">W3C, WCAG 2.2, 2.3.1</span><p>How to count flashes and when the brightness, area and red thresholds apply.</p></li>
+        <li><a href="https://www.w3.org/TR/mediaqueries-5/#prefers-reduced-motion" target="_blank" rel="noopener">Media Queries Level 5, §12.1</a><span class="fx-src-host">W3C Working Draft, 2026</span><p>How the browser reports a&nbsp;preference for less motion.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    Anticipation: present, holding lifts the ball opposite the throw. A tap has no wait.
+    Attack and recovery: present, sudden compression, then a slower wobble past round.
+    Z axis: present, the splash fans towards and away from you across a foreshortened surface.
+    Material change: present, the membrane sinks and its travelling folds bend the reflected light.
+    Secondary motion: present, each drop has its own flight and fade.
+    Falloff: present, the wave widens and loses light as it spreads.
+    Size: present, the smallest beads fly furthest.
+    Alive: present, procedural liquid light and a new spray on every hit, seeded for the card.
+    Impact: present, brief contact hold and a tiny damped nudge, no frame flash.
+  --> */
+  (() => {
+    const $ = id => document.getElementById(id);
+    const canvas = $('cv'), demo = $('demo'), showing = $('showing');
+    const embed = document.documentElement.classList.contains('fx-embed');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const playBtn = $('play'), effectBtn = $('effect');
+    const layers = [...document.querySelectorAll('[data-layer]')];
+    const tries = [...document.querySelectorAll('.fx-try')];
+    const KNOBS = [
+      { id: 'juice', sym: 'J', label: 'Juice', min: 0, max: 100, step: 1, value: 76, unit: '%',
+        does: 'Drag from a bare bounce to a full splash.', cause: 'Use the buttons to add or remove one layer. Moving the slider mixes them all again.' }
+    ];
+    const PRESETS = {
+      shape:  { good: true,  label: 'Squash alone', knobs: { juice: 24 }, off: ['wobble', 'wave'] },
+      tails:  { good: true,  label: 'Watch the drops', knobs: { juice: 76 } },
+      grade:  { good: true,  label: 'Light, heavy', knobs: { juice: 76 }, alternate: true },
+      cap:    { good: false, label: 'Same splash', knobs: { juice: 76 }, alternate: true, cap: true },
+      excess: { good: false, label: 'Too much', knobs: { juice: 100 } }
+    };
+    const P = {}, override = {};
+    let playing = !reduced.matches, enabled = true, waiting = false, preset = null, parentPaused = false;
+    for (const k of KNOBS) {
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.dataset.knob = k.id;
+      row.style.gridColumn = '1 / -1';
+      row.innerHTML = `<span>${k.label} <i class="fx-sym">${k.sym}</i></span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}"><small class="fx-knob-why"><b>${k.does}</b> ${k.cause}</small>`;
+      k.input = row.querySelector('input');
+      const out = row.querySelector('output');
+      k.show = () => { P[k.id] = +k.input.value; out.textContent = P[k.id] + k.unit; };
+      k.input.addEventListener('input', () => {
+        clearPreset();
+        clearOverrides();
+        enabled = true;
+        k.show();
+        controls();
+        draw();
+      });
+      k.show();
+      $('knobs').append(row);
+    }
+
+    // WebGL2 bends the reflection per pixel and shades the ball and all its drops in one draw.
+    const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false });
+    if (!gl) {
+      $('note').textContent = 'This demo needs WebGL2.';
+      document.querySelectorAll('.fx-button, .fx-try, .fx-knob input').forEach(b => b.disabled = true);
+      return;
+    }
+    const vertex = `#version 300 es
+    precision highp float;
+    uniform vec2 size, origin;
+    layout(location=0) in vec4 bead;
+    layout(location=1) in vec4 flight;
+    out vec2 pos;
+    flat out vec4 b, f;
+    void main(){
+      vec2 uv = vec2(gl_VertexID & 1, gl_VertexID >> 1)*2.-1.;
+      vec2 scale = vec2(size.y/size.x, 1.);
+      b=bead; f=flight;
+      vec2 clip = uv;
+      if (bead.z>0.) clip = (origin+bead.xy+uv*bead.z*4.)*2.*scale;
+      pos = .5*clip/scale-origin;
+      gl_Position = vec4(clip,0.,1.);
+    }`;
+    const fragment = `#version 300 es
+    precision highp float;
+    in vec2 pos;
+    flat in vec4 b, f;
+    out vec4 result;
+    uniform vec2 size;
+    uniform vec4 ball, surface, motion, tint;
+    // xy centre and radii, wave amount / dip / travel / energy, flow phase / deformation.
+    float sq(float x){return x*x;}
+    float bell(float x){return exp(-x*x);}
+    float spot(vec2 p){return exp(-dot(p,p));}
+    const vec3 sea=vec3(.018,.84,.77), blue=vec3(.04,.30,1.);
+    const vec3 ice=vec3(.70,1.,.96), flatInk=vec3(.32,.85,.81);
+
+    // Two moving bands of focused light inside the curved surface.
+    vec3 liquid(vec2 p, float z, float phase, float bend){
+      float h = p.y + bend*(.14*p.x+.08*sin(4.*p.x+phase));
+      float a = sin(phase+1.7*z+2.*p.x);
+      float c = sin(2.4*p.x-1.6*h+motion.y);
+      float fold = h+.54-.38*p.x*p.x+.19*p.x+.12*a+.08*c-.19*z;
+      float wash = h-.45*p.x+.16*a-.27;
+      vec3 col = vec3(.013,.046,.13)+blue*(.09+.39*z);
+      col += sea*(.30*bell(wash*3.4)+.54*bell(fold*2.85));
+      col += vec3(.12,.58,.42)*bell((fold+.115)*7.)*(.7+.3*c);
+      col += ice*.74*bell((fold+.14)*20.)*bell((p.x-.24)*1.9);
+      float seam = h + .66*z - .17*a + .19*c - .29*p.x;
+      col *= 1.-.29*bell((seam-.43)*3.7);
+      col += sea*.26*bell((seam-.29)*11.)*bell((p.x+.46)*2.4);
+      // A refracted pool near the foot, with grazing light around the sides.
+      col += vec3(.25,.7,.5)*spot((p-vec2(.22,-.71))*vec2(1.7,4.8));
+      col += mix(blue,sea,.5+.5*p.x)*(.54+.34*a)*bell((z-.32)*6.2);
+      col += ice*sq(1.-z)*(.47+.35*abs(p.y));
+      // Reflection of a broad light above and to the left.
+      vec2 q=vec2(.82*p.x+.57*h,.82*h-.57*p.x);
+      q.y+=.55*q.x*q.x;
+      col+=ice*.35*spot((q-vec2(.04,.72))*vec2(2.,5.));
+      col+=vec3(.86,1.,1.)*spot((q-vec2(.04,.81))*vec2(3.7,19.));
+      col+=ice*.55*spot((p-vec2(.78,.24))*vec2(18.,5.));
+      return col;
+    }
+
+    vec3 sheet(vec2 p, float light, float pulse){
+      float w=surface.x, dip=surface.y, r=surface.z, energy=surface.w;
+      float x=p.x;
+      float broad=.068+.066*r;
+      float crest=bell((abs(x)-r)/broad);
+      float trough=bell((abs(x)-r+.127)/broad);
+      float deflect = -dip*bell(x/.205)+energy*(.038*crest-.021*trough);
+      float y = p.y-deflect;
+      float drift = sin(12.*x-motion.y+5.*p.y)*sin(7.*x+motion.x);
+      float depth = p.y-deflect*bell(y*13.)+.006*drift;
+      float edge=bell(x/.61);
+      float thin=1.-smoothstep(.001,.001+1.35/size.y,abs(y));
+      vec3 col=vec3(.35,.54,.59)*edge*thin*(1.-w);
+      float dist=length(vec2(x,depth*3.85))+.012*drift;
+      float front=(dist-r)/broad;
+      float swell=bell(front);
+      float slope=front*swell;
+      float ridge=bell((front-.33)*4.1)+.56*bell((front+1.24)*4.);
+      float glint=bell((front-.28)*9.)+.58*bell((front+1.3)*8.);
+      float face=1.-.62*smoothstep(-.07,.07,y);
+      float close=bell(ball.y*3.);
+      float pool=spot(vec2(x*2.6,y*8.));
+      float strength=.23+.77*light;
+      // Broad, diffuse reflection. The outward wave folds it into the near side.
+      float under=depth+.16*energy*slope+.073*energy*bell(front+1.6);
+      float stripe=bell(x/(.092+.22*abs(under)+.054*swell));
+      float ref=stripe*bell((under+.32*ball.y)*8.)*(1.-smoothstep(-.02,.04,y));
+      float focus=bell((under+.051)*28.)*stripe;
+      float wrap=.5+.5*sin(9.*x+motion.x+3.*front);
+      col += w*(vec3(.045,.11,.16)*pool+vec3(.088,.16,.205)*edge*bell(y*59.));
+      col += light*(blue*.29+sea*.13)*ref*(.45+.55*w)+w*light*sea*.28*focus;
+      col += strength*energy*face*(blue*(.34*swell+.19*bell(front+1.62))+
+              sea*(.46*ridge+.19*swell)+ice*.49*glint*(.32+wrap)+ice*.28*ridge*stripe);
+      col += light*pool*(blue*.23+sea*.18)*(.29+.74*close);
+      col += light*spot(vec2(x*4.4,y*24.))*(sea*.32+ice*.12)*(close+pulse);
+      col += w*light*edge*bell(y*128.)*(sea*.29+ice*.2)*(.32+close+energy*crest);
+      return col;
+    }
+
+    void main(){
+      if(b.z>0.){
+        vec2 d=(pos-b.xy)/b.z;
+        vec2 p=vec2(dot(d,vec2(f.y,-f.x))*f.z, dot(d,f.xy)/f.z);
+        p.x*=1.-.14*p.y;
+        float len=length(p);
+        float aa=.64/(size.y*b.z);
+        float mask=1.-smoothstep(1.-aa,1.+aa,len);
+        float z=sqrt(max(0.,1.-len*len));
+        vec3 ink=mix(blue,sea,.5+.42*p.y)+ice*(.46*z+.62*spot((p-vec2(-.31,.36))*3.6));
+        float bloom=.22*spot(d*.6)*(1.-smoothstep(2.,3.6,length(d)));
+        result=vec4(b.w*(ink*mask+sea*bloom),b.w*mask);
+        return;
+      }
+      vec2 p=pos;
+      float light=tint.x, pulse=tint.y;
+      vec2 q=(p-ball.xy)/ball.zw;
+      float d2=dot(q,q);
+      vec3 col=vec3(.018,.028,.048);
+      col+=vec3(.011,.034,.051)*spot(vec2(p.x*1.4,(p.y-.2)*1.8));
+      if(p.y<.45) col+=sheet(p,light,pulse);
+      col+=light*(vec3(.01,.11,.30)*exp(-.46*d2)+sea*.21*exp(-1.1*d2))*(1.+pulse*.55);
+      if(d2<1.65){
+        float shape=motion.z;
+        q.x*=1.+shape*q.y;
+        q.y+=motion.w*q.x*q.x;
+        float len=length(q);
+        float aa=.77/(ball.w*size.y);
+        float mask=1.-smoothstep(1.-aa,1.+aa,len);
+        float z=sqrt(max(0.,1.-len*len));
+        vec3 gel=liquid(q,z,motion.x,shape);
+        gel+=ice*(pulse*.28+tint.z*.22)*bell((q.y+.51)*1.65);
+        col=mix(col,mix(flatInk,gel,light),mask);
+      }
+      result=vec4(col,1.);
+    }`;
+    const program = gl.createProgram();
+    for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader));
+      gl.attachShader(program, shader);
+    }
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+    gl.useProgram(program);
+    const U = {};
+    for (const name of ['size', 'origin', 'ball', 'surface', 'motion', 'tint']) U[name] = gl.getUniformLocation(program, name);
+    // Instance zero covers the viewport. The others cover only one bead and its halo.
+    const beads = new Float32Array(8*48);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, beads.byteLength, gl.DYNAMIC_DRAW);
+    for (let i = 0; i < 2; i++) {
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 32, i*16);
+      gl.vertexAttribDivisor(i, 1);
+    }
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+    const TAU = 2*Math.PI, T = .99, period = 9900;
+    const sat = x => Math.max(0, Math.min(1, x));
+    const smooth = x => { x = sat(x); return x*x*(3-2*x); };
+    const mix = (a,b,u) => a+(b-a)*u;
+    const ramp = (j,a,b) => sat((j-a)/(b-a));
+    function blend(j) {
+      const m = { squash: ramp(j,0,24), wobble: ramp(j,10,39), wave: ramp(j,16,55),
+        light: ramp(j,24,61), drops: ramp(j,43,72), stop: ramp(j,53,76), shake: ramp(j,65,83) };
+      for (const key in m) m[key] = enabled ? (override[key] ?? m[key]) : 0;
+      if (reduced.matches) m.shake = 0;
+      m.extra = smooth((j-80)/20);
+      return m;
+    }
+    function arc(t, pause, height) {
+      const u = sat((t-pause)/(T-pause));
+      return 4*height*u*(1-u);
+    }
+    function response(t, m, s) {
+      const power = s**.55;
+      const accent = smooth((s-.28)/.42);
+      const pause = (.05+.071*m.extra)*m.stop*accent;
+      const attack = .46+.54*smooth(t/.032);
+      const squash = (.22+.21*m.extra)*m.squash*power*attack*(1-smooth((t-Math.max(.05,pause))/.09));
+      const ring = Math.max(0,t-Math.max(.05,pause));
+      const wobble = m.wobble*power*(1-smooth(ring/.28));
+      const stretch = 1+squash-.173*wobble*Math.sin(32*ring);
+      const dip = .091*m.wave*power*Math.sin(20*t)*Math.exp(-6*t)*(1-smooth(t/.43));
+      const energy = m.wave*power*(1-smooth(t/.81));
+      const radius = .115+1.22*t-.31*t*t;
+      const nudge = m.shake*accent*.0039*(1-smooth(t/.19))*Math.exp(-10*t);
+      return { pause, stretch, squash, wobble, dip, energy, radius, nudge, accent };
+    }
+
+    function spray(t, m, strength, seed, dip) {
+      const volume = m.drops*strength;
+      if (!volume || t>=.52) return 0;
+      let state = (seed+1)*17171;
+      const rand = () => ((state = (Math.imul(state,1664525)+1013904223) >>> 0)/4294967296);
+      const total = (12+30*m.extra)*volume*(.9+.17*rand());
+      let n = 0;
+      for (let i=0; i<Math.ceil(total); i++) {
+        const side = (i%2)*2-1;
+        const bulk = rand(), depth = rand()*2-1;
+        const span = .32+.20*rand(), u = t/span;
+        const width = .155+.26*(1-bulk)+.205*rand();
+        const height = (.065+.225*rand()+.105*(1-bulk))*(1+.4*m.extra);
+        if (u>=1) continue;
+        const dx = side*width*(1.115-.23*u), dy = 4*height*(1-2*u)-.047-.119*depth+dip;
+        const speed = Math.hypot(dx,dy);
+        const x = side*(.126+width*u*(1.115-.115*u));
+        const y = .047*(1-u)+4*height*u*(1-u)-.119*depth*u-dip*(1-u);
+        const r = (.006+.015*bulk)*(1+.35*depth)*(1+.23*m.extra)*(1-.48*u);
+        const alpha = sat(total-i)*(1-smooth((u-.67)/.33))*(.84+.16*depth);
+        beads.set([x,y,r,alpha,dx/speed,dy/speed,1+.48*speed*(1-u),0],8*(++n));
+      }
+      return n;
+    }
+
+    // The card has ten equal flights, each exactly 30 recorder ticks. No running
+    // simulation crosses the cut. Only the standalone page takes a fresh seed.
+    let clock = 0, age = .17, seed = 1, strength = .88, apex = .326;
+    let tour = embed && !reduced.matches, held = null, thrown = null, idle = 0;
+    let pulseAllowed = true, lastPulse = performance.now();
+    let DPR = 1, lift = 0;
+    function draw() {
+      const phase = (clock%period)/period;
+      let t = Math.min(age,T), s = strength, index = seed, j = P.juice;
+      if (tour) {
+        const at = (clock+924)%period;
+        t = (at%990)/1000;
+        index = Math.floor(at/990);
+        j = 100*Math.sqrt(Math.sin(Math.PI*phase))*smooth(Math.min(phase,1-phase)/.076);
+      }
+      const m = blend(j);
+      const a = response(t,m,s);
+      let charge = 0;
+      lift = arc(t,a.pause,apex);
+      if (held) {
+        charge = sat(held.time/.8);
+        const target = mix(Math.max(.247,held.from),.347,charge);
+        lift = mix(held.from,target,1-(1-sat(held.time/.19))**3);
+      } else if (thrown) {
+        const u = sat(thrown.time/thrown.span);
+        lift = thrown.from*(1-u*(.62+.38*u));
+      }
+      const amp = a.wobble*Math.sin(29*t);
+      const rx = .163*a.stretch, ry = .163/a.stretch;
+      const radius = a.radius, broad = .068+.066*radius;
+      const centre = a.energy*(.038*Math.exp(-((radius/broad)**2))-.021*Math.exp(-(((radius-.127)/broad)**2)));
+      const y = lift+ry-a.dip+centre;
+      // Switching light back on must not restart an interrupted pulse.
+      if (!tour && !m.light) pulseAllowed = false;
+      const pulse = (tour || pulseAllowed) ? (1-smooth(t/.23))*s : 0;
+      const n = spray(t,m,a.accent,index,a.dip);
+      gl.uniform2f(U.size,canvas.width,canvas.height);
+      gl.uniform2f(U.origin,a.nudge*.56*Math.sin(94*t),(embed?-.25:-.22)-a.nudge*Math.cos(77*t));
+      gl.uniform4f(U.ball,0,y,rx,ry);
+      gl.uniform4f(U.surface,m.wave,a.dip,radius,a.energy);
+      gl.uniform4f(U.motion,TAU*phase,TAU*phase*2,.088*amp+.49*a.squash,.066*amp+.35*a.squash);
+      gl.uniform4f(U.tint,m.light,pulse,charge,0);
+      gl.bufferSubData(gl.ARRAY_BUFFER,0,beads,0,(1+n)*8);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,n+1);
+    }
+    function resize() {
+      const rect = demo.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      DPR = Math.min(2,window.devicePixelRatio || 1);
+      canvas.width = Math.round(rect.width*DPR);
+      canvas.height = Math.round(rect.height*DPR);
+      gl.viewport(0,0,canvas.width,canvas.height);
+      draw();
+    }
+
+    function controls() {
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed',String(playing));
+      effectBtn.textContent = enabled ? 'Effect on' : 'Effect off';
+      effectBtn.setAttribute('aria-pressed',String(enabled));
+      const m = blend(P.juice);
+      for (const b of layers) {
+        b.disabled = b.dataset.layer==='shake' && reduced.matches;
+        b.setAttribute('aria-pressed',String(m[b.dataset.layer]>0));
+      }
+      $('note').textContent = !playing ? 'Paused. Press Play to bounce.' :
+        held ? 'Release to throw.' : 'Tap or press Space. Hold to hit harder.';
+    }
+    function clearOverrides() {
+      for (const key in override) delete override[key];
+    }
+    function clearPreset() {
+      waiting = false;
+      preset = null;
+      showing.textContent = '';
+      showing.className = 'fx-showing';
+      for (const b of tries) b.setAttribute('aria-pressed','false');
+    }
+    function reset(id) {
+      clearPreset();
+      clearOverrides();
+      const pr = PRESETS[id];
+      for (const k of KNOBS) {
+        k.input.value = pr?.knobs[k.id] ?? k.value;
+        k.show();
+      }
+      enabled = true;
+      held = thrown = null;
+      age = Math.min(age,T);
+      strength = .88;
+      apex = .326;
+      if (pr) {
+        for (const key of pr.off || []) override[key] = 0;
+        preset = id;
+        showing.textContent = pr.label;
+        showing.className = 'fx-showing is-on '+(pr.good?'is-good':'is-bad');
+        waiting = playing = true;
+        seed = 0;
+        apex = pr.alternate ? .10 : .326;
+        age = T*.54;
+      }
+      controls();
+      draw();
+      sync();
+    }
+    for (const b of tries) b.onclick = () => {
+      const id = b.dataset.preset;
+      reset(id===preset ? null : id);
+      b.setAttribute('aria-pressed',String(preset===id));
+      window.fxReveal?.(demo);
+    };
+    $('reset').onclick = () => reset();
+    effectBtn.onclick = () => {
+      clearPreset();
+      enabled = !enabled;
+      controls();
+      draw();
+    };
+    for (const b of layers) b.onclick = () => {
+      clearPreset();
+      const key = b.dataset.layer;
+      const on = blend(P.juice)[key]>0;
+      enabled = true;
+      override[key] = on ? 0 : 1;
+      controls();
+      draw();
+    };
+    for (const b of document.querySelectorAll('.fx-button, .fx-try')) {
+      b.addEventListener('keydown', e => {
+        if (e.repeat && (e.key==='Enter' || e.key===' ')) e.preventDefault();
+      });
+    }
+
+    function press(key) {
+      if (held || parentPaused || !playing) return;
+      if (tour) {
+        age = ((clock+924)%990)/1000;
+        tour = false;
+        pulseAllowed = false;
+        lastPulse = performance.now();
+      }
+      clearPreset();
+      idle = 0;
+      held = { key, from: lift, time: 0 };
+      thrown = null;
+      controls();
+    }
+    function release(key) {
+      if (!held || held.key!==key) return;
+      const s = .25+.75*sat((held.time-.10)/.70);
+      thrown = { from: lift, time: 0, span: (.25-.14*s)*Math.sqrt(Math.max(.06,lift)/.33), s };
+      held = null;
+      controls();
+    }
+    canvas.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button!==0) return;
+      canvas.setPointerCapture(e.pointerId);
+      press(e.pointerId);
+    });
+    canvas.addEventListener('pointerup', e => release(e.pointerId));
+    canvas.addEventListener('pointercancel', e => release(e.pointerId));
+    canvas.addEventListener('lostpointercapture', e => release(e.pointerId));
+    canvas.addEventListener('keydown', e => {
+      if (e.key==='Enter' || e.key===' ') {
+        e.preventDefault();
+        if (!e.repeat) press(e.key);
+      }
+    });
+    canvas.addEventListener('keyup', e => release(e.key));
+    canvas.addEventListener('blur', () => { if (held) release(held.key); });
+    canvas.addEventListener('click', e => {
+      if (!e.detail) { press('click'); release('click'); }
+    });
+
+    function impact(s, elapsed) {
+      const now = performance.now();
+      pulseAllowed = now-lastPulse>=540;
+      if (pulseAllowed) lastPulse = now;
+      age = elapsed;
+      strength = s;
+      seed++;
+      apex = PRESETS[preset]?.alternate && !(seed%2) ? .10 : .326;
+    }
+    function advance(ms) {
+      const dt = ms/1000;
+      clock = (clock+ms)%period;
+      if (tour) return;
+      age += dt;
+      if (held) {
+        held.time = Math.min(.8,held.time+dt);
+      } else if (thrown) {
+        thrown.time += dt;
+        if (thrown.time>=thrown.span) {
+          impact(thrown.s,thrown.time-thrown.span);
+          thrown = null;
+        }
+      } else if (age>=T) {
+        const pr = PRESETS[preset];
+        const s = pr?.alternate ? (pr.cap || seed%2 ? 1 : .25) : pr ? 1 : .88;
+        impact(s,age-T);
+        if (embed && (idle+=1)>=3) {
+          tour = true;
+          clock = 3960-924+age*1000;
+        }
+      }
+    }
+    let last = 0, raf = 0;
+    function frame(now) {
+      const ms = Math.min(50,Math.max(0,now-last));
+      last = now;
+      if (waiting) {
+        const r = demo.getBoundingClientRect();
+        waiting = Math.min(innerHeight,r.bottom)-Math.max(0,r.top)<Math.min(innerHeight,r.height)-2;
+      } else advance(ms);
+      if (DPR!==Math.min(2,window.devicePixelRatio || 1)) resize();
+      else draw();
+      raf = requestAnimationFrame(frame);
+    }
+    function sync() {
+      cancelAnimationFrame(raf);
+      if (playing && !parentPaused && !document.hidden) {
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+      controls();
+    }
+    playBtn.onclick = () => { playing = !playing; sync(); };
+    document.addEventListener('visibilitychange',sync);
+    reduced.addEventListener('change', () => {
+      if (reduced.matches) {
+        playing = tour = false;
+        age = .17;
+        held = thrown = null;
+      }
+      sync();
+      draw();
+    });
+    if (embed) window.addEventListener('message', e => {
+      if (e.source!==parent) return;
+      if (e.data?.fx==='pause') parentPaused = true;
+      else if (e.data?.fx==='play') parentPaused = false;
+      else return;
+      sync();
+    });
+    new ResizeObserver(resize).observe(demo);
+    resize();
+    sync();
+  })();
+  </script>
+</body>
+
+</html>
