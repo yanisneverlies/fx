@@ -71,7 +71,7 @@
       <ol class="fx-steps">
         <li class="fx-step">
           <h3 class="fx-step-h">Simplest version</h3>
-          <p>Tap or press Space to start your own run. Hold to go higher. The drop runs for you until you use the arrow keys. Try jumping just as you leave the glass, then press again just before you touch down. A&nbsp;rescued jump shines white for a&nbsp;moment.</p>
+          <p>Tap or press Space to start your own run. Hold to go higher. The drop runs for you until you jump or press an&nbsp;arrow. Try jumping just as you leave the glass, then press again just before you touch down. A&nbsp;rescued jump shines white for a&nbsp;moment.</p>
           <p>Keep two short memories. <strong>Coyote time</strong> remembers the ground you just left. <strong>Jump buffering</strong> remembers a&nbsp;press you’re still holding when you land. Spend both on take-off. Otherwise one hold can bounce forever, or a&nbsp;second press can buy a&nbsp;second jump in mid-air.</p>
         </li>
         <li class="fx-step">
@@ -96,7 +96,7 @@
         </li>
         <li class="fx-step">
           <h3 class="fx-step-h">What the demo actually computes</h3>
-          <p><em>Celeste</em> gives you 100&nbsp;ms off the edge and holds your launch speed for part of the rise. Here you cut speed once on release. Turn off <strong>Variable height</strong> and every jump behaves like a&nbsp;hold. The 100&nbsp;ms buffer is this demo’s own choice. Added delay queues presses and releases on top of your device’s own delay.</p>
+          <p><em>Celeste</em> gives you 100&nbsp;ms off the edge and holds your launch speed for part of the rise. Here, letting go on the way up cuts the speed once. Turn off <strong>Variable height</strong> and every jump behaves like a&nbsp;hold. The 100&nbsp;ms buffer is this demo’s own choice. Added delay queues presses, releases and steering on top of your device’s own delay.</p>
           <div class="fx-eqs">
             <div class="fx-eq"><div class="tex-d">t_{\rm input}=t_{\rm event}+\knob{delay}{D}</div><p>At zero delay, handle the press immediately. Accept it on glass or within <span class="tex">\knob{grace}{C}</span> of walking off. Otherwise keep it for up to <span class="tex">\knob{memory}{B}</span> or until release, whichever comes first.</p></div>
             <div class="fx-eq"><div class="tex-d">y'=y+u\Delta t-\tfrac12g_*\Delta t^2,\quad u'=u-g_*\Delta t</div><p>Step every 5&nbsp;ms, taking at most 50&nbsp;ms per frame. For <strong>apex hang</strong>, halve gravity while held near the top, from <span class="tex">u=\knob{band}{b}v</span> until <span class="tex">u=-\knob{band}{b}v</span>. That gives you longer to steer. At the defaults a&nbsp;hold rises 211.25&nbsp;px in 0.45&nbsp;s.</p></div>
