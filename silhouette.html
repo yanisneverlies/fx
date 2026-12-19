@@ -1,0 +1,1054 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Silhouette readability – fx – Yanis</title>
+  <meta name="description" content="Four characters on a lit stage. Fill them solid black and see whether you can still tell who is who, and measure how much their outlines overlap." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
+  <style>
+    #demo {
+      background: radial-gradient(120% 90% at 50% 70%, #10131c 0%, #07080b 62%, #040406 100%);
+      outline-offset: -3px;
+      cursor: pointer;
+    }
+    #demo:focus-visible { outline: 2px solid #ffffff59; }
+    #stage, #chip { position: absolute; pointer-events: none; }
+    #stage { inset: 0; }
+    #chip { z-index: 2; right: 10px; top: 10px; width: 212px; height: 62px; }
+    .fx-embed #chip { display: none; }
+    .is-narrow #chip { width: 170px; height: 50px; right: 6px; top: 6px; transition: top 200ms var(--ease); }
+    .is-narrow.is-labelled #chip { top: 42px; }
+    .is-narrow .fx-demo-note { display: none; }
+    .fx-try[aria-pressed="true"]::after { content: " ↻"; }
+  </style>
+</head>
+
+<body>
+  <main class="fx-shell fx-page">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 46 · Composition</p>
+    <h1 class="fx-title">Silhouette readability</h1>
+    <p class="fx-def">A&nbsp;character should be recognisable from its outline alone. Fill it solid black: if you can still tell who it is, the shape is doing the work, and no detail inside will save a&nbsp;shape that&nbsp;isn’t.</p>
+
+    <div class="fx-demo" id="demo" tabindex="0" role="group" aria-label="Four characters on a lit stage: a tall lamplighter with a pole and lantern, a small long-eared hopper, a wide shield bearer and a cloaked wayfarer with a ringed staff. Press B or Space to fill them black, left and right arrows to close or open their poses, up and down arrows to change their size.">
+      <canvas id="stage" aria-hidden="true"></canvas>
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <canvas id="chip" aria-hidden="true"></canvas>
+      <p class="fx-demo-note" id="note">B or click fills black. ← → pose, ↑ ↓ size.</p>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="fill" aria-pressed="false" aria-keyshortcuts="B">Fill: lit</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section" id="cooking">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">4</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Give each one its own build.</strong> Tall and thin, short and wide, small with long ears, cloaked with a&nbsp;staff. Fill them black and you still know who is who. Even the most similar pair scores an&nbsp;IoU under&nbsp;0.4 on the&nbsp;chip.</p><button class="fx-try" type="button" data-preset="distinct">Show me</button></li>
+            <li><p><strong class="lead">Hold limbs clear of the body.</strong> An&nbsp;arm out, a&nbsp;pole held away, ears up, a&nbsp;tail in the air. Every gap of background between a&nbsp;limb and the body is more outline. Watch&nbsp;<i>Q</i> fall as the poses&nbsp;open.</p><button class="fx-try" type="button" data-preset="open">Show me</button></li>
+            <li><p><strong class="lead">Put light behind the outline.</strong> A&nbsp;black shape shows only where something lighter sits behind it. Raise the backdrop and add a&nbsp;rim light, and the edge becomes the strongest contrast on the&nbsp;stage.</p><button class="fx-try" type="button" data-preset="contrast">Show me</button></li>
+            <li><p><strong class="lead">Check it small.</strong> Shrink the cast to a&nbsp;quarter, as if they were across a&nbsp;field. The buttons and rivets are gone. The four shapes are&nbsp;not.</p><button class="fx-try" type="button" data-preset="tiny">Show me</button></li>
+          </ol>
+        </div>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">4</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">One build, four paint jobs.</strong> Same body, same pose, no props. In colour you might call them four characters. In black they’re one character four times, with an&nbsp;IoU near&nbsp;0.95.</p><button class="fx-try" type="button" data-preset="same">Show me</button></li>
+            <li><p><strong class="lead">Arms tucked into the body.</strong> Arms down, shield over the chest, ears flat, tail wrapped round the feet. Even four different builds round off into&nbsp;lumps.</p><button class="fx-try" type="button" data-preset="tucked">Show me</button></li>
+            <li><p><strong class="lead">Detail inside, mush outside.</strong> Stripes, rivets and buttons on near-identical bodies. It looks busy and varied in colour. Fill it black and all of it&nbsp;goes.</p><button class="fx-try" type="button" data-preset="mush">Show me</button></li>
+            <li><p><strong class="lead">Dark on dark.</strong> Black shapes on a&nbsp;black stage with no rim. The outlines are still different. You just can’t see&nbsp;them.</p><button class="fx-try" type="button" data-preset="dark">Show me</button></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section" id="how">
+      <h2 class="fx-h">What’s going on</h2>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version: the black-fill test</h3>
+          <p>Fill every character with one flat colour and look. If you can still name each one, the outline carries who they are. Valve designed the classes of Team Fortress&nbsp;2 this way. Their paper says the characters are “readily identifiable” “even when viewed only in silhouette with no internal shading at&nbsp;all”.</p>
+          <p>They got there with “body proportions, weapons and silhouette lines”. Their talk calls the silhouette the “building block of character design” and says to “solve design problems using silhouette only”. Interior detail comes second: clothing folds were chosen “to echo silhouette shapes”.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">A&nbsp;silhouette is a&nbsp;mask</h3>
+          <p>Throw away colour and shading and what’s left is a&nbsp;yes or no for every pixel: inside the figure or not. From that mask you can measure two simple&nbsp;things.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">M(x,y)\in\{0,1\},\qquad A=\sum_{x,y} M(x,y)</div><p>The area <span class="tex">A</span> is a&nbsp;pixel count.</p></div>
+            <div class="fx-eq"><div class="tex-d">P = \operatorname{length}(\partial M)</div><p><span class="tex">\partial M</span> is the boundary between 1s and 0s. The perimeter <span class="tex">P</span> counts every edge of it, including the inside of a&nbsp;gap between an&nbsp;arm and the&nbsp;body.</p></div>
+          </div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">How much outline for its size</h3>
+          <p>Of all shapes with the same perimeter, the circle holds the most area. That’s the isoperimetric inequality, and it gives a&nbsp;score from 0 to 1 for how round a&nbsp;shape&nbsp;is.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">4\pi A \le P^2</div><p>Equal only for a&nbsp;circle.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">Q = \dfrac{4\pi A}{P^2}\le 1</div><p>The isoperimetric quotient, also called compactness. A&nbsp;circle scores 1, a&nbsp;square <span class="tex">\pi/4\approx0.79</span>.</p></div>
+          </div>
+          <p>A&nbsp;figure with its arms out and a&nbsp;pole held away has a&nbsp;lot of outline for its area, so its <span class="tex">Q</span> is low. A&nbsp;figure hugging itself drifts toward a&nbsp;blob and its <span class="tex">Q</span> rises. <span class="tex">Q</span> is an&nbsp;established measure. Reading a&nbsp;low <span class="tex">Q</span> as “more readable” is a&nbsp;rule of thumb: a&nbsp;spiky star has a&nbsp;low <span class="tex">Q</span> too, and every star looks the&nbsp;same.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">How different are two outlines</h3>
+          <p>Lay one mask on the other and count. Pixels inside both over pixels inside either is the Jaccard index, also called intersection over union&nbsp;(IoU).</p>
+          <div class="fx-eqs">
+            <div class="fx-eq is-result"><div class="tex-d">J(M_a,M_b)=\dfrac{|M_a\cap M_b|}{|M_a\cup M_b|}</div><p>0 when they share no pixel, 1 when they’re identical.</p></div>
+          </div>
+          <p>The index is standard. How you line the masks up is your choice, and it changes the answer. The demo stands them on the same spot by their feet, the way you’d see two characters side by side. Calling the most-overlapping pair the cast’s weak point is the demo’s own heuristic.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">The outline needs something behind it</h3>
+          <p>A&nbsp;silhouette is an&nbsp;edge between figure and background. If the two are the same brightness, the edge is gone, however good the shape. One way to put a&nbsp;number on it is the contrast ratio from the web accessibility guidelines, made for text on a&nbsp;background:</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">C=\dfrac{L_1+0.05}{L_2+0.05}</div><p><span class="tex">L_1</span>, <span class="tex">L_2</span>: relative luminance of the lighter and darker colour. <span class="tex">C</span> runs from 1 to 21.</p></div>
+          </div>
+          <p>Using it on a&nbsp;figure is the demo’s heuristic. Valve added light rather than ink: their silhouettes “are emphasized with rim highlights rather than dark outlines”, masked with a&nbsp;Fresnel term so they only appear at grazing angles (<a href="fresnel.html">fx&nbsp;07</a>). Their talk also puts the “highest contrast at chest level”, with a&nbsp;“gradient from dark feet to light chest”. The lit figures here are shaded that&nbsp;way.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p>Each character is a&nbsp;few dozen filled shapes on a&nbsp;rig: legs, torso, head, two-part arms, and props. Every pose angle and build number is a&nbsp;blend between two&nbsp;sets.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">\theta=\theta_{\rm tucked}+\tfrac{\knob{open}{o}}{100}\,(\theta_{\rm open}-\theta_{\rm tucked})</div><p>Each joint and prop angle. Tucked pulls arms, ears, tail, cape and props onto the&nbsp;body.</p></div>
+            <div class="fx-eq"><div class="tex-d">p=\bar p+\tfrac{\knob{build}{s}}{100}\,(p_i-\bar p)</div><p>Each build number moves between one shared average figure <span class="tex">\bar p</span> and the character’s own <span class="tex">p_i</span>. Props have <span class="tex">\bar p=0</span>, so they shrink away.</p></div>
+            <div class="fx-eq"><div class="tex-d">J_{\max}=\max_{a\ne b} J(M_a,M_b),\qquad \bar Q=\tfrac14\textstyle\sum_i Q_i</div><p>Every 150&nbsp;ms each figure is drawn into a&nbsp;132&nbsp;×&nbsp;104 mask, 60&nbsp;px to one unit of height, feet aligned. The chip shows the worst of the six pairs, laid over each other.</p></div>
+            <div class="fx-eq"><div class="tex-d">P=\textstyle\sum \ell,\quad \ell\in\{1,\ \tfrac{\sqrt2}{2}\}</div><p>Perimeter by marching squares: a&nbsp;straight cell edge counts 1, a&nbsp;cut corner <span class="tex">\sqrt2/2</span>. At this size a&nbsp;drawn disc scores <span class="tex">Q\approx</span>&nbsp;<span id="discq">0.9</span>, not 1, so compare figures with each other, not with&nbsp;1.</p></div>
+            <div class="fx-eq"><div class="tex-d">C_{\min}=\min_i \dfrac{L_{b,i}+0.05}{0+0.05}</div><p><span class="tex">L_{b,i}</span> is the backdrop’s luminance beside figure <span class="tex">i</span> at chest height, read from the canvas. The 0 stands for the black fill. Rim light isn’t counted.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">\text{rim}=\knob{rim}{r}\cdot\big(M\setminus \textstyle\bigcap_k (M+\delta_k)\big)</div><p>Shift the mask down and sideways by about 2% of the figure’s height a&nbsp;few times. What stays inside under every shift is the core. The mask minus the core is a&nbsp;band along the top and sides, faded toward the feet. Black fill paints over everything except&nbsp;it.</p></div>
+          </div>
+          <p><span class="tex">\knob{back}{b}</span> sets the backlight behind the cast, <span class="tex">\knob{detail}{d}</span> the opacity of buttons, rivets, stripes and eyes, and <span class="tex">\knob{size}{h}</span> scales the cast and moves its feet toward the horizon, as if it walked away.</p>
+          <dl class="fx-where">
+            <div><dt class="tex">M</dt><dd>A&nbsp;figure’s mask, 1 inside.</dd></div>
+            <div><dt class="tex">A,\ P</dt><dd>Area in mask pixels, and perimeter length.</dd></div>
+            <div><dt class="tex">Q,\ J</dt><dd>Compactness, and overlap of two masks. Both established measures.</dd></div>
+            <div><dt class="tex">C</dt><dd>Contrast ratio of a&nbsp;black figure against its backdrop. The formula is WCAG’s; using it here is the demo’s heuristic.</dd></div>
+            <div><dt>Knobs</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="open">o pose openness</button><button class="fx-var" type="button" data-knob="build">s build difference</button><button class="fx-var" type="button" data-knob="back">b backdrop light</button><button class="fx-var" type="button" data-knob="rim">r rim light</button><button class="fx-var" type="button" data-knob="detail">d interior detail</button><button class="fx-var" type="button" data-knob="size">h size</button></dd></div>
+          </dl>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fx-section" id="sources">
+      <h2 class="fx-h">Sources</h2>
+      <ol class="fx-refs">
+        <li><a href="https://www.cs.princeton.edu/courses/archive/fall07/cos597B/papers/mitchell-team-fortress.pdf" target="_blank" rel="noopener">Mitchell, Francke, Eng: Illustrative Rendering in Team Fortress&nbsp;2</a><span class="fx-src-host">cs.princeton.edu (PDF)</span><p>Characters identifiable in silhouette alone, distinct proportions and weapons, folds that echo the outline, rim highlights instead of dark outlines.</p></li>
+        <li><a href="https://cdn.fastly.steamstatic.com/apps/valve/2008/GDC2008_StylizationWithAPurpose_TF2.pdf" target="_blank" rel="noopener">Valve, GDC 2008: The Illustrative World of Team Fortress&nbsp;2</a><span class="fx-src-host">steamstatic.com (PDF)</span><p>Silhouette as the building block, solving design with silhouette only, contrast at chest level, dark feet to light chest.</p></li>
+        <li><a href="https://en.wikipedia.org/wiki/Jaccard_index" target="_blank" rel="noopener">Jaccard index</a><span class="fx-src-host">Wikipedia</span><p>Intersection over union, 0 for disjoint sets and 1 for equal ones.</p></li>
+        <li><a href="https://en.wikipedia.org/wiki/Isoperimetric_inequality" target="_blank" rel="noopener">Isoperimetric inequality</a><span class="fx-src-host">Wikipedia</span><p><span class="tex">4\pi A\le L^2</span>, equality only for the circle, and the isoperimetric quotient.</p></li>
+        <li><a href="https://www.w3.org/WAI/GL/wiki/Contrast_ratio" target="_blank" rel="noopener">Contrast ratio</a><span class="fx-src-host">w3.org</span><p>The ratio and its 1 to 21 range. Relative luminance from the companion page, <a href="https://www.w3.org/WAI/GL/wiki/Relative_luminance" target="_blank" rel="noopener">Relative luminance</a>, with its corrected 0.04045 threshold.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    Reference: the black-fill model sheets and rim-lit characters described in Valve's TF2 paper and GDC talk (see Sources).
+    Anticipation: absent on purpose, nothing here fires; the subject is a still shape that breathes.
+    Attack and recovery: present, small, the flip to black is quick and staggered, with a rim flare that rises fast and decays slowly.
+    Z axis: present, the Size knob walks the cast toward the horizon as it shrinks; the floor reflects and shadows them.
+    Material change: present, the backlight rims each outline, and the lantern lights the backdrop and floor around it.
+    Secondary motion: present, the lantern swings, the cape and coat hems flutter, ears twitch and the tail sways after the body.
+    Falloff: present, backlight, lantern light and dust all fade with distance from their source.
+    Size: present, the big figures sway and breathe less than the small one.
+    Alive: present, breathing, sway, lantern flicker and drifting motes, all generated each frame from time.
+    Impact: n/a, nothing collides; the flip's rim flare is the only accent.
+  --> */
+  (() => {
+    const KNOBS = [
+      { id: 'open', sym: 'o', label: 'Pose openness', min: 0, max: 100, step: 1, value: 80, unit: ' %',
+        does: 'How far arms, ears, tails, capes and props are held from the body.', cause: 'Each gap between a limb and the body is outline. Tuck everything in and four characters become four lumps.' },
+      { id: 'build', sym: 's', label: 'Build difference', min: 0, max: 100, step: 1, value: 100, unit: ' %',
+        does: 'How far each body is from one shared average figure, props included.', cause: 'At 0 everyone has the same body and no props. Only the paint differs.' },
+      { id: 'back', sym: 'b', label: 'Backdrop light', min: 0, max: 100, step: 1, value: 70, unit: ' %',
+        does: 'How bright the stage is behind the cast.', cause: 'A dark shape only shows where something lighter sits behind it.' },
+      { id: 'rim', sym: 'r', label: 'Rim light', min: 0, max: 100, step: 1, value: 60, unit: ' %',
+        does: 'A thin band of light along each figure’s top and sides, and a soft glow past it.', cause: 'Valve edged its characters with rim highlights rather than dark outlines.' },
+      { id: 'detail', sym: 'd', label: 'Interior detail', min: 0, max: 100, step: 1, value: 40, unit: ' %',
+        does: 'Buttons, rivets, stripes and eyes.', cause: 'Fine up close. Black fill and distance both erase it, so it can’t be what tells characters apart.' },
+      { id: 'size', sym: 'h', label: 'Size on screen', min: 15, max: 100, step: 1, value: 100, unit: ' %',
+        does: 'How big the cast is drawn, as if it stood further away.', cause: 'Detail inside goes below a pixel first. The outline lasts longest.' },
+    ];
+    const P = {};
+    const root = document.documentElement;
+    const embed = root.classList.contains('fx-embed');
+    const shot = embed && new URLSearchParams(location.search).has('shot');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const byId = id => document.getElementById(id);
+    const demo = byId('demo'), stage = byId('stage'), sctx = stage.getContext('2d');
+    const chip = byId('chip'), cctx = chip.getContext('2d');
+    const showing = byId('showing'), knobsEl = byId('knobs');
+    const playBtn = byId('play'), fillBtn = byId('fill');
+    let playing = !reduced.matches && !shot, preset = null, onScreen = true;
+
+    let S = 80;
+    for (const k of KNOBS) {
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.dataset.knob = k.id;
+      row.innerHTML = `<span>${k.label} <i class="fx-sym">${k.sym}</i></span><output></output><input aria-label="${k.label}" type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}"><small class="fx-knob-why"><b>${k.does}</b> ${k.cause}</small>`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      k.show = () => {
+        P[k.id] = +input.value;
+        out.textContent = P[k.id] + k.unit + (k.id === 'size' && W ? ' · ' + Math.round(scaleFor(P.size) * 1) + ' px' : '');
+        input.setAttribute('aria-valuetext', out.textContent);
+      };
+      input.addEventListener('input', () => { clearPreset(); k.show(); kick(); });
+      k.input = input; k.out = out;
+      knobsEl.append(row);
+    }
+    const K = Object.fromEntries(KNOBS.map(k => [k.id, k]));
+    let W = 0, H = 0, DPR = 1;
+    KNOBS.forEach(k => k.show());
+    const setKnob = (id, v) => { K[id].input.value = v; K[id].show(); };
+
+    const PRESETS = {
+      distinct: { good: true,  label: 'Four builds, filled black', knobs: {}, fill: false, seq: [[650, 'black']] },
+      open:     { good: true,  label: 'Limbs and props held clear of the body', knobs: { open: 0 }, fill: true, seq: [[250, { open: 100, dur: 1500 }]] },
+      contrast: { good: true,  label: 'Backlight and rim behind black shapes', knobs: { back: 8, rim: 0 }, fill: true, seq: [[250, { back: 92, rim: 90, dur: 1400 }]] },
+      tiny:     { good: true,  label: 'Black at a quarter size, still four characters', knobs: {}, fill: true, seq: [[250, { size: 25, dur: 1500 }]] },
+      same:     { good: false, label: 'One build, four paint jobs', knobs: {}, fill: true, seq: [[250, { build: 0, dur: 1500 }]] },
+      tucked:   { good: false, label: 'Arms, ears, tail and props pulled in', knobs: {}, fill: true, seq: [[250, { open: 0, dur: 1500 }]] },
+      mush:     { good: false, label: 'Busy detail on near-identical builds', knobs: { build: 10, detail: 100 }, fill: false, seq: [[1200, 'black'], [2800, 'lit'], [4000, 'black']] },
+      dark:     { good: false, label: 'Black shapes on a black stage', knobs: {}, fill: true, seq: [[250, { back: 2, rim: 0, dur: 1400 }]] },
+    };
+
+    // ---------------------------------------------------------------- helpers
+    const TAU = Math.PI * 2;
+    const lerp = (a, b, u) => a + (b - a) * u;
+    const clamp01 = v => Math.max(0, Math.min(1, v));
+    const smooth = (a, b, x) => { const u = clamp01((x - a) / (b - a)); return u * u * (3 - 2 * u); };
+    const mix = (c1, c2, u) => c1.map((v, i) => Math.round(lerp(v, c2[i], u)));
+    const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, a)})`;
+    // A tapered capsule from a to b, one consistent winding so parts never punch holes.
+    function cap(c, ax, ay, bx, by, ra, rb) {
+      const th = Math.atan2(by - ay, bx - ax);
+      c.moveTo(ax + Math.cos(th + Math.PI / 2) * ra, ay + Math.sin(th + Math.PI / 2) * ra);
+      c.arc(ax, ay, ra, th + Math.PI / 2, th + 3 * Math.PI / 2);
+      c.arc(bx, by, rb, th - Math.PI / 2, th + Math.PI / 2);
+      c.closePath();
+    }
+    function poly(c, pts) { c.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]); c.closePath(); }
+    function smoothPoly(c, pts) {
+      // closed curve through the midpoints, using the points as controls
+      const n = pts.length, m = i => pts[(i + n) % n];
+      c.moveTo((m(-1)[0] + m(0)[0]) / 2, (m(-1)[1] + m(0)[1]) / 2);
+      for (let i = 0; i < n; i++) { const p = m(i), q = m(i + 1); c.quadraticCurveTo(p[0], p[1], (p[0] + q[0]) / 2, (p[1] + q[1]) / 2); }
+      c.closePath();
+    }
+    // Mask mode fills every part black. Lit mode uses the character's palette.
+    function painter(c, mode, pal, detail) {
+      return {
+        c, mode, pal,
+        fill(role, fn, rule) { c.beginPath(); fn(c); c.fillStyle = mode === 'mask' ? '#000' : pal[role]; c.fill(rule || 'nonzero'); },
+        det(fn) { if (mode === 'mask' || detail <= 0.01) return; c.save(); c.globalAlpha = detail; fn(c); c.restore(); },
+      };
+    }
+
+    // ---------------------------------------------------------------- cast
+    // Units: feet at y = 0, y up, the average figure is about 1 tall. Local +x is the way it faces.
+    const GEN = { legL: .44, legW: .05, torsoH: .3, shW: .28, waW: .2, headR: .085, armL: .36, armW: .04, neck: .035, footL: .05, bulge: .02 };
+    const GPOSE = { a: [[.06, .4], [.06, .4]], e: [[.1, .3], [.1, .3]], spread: [.005, .06] };
+    const CAST = [
+      { name: 'Lamplighter', x: -1.5, face: 1, ph: .3, sway: 1,
+        build: { legL: .62, legW: .034, torsoH: .37, shW: .23, waW: .15, headR: .07, armL: .5, armW: .03, neck: .045, footL: .06, bulge: 0, hem: 1, hat: 1, pole: 1 },
+        pose: { a: [[.03, .7], [.05, .32]], e: [[0, -.55], [.1, .55]], spread: [0, .06] },
+        pal: { dark: '#1a1e29', body: '#226068', skin: '#d6ab84', hat: '#2b303d', metal: '#7d6a52', glow: '#ffcf7a', eye: '#fff4dc', trim: '#e3b865' } },
+      { name: 'Hopper', x: -.68, face: 1, ph: 2.1, sway: 1.6,
+        build: { legL: .15, legW: .045, torsoH: .19, shW: .15, waW: .19, headR: .125, armL: .17, armW: .033, neck: .015, footL: .1, bulge: .05, ears: 1, tail: 1 },
+        pose: { a: [[.02, 1.05], [.02, .85]], e: [[.25, .5], [.25, .6]], spread: [0, .05] },
+        pal: { dark: '#3a3052', body: '#8b77bd', skin: '#cdbde9', metal: '#6f5f9a', glow: '#f0a3bd', eye: '#ffffff', trim: '#f0a3bd' } },
+      { name: 'Bulwark', x: .4, face: -1, ph: 4.0, sway: .55,
+        build: { legL: .2, legW: .1, torsoH: .36, shW: .6, waW: .48, headR: .07, armL: .36, armW: .085, neck: 0, footL: .07, bulge: .1, pauld: 1, shield: 1, helm: 1 },
+        pose: { a: [[.12, 1.05], [.1, .42]], e: [[.25, .35], [.3, .95]], spread: [.01, .1] },
+        pal: { dark: '#2a1f1d', body: '#9c5530', alt: '#c27a45', skin: '#b9805e', metal: '#8c939c', glow: '#e8c07a', eye: '#ffe2c4', trim: '#e8c07a' } },
+      { name: 'Wayfarer', x: 1.45, face: -1, ph: 5.2, sway: .9,
+        build: { legL: .46, legW: .045, torsoH: .32, shW: .27, waW: .19, headR: .082, armL: .4, armW: .038, neck: .03, footL: .06, bulge: .01, cape: 1, staff: 1, hood: 1 },
+        pose: { a: [[.04, .62], [.05, .35]], e: [[.1, .5], [.12, .25]], spread: [.005, .08] },
+        pal: { dark: '#2a2320', body: '#c49d55', cape: '#922e3f', skin: '#d8b08c', metal: '#7a6a4e', glow: '#d9d2b5', eye: '#ffffff', trim: '#f2d38a' } },
+    ];
+    for (const ch of CAST) ch.pal.alt ??= ch.pal.body, ch.pal.cape ??= ch.pal.body, ch.pal.hat ??= ch.pal.dark;
+
+    // Build and pose for character i under the current knobs, then its joints at time t.
+    function rig(ch, t, o, s) {
+      const B = {};
+      for (const key of new Set([...Object.keys(GEN), ...Object.keys(ch.build)])) B[key] = lerp(GEN[key] ?? 0, ch.build[key] ?? GEN[key] ?? 0, s);
+      const pick = (g, own) => lerp(lerp(g[0], own[0], s), lerp(g[1], own[1], s), o);
+      const ph = ch.ph, sw = ch.sway;
+      const br = Math.sin(TAU * t / 3 + ph);
+      const sway = Math.sin(TAU * t / 6 + ph * 1.7);
+      const hipY = B.legL;
+      const torsoH = B.torsoH * (1 + .014 * br * sw);
+      const shY = hipY + torsoH;
+      const hipX = B.waW * .28;
+      const spread = pick(GPOSE.spread, ch.pose.spread);
+      const R = { B, o, s, t, ph, br, sway, hipY, shY, torsoH, hipX, spread, feet: [-(hipX + spread), hipX + spread] };
+      R.sh = []; R.el = []; R.hand = [];
+      for (let i = 0; i < 2; i++) {
+        const sd = i ? 1 : -1;
+        const a = pick(GPOSE.a[i], ch.pose.a[i]) + .03 * sw * Math.sin(TAU * t / 3 + ph + i * 1.3);
+        const e = pick(GPOSE.e[i], ch.pose.e[i]) + .05 * sw * Math.sin(TAU * t / 3 + ph + i * 2.1 + .6);
+        const sh = { x: sd * (B.shW / 2 - B.armW * .7), y: shY - B.armW * .9 + .004 * br };
+        const l1 = B.armL * .5;
+        const el = { x: sh.x + sd * Math.sin(a) * l1, y: sh.y - Math.cos(a) * l1 };
+        const hand = { x: el.x + sd * Math.sin(a + e) * l1, y: el.y - Math.cos(a + e) * l1 };
+        R.sh.push(sh); R.el.push(el); R.hand.push(hand);
+      }
+      R.head = { x: .006 * sway * sw, y: shY + B.neck + B.headR * .92 + .004 * br, r: B.headR };
+      return R;
+    }
+
+    function drawLegs(g, R) {
+      const { B, hipY, hipX, feet } = R;
+      for (let i = 0; i < 2; i++) {
+        const sd = i ? 1 : -1;
+        g.fill('dark', c => cap(c, sd * hipX, hipY, feet[i], B.legW * .7, B.legW, B.legW * .78));
+        g.fill('dark', c => c.ellipse(feet[i] + B.footL * .45, B.legW * .42, B.legW * .8 + B.footL * .55, B.legW * .45 + .006, 0, 0, TAU));
+      }
+    }
+    function drawTorso(g, R, role = 'body') {
+      const { B, hipY, shY, torsoH } = R;
+      const w = B.waW / 2, s2 = B.shW / 2, bu = B.bulge;
+      g.fill(role, c => {
+        c.moveTo(-w, hipY - .04);
+        c.lineTo(w, hipY - .04);
+        c.bezierCurveTo(w + bu, hipY + torsoH * .35, s2 + bu * .4, shY - torsoH * .3, s2, shY - B.armW * 1.1);
+        c.quadraticCurveTo(s2, shY + .012, s2 - B.armW * 1.4, shY + .014);
+        c.lineTo(-s2 + B.armW * 1.4, shY + .014);
+        c.quadraticCurveTo(-s2, shY + .012, -s2, shY - B.armW * 1.1);
+        c.bezierCurveTo(-s2 - bu * .4, shY - torsoH * .3, -w - bu, hipY + torsoH * .35, -w, hipY - .04);
+        c.closePath();
+      });
+    }
+    function drawHead(g, R, role = 'skin') {
+      const { B, shY, head } = R;
+      if (B.neck > .005) g.fill(role, c => cap(c, 0, shY - .01, head.x, head.y - head.r * .5, B.headR * .42, B.headR * .42));
+      g.fill(role, c => c.ellipse(head.x, head.y, head.r, head.r * 1.06, 0, 0, TAU));
+    }
+    function drawArm(g, R, i, role = 'body') {
+      const { B } = R, sh = R.sh[i], el = R.el[i], h = R.hand[i];
+      g.fill(role, c => cap(c, sh.x, sh.y, el.x, el.y, B.armW, B.armW * .88));
+      g.fill(role, c => cap(c, el.x, el.y, h.x, h.y, B.armW * .88, B.armW * .74));
+      g.fill('skin', c => c.arc(h.x, h.y, B.armW * 1.08, 0, TAU));
+    }
+    function drawEyes(g, R, k = 1) {
+      const { head } = R;
+      g.det(c => {
+        c.fillStyle = g.pal.eye;
+        c.beginPath();
+        c.arc(head.x + head.r * .5, head.y + head.r * .12, head.r * .13 * k, 0, TAU);
+        c.arc(head.x + head.r * .05, head.y + head.r * .12, head.r * .11 * k, 0, TAU);
+        c.fill();
+      });
+    }
+
+    // Each draw returns anchors in local units (the lantern, for its light).
+    const DRAW = {
+      Lamplighter(g, R) {
+        const { B, o, t, ph, hipY, shY, head } = R, out = {};
+        const hand = R.hand[0];
+        // pole in the back hand: a walking stick when tucked, held up and away when open
+        const A = B.pole;
+        if (A > .01) {
+          const phi = lerp(.02, .42, o) + .02 * Math.sin(TAU * t / 6 + ph);
+          const dir = { x: -Math.sin(phi), y: Math.cos(phi) };
+          const down = lerp(hand.y / dir.y, .22, o) * A, up = lerp(.3, .78, o) * A;
+          const b0 = { x: hand.x - dir.x * down, y: hand.y - dir.y * down }, top = { x: hand.x + dir.x * up, y: hand.y + dir.y * up };
+          g.fill('metal', c => cap(c, b0.x, b0.y, top.x, top.y, .011, .011));
+          const hook = { x: top.x - .075 * A, y: top.y + .012 * A };
+          g.fill('metal', c => cap(c, top.x, top.y, hook.x, hook.y, .009, .008));
+          const swing = .16 * Math.sin(TAU * t / 2 + ph) + .05 * Math.sin(TAU * t / 1.5 + ph * 2);
+          const L = .085 * A, lx = hook.x + Math.sin(swing) * L, ly = hook.y - Math.cos(swing) * L;
+          g.fill('metal', c => cap(c, hook.x, hook.y, lx, ly, .004, .004));
+          const lw = .034 * A, lh = .06 * A;
+          g.fill('metal', c => { c.save(); c.translate(lx, ly); c.rotate(swing); poly(c, [[-lw * .7, 0], [lw * .7, 0], [lw, -lh * .25], [lw * .8, -lh], [-lw * .8, -lh], [-lw, -lh * .25]]); c.restore(); });
+          g.fill('glow', c => { c.save(); c.translate(lx, ly); c.rotate(swing); c.rect(-lw * .55, -lh * .9, lw * 1.1, lh * .58); c.restore(); });
+          out.lantern = { x: lx + Math.sin(swing) * lh * .55, y: ly - Math.cos(swing) * lh * .55, A };
+        }
+        drawLegs(g, R);
+        // long coat: torso plus a hem that flares to the knees
+        const hem = B.hem, hl = hipY * .58 * hem, fl = .012 * Math.sin(TAU * t / 2 + ph + 1);
+        const w = B.waW / 2;
+        if (hem > .01) g.fill('body', c => poly(c, [[-w - .005, hipY + .02], [w + .005, hipY + .02], [w + .15 * hem + fl, hipY - hl], [w * .2 + fl, hipY - hl + .03 * hem], [-w - .13 * hem + fl, hipY - hl]]));
+        drawTorso(g, R);
+        drawArm(g, R, 0);
+        drawHead(g, R);
+        const hat = B.hat;
+        if (hat > .01) {
+          const hy = head.y + head.r * .62, tilt = -.08 + .015 * R.sway;
+          g.fill('hat', c => c.ellipse(head.x, hy, head.r * (1 + .95 * hat), .016 * hat + .004, tilt, 0, TAU));
+          g.fill('hat', c => { c.save(); c.translate(head.x, hy); c.rotate(tilt); poly(c, [[-head.r * .78, 0], [head.r * .78, 0], [head.r * .62, .2 * hat], [-head.r * .66, .21 * hat]]); c.restore(); });
+          g.det(c => { c.save(); c.translate(head.x, hy); c.rotate(tilt); c.fillStyle = g.pal.trim; c.fillRect(-head.r * .76, .012, head.r * 1.52, .022 * hat); c.restore(); });
+        }
+        drawArm(g, R, 1);
+        drawEyes(g, R);
+        g.det(c => {
+          c.fillStyle = g.pal.trim;
+          c.beginPath();
+          for (let k = 0; k < 4; k++) c.arc(.012, hipY + .04 + k * B.torsoH * .22, .009, 0, TAU);
+          c.fill();
+          c.strokeStyle = g.pal.trim; c.lineWidth = .009;
+          c.beginPath(); c.moveTo(w + .14 * hem + fl, hipY - hl + .02); c.lineTo(-w - .12 * hem + fl, hipY - hl + .02); c.stroke();
+          c.beginPath(); c.moveTo(-B.shW * .3, shY - .01); c.lineTo(.01, shY - .07); c.lineTo(B.shW * .3, shY - .01); c.stroke();
+        });
+        return out;
+      },
+      Hopper(g, R, ch) {
+        const { B, o, t, ph, hipY, shY, head } = R, out = {};
+        // tail: an S-curve in the air when open, wrapped low round the feet when tucked
+        const A = B.tail;
+        if (A > .01) {
+          const n = 12, base = { x: -B.waW / 2 + .01, y: hipY + .04 };
+          const pts = [];
+          for (let k = 0; k <= n; k++) {
+            const u = k / n, wv = Math.sin(TAU * t / 3 + ph - u * 2.2) * .03 * u;
+            const op = { x: base.x - u * .3, y: base.y + .26 * Math.sin(u * Math.PI * .85) - .04 * u + wv };
+            const tk = { x: base.x - .02 - .07 * Math.sin(u * Math.PI), y: base.y - u * (hipY + .02) + .02 * Math.sin(u * TAU) };
+            pts.push({ x: lerp(tk.x, op.x, o) * A + base.x * (1 - A), y: lerp(tk.y, op.y, o) * A + base.y * (1 - A) });
+          }
+          for (let k = 0; k < n; k++) g.fill('body', c => cap(c, pts[k].x, pts[k].y, pts[k + 1].x, pts[k + 1].y, .028 * A * (1 - .45 * k / n), .028 * A * (1 - .45 * (k + 1) / n)));
+          const e = pts[n];
+          g.fill('body', c => c.ellipse(e.x, e.y, .055 * A, .04 * A, lerp(.6, -.3, o), 0, TAU));
+        }
+        // ears behind the head: a V when open, folded back flat when tucked
+        const E = B.ears;
+        if (E > .01) {
+          const tw = Math.pow(Math.max(0, Math.sin(TAU * t / 3 + ph)), 14) * .35;
+          for (let i = 0; i < 2; i++) {
+            const ang = lerp(-2.05 + i * .12, i ? .3 + tw : -.2, o);
+            const bx = head.x + (i ? .03 : -.04), by = head.y + head.r * .55, L = .3 * E;
+            const tip = { x: bx + Math.sin(ang) * L, y: by + Math.cos(ang) * L };
+            g.fill('body', c => cap(c, bx, by, tip.x, tip.y, .038 * E, .024 * E));
+            g.det(c => { c.fillStyle = g.pal.trim; c.beginPath(); cap(c, bx + Math.sin(ang) * L * .2, by + Math.cos(ang) * L * .2, bx + Math.sin(ang) * L * .85, by + Math.cos(ang) * L * .85, .017 * E, .01 * E); c.fill(); });
+          }
+        }
+        drawLegs(g, R);
+        drawTorso(g, R);
+        drawArm(g, R, 0);
+        drawHead(g, R, 'body');
+        drawArm(g, R, 1);
+        g.det(c => {
+          c.fillStyle = g.pal.skin;
+          c.beginPath(); c.ellipse(.015, hipY + R.torsoH * .45, B.waW * .32, R.torsoH * .38, 0, 0, TAU); c.fill();
+          c.fillStyle = g.pal.trim; c.globalAlpha *= .7;
+          c.beginPath(); c.arc(head.x + head.r * .55, head.y - head.r * .3, head.r * .16, 0, TAU); c.fill();
+        });
+        drawEyes(g, R, 1.4);
+        return out;
+      },
+      Bulwark(g, R) {
+        const { B, o, t, ph, hipY, shY, head } = R, out = {};
+        drawLegs(g, R);
+        drawArm(g, R, 0, 'alt');
+        drawTorso(g, R);
+        const pa = B.pauld;
+        if (pa > .01) for (let i = 0; i < 2; i++) {
+          const sd = i ? 1 : -1;
+          g.fill('alt', c => c.ellipse(sd * B.shW * .4, shY - .015, .12 * pa + .01, .075 * pa + .01, sd * -.2, 0, TAU));
+        }
+        drawHead(g, R);
+        const hm = B.helm;
+        if (hm > .01) {
+          g.fill('metal', c => c.ellipse(head.x, head.y + head.r * .25, head.r * 1.2, head.r * .95, 0, Math.PI, 0, true));
+          g.fill('metal', c => poly(c, [[head.x - head.r * .5, head.y + head.r * .95], [head.x - head.r * 1.1 - .13 * hm, head.y + head.r * 1.0 + .13 * hm], [head.x + head.r * .45, head.y + head.r * 1.12]]));
+        }
+        drawArm(g, R, 1, 'alt');
+        // the round shield rides the front hand: over the chest when tucked, out to the side when open
+        const A = B.shield;
+        if (A > .01) {
+          const h = R.hand[1];
+          const cx = lerp(.06, h.x + .04, o), cy = lerp(hipY + R.torsoH * .48, h.y + .03, o), r = .23 * A;
+          g.fill('metal', c => c.arc(cx, cy, r, 0, TAU));
+          g.det(c => {
+            c.strokeStyle = g.pal.trim; c.lineWidth = .012;
+            c.beginPath(); c.arc(cx, cy, r * .82, 0, TAU); c.stroke();
+            c.fillStyle = g.pal.alt; c.beginPath(); c.arc(cx, cy, r * .26, 0, TAU); c.fill();
+            c.fillStyle = g.pal.trim; c.beginPath();
+            for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; c.moveTo(cx + Math.cos(a) * r * .9 + .01, cy + Math.sin(a) * r * .9); c.arc(cx + Math.cos(a) * r * .9, cy + Math.sin(a) * r * .9, .01, 0, TAU); }
+            c.fill();
+          });
+        }
+        g.det(c => { c.fillStyle = g.pal.dark; c.fillRect(-B.waW / 2 - .01, hipY + .01, B.waW + .02, .045); c.fillStyle = g.pal.trim; c.fillRect(-.03, hipY + .012, .06, .04); });
+        drawEyes(g, R, .9);
+        return out;
+      },
+      Wayfarer(g, R) {
+        const { B, o, t, ph, hipY, shY, head } = R, out = {};
+        // cape behind: hangs straight when tucked, sweeps back like a wing when open
+        const C = B.cape;
+        if (C > .01) {
+          const fl = k => .02 * Math.sin(TAU * t / 2 + ph + k * 1.3) + .012 * Math.sin(TAU * t / 1.2 + ph * 2 + k);
+          const s2 = B.shW / 2;
+          const tuck = [[s2 * .5, shY + .02], [-s2 - .01, shY + .01], [-s2 - .05, shY - .25], [-s2 - .06, hipY * .45], [-s2 * .2, hipY * .4], [s2 * .4, hipY * .45]];
+          const open = [[s2 * .5, shY + .02], [-s2 - .03, shY + .03], [-s2 - .38, shY - .1], [-s2 - .62, hipY * .55], [-s2 - .36, hipY * .62], [-s2 * .2 - .08, hipY * .3]];
+          const pts = tuck.map((p, k) => [lerp(p[0], open[k][0], o) * C + p[0] * 0, lerp(p[1], open[k][1], o) + (k > 1 ? fl(k) * (k / 5) : 0)]);
+          // scale the cape's reach by C around the shoulder
+          for (const p of pts) p[0] = lerp(0, p[0], .3 + .7 * C);
+          g.fill('cape', c => smoothPoly(c, pts));
+          g.det(c => { c.strokeStyle = g.pal.trim; c.lineWidth = .012; c.beginPath(); c.moveTo(pts[3][0] * .92, pts[3][1] + .03); c.lineTo(pts[4][0] * .92, pts[4][1] + .03); c.lineTo(pts[5][0] * .9, pts[5][1] + .04); c.stroke(); });
+        }
+        drawLegs(g, R);
+        drawArm(g, R, 0);
+        drawTorso(g, R);
+        g.det(c => { c.fillStyle = g.pal.dark; c.fillRect(-B.waW / 2, hipY + .02, B.waW, .035); c.fillStyle = g.pal.trim; c.fillRect(-.02, hipY + .022, .04, .03); });
+        drawHead(g, R);
+        const hd = B.hood;
+        if (hd > .01) {
+          g.fill('cape', c => c.ellipse(head.x - head.r * .12, head.y + head.r * .08, head.r * 1.16, head.r * 1.18, 0, 0, TAU));
+          g.fill('cape', c => poly(c, [[head.x - head.r * 1.05, head.y + head.r * .1], [head.x - head.r * .3, head.y + head.r * 1.1], [head.x - head.r * 1.1 - .13 * hd, head.y + head.r * .7 + .06 * hd]]));
+          g.fill('skin', c => c.ellipse(head.x + head.r * .38, head.y - head.r * .02, head.r * .62, head.r * .72, 0, 0, TAU));
+        }
+        drawEyes(g, R);
+        // staff in the front hand: upright by the body when tucked, planted ahead and leaning when open
+        const A = B.staff;
+        if (A > .01) {
+          const h = R.hand[1];
+          const phi = lerp(.02, .3, o) + .015 * Math.sin(TAU * t / 6 + ph);
+          const dir = { x: Math.sin(phi), y: Math.cos(phi) };
+          const b0 = { x: h.x - dir.x * (h.y / dir.y), y: 0 };
+          const L = 1.32 * A, top = { x: b0.x + dir.x * L, y: b0.y + dir.y * L };
+          g.fill('metal', c => cap(c, b0.x, b0.y + .01, top.x, top.y, .012, .012));
+          const rr = .075 * A, rc = { x: top.x + dir.x * rr * .9, y: top.y + dir.y * rr * .9 };
+          g.fill('glow', c => { c.arc(rc.x, rc.y, rr, 0, TAU); c.moveTo(rc.x + rr * .62, rc.y); c.arc(rc.x, rc.y, rr * .62, 0, TAU, true); }, 'evenodd');
+          g.det(c => { c.fillStyle = g.pal.cape; for (let k = 0; k < 3; k++) { const u = .55 + k * .05; c.beginPath(); cap(c, b0.x + dir.x * L * u, b0.y + dir.y * L * u, b0.x + dir.x * L * (u + .025), b0.y + dir.y * L * (u + .025), .016, .016); c.fill(); } });
+        }
+        drawArm(g, R, 1);
+        return out;
+      },
+    };
+
+    // ---------------------------------------------------------------- layers
+    const BOX = { x0: -1.05, x1: 1.05, y0: -.05, y1: 1.75 };
+    const mk = () => { const c = document.createElement('canvas'); return { c, x: c.getContext('2d') }; };
+    const layers = CAST.map(() => mk());
+    const rimL = mk(), eroL = mk();
+    const RIM = [250, 248, 255], RIMC = [176, 204, 255];
+    function scaleFor(size) { return (size / 100) * Math.min(H * .45, W * .215); }
+
+    // Render one character into its layer: lit pass, shading, black fill, rim band.
+    function renderChar(i, st) {
+      const ch = CAST[i], L = layers[i], c = L.x;
+      const s = st.S, pw = Math.ceil((BOX.x1 - BOX.x0) * s * DPR), ph = Math.ceil((BOX.y1 - BOX.y0) * s * DPR);
+      if (L.c.width !== pw || L.c.height !== ph) { L.c.width = pw; L.c.height = ph; }
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.globalCompositeOperation = 'source-over';
+      c.globalAlpha = 1;
+      c.clearRect(0, 0, pw, ph);
+      const u = s * DPR;
+      c.setTransform(u * ch.face, 0, 0, -u, -BOX.x0 * u, BOX.y1 * u);
+      const R = rig(ch, st.t, st.o, st.s);
+      const out = DRAW[ch.name](painter(c, 'lit', ch.pal, st.d), R, ch);
+      ch.anchor = out; ch.R = R;
+      // shading: dark feet to light chest, key light from the front left
+      c.setTransform(u, 0, 0, -u, -BOX.x0 * u, BOX.y1 * u);
+      c.globalCompositeOperation = 'source-atop';
+      let gr = c.createLinearGradient(0, 0, 0, R.shY + .3);
+      gr.addColorStop(0, 'rgba(4,5,10,.78)');
+      gr.addColorStop(.35, 'rgba(4,5,10,.42)');
+      gr.addColorStop(.78, 'rgba(4,5,10,.12)');
+      gr.addColorStop(1, 'rgba(4,5,10,.22)');
+      c.fillStyle = gr; c.fillRect(BOX.x0, BOX.y0, BOX.x1 - BOX.x0, BOX.y1 - BOX.y0);
+      gr = c.createLinearGradient(-.6, 0, .5, 0);
+      gr.addColorStop(0, 'rgba(255,226,196,.12)');
+      gr.addColorStop(.5, 'rgba(20,24,40,.05)');
+      gr.addColorStop(1, 'rgba(10,12,24,.3)');
+      c.fillStyle = gr; c.fillRect(BOX.x0, BOX.y0, BOX.x1 - BOX.x0, BOX.y1 - BOX.y0);
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      // black fill
+      const k = st.k[i];
+      if (k > .001) { c.globalAlpha = k; c.fillStyle = '#050507'; c.fillRect(0, 0, pw, ph); c.globalAlpha = 1; }
+      // rim: the mask minus shifted copies of itself leaves a band along the top and sides
+      const rim = clamp01(st.r + st.pulse[i] * .8);
+      if (rim > .005) {
+        // erode: keep only pixels that stay inside under every shift, then subtract that from the mask
+        const R2 = rimL, E = eroL;
+        for (const X of [R2, E]) if (X.c.width < pw || X.c.height < ph) { X.c.width = Math.max(X.c.width, pw); X.c.height = Math.max(X.c.height, ph); }
+        const d = Math.max(1.2, s * DPR * .02);
+        const ec = E.x;
+        ec.setTransform(1, 0, 0, 1, 0, 0);
+        ec.globalCompositeOperation = 'source-over';
+        ec.clearRect(0, 0, E.c.width, E.c.height);
+        const shifts = [[0, d], [.5 * d, .55 * d], [-.5 * d, .55 * d], [.4 * d, .1 * d], [-.4 * d, .1 * d]];
+        ec.drawImage(L.c, shifts[0][0], shifts[0][1]);
+        ec.globalCompositeOperation = 'destination-in';
+        for (let j = 1; j < shifts.length; j++) ec.drawImage(L.c, shifts[j][0], shifts[j][1]);
+        const rc = R2.x;
+        rc.setTransform(1, 0, 0, 1, 0, 0);
+        rc.globalCompositeOperation = 'source-over';
+        rc.clearRect(0, 0, R2.c.width, R2.c.height);
+        rc.drawImage(L.c, 0, 0);
+        rc.globalCompositeOperation = 'source-in';
+        rc.fillStyle = rgb(mix(RIMC, RIM, .55)); rc.fillRect(0, 0, pw, ph);
+        rc.globalCompositeOperation = 'destination-out';
+        rc.drawImage(E.c, 0, 0);
+        // light from behind and above: strongest on the head and shoulders, fading to the feet
+        const fade = rc.createLinearGradient(0, 0, 0, ph);
+        fade.addColorStop(0, 'rgba(0,0,0,1)');
+        fade.addColorStop(.55, 'rgba(0,0,0,.75)');
+        fade.addColorStop(1, 'rgba(0,0,0,.12)');
+        rc.globalCompositeOperation = 'destination-in';
+        rc.fillStyle = fade; rc.fillRect(0, 0, pw, ph);
+        c.globalCompositeOperation = 'source-atop';
+        c.globalAlpha = Math.min(1, rim * 1.1);
+        c.drawImage(R2.c, 0, 0, pw, ph, 0, 0, pw, ph);
+        c.globalAlpha = 1;
+        c.globalCompositeOperation = 'source-over';
+      }
+    }
+
+    // ---------------------------------------------------------------- stage
+    const MOTES = Array.from({ length: 64 }, (_, i) => {
+      const r = n => { const x = Math.sin(i * 127.1 + n * 311.7) * 43758.5453; return x - Math.floor(x); };
+      return { x: r(1), y: r(2), k: 1 + (r(3) > .6 ? 1 : 0), ph: r(4), sz: .5 + r(5) * 1.3, tw: r(6) * TAU, near: r(7) > .85 };
+    });
+    let HZ = 0, FEET = 0;
+    function layout() {
+      HZ = H * .72;
+      FEET = H * .9;
+      demo.classList.toggle('is-narrow', W < 560);
+    }
+    function feetY(size) { return HZ + (FEET - HZ) * (.25 + .75 * size / 100); }
+    function centreX(i, st) { return W / 2 + CAST[i].x * st.S; }
+
+    function drawStage(c, st) {
+      const b = st.b, t = st.t, bb = Math.pow(b, 1.15);
+      const breathe = 1 + .04 * Math.sin(TAU * t / 6);
+      const hz = HZ / H;
+      // a dusk wall: near black at the top, a bright band at the horizon behind the cast
+      let g = c.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, '#030409');
+      g.addColorStop(hz * .45, rgb(mix([5, 6, 10], [22, 26, 44], bb)));
+      g.addColorStop(hz * .8, rgb(mix([7, 8, 12], [78, 88, 124], bb)));
+      g.addColorStop(hz, rgb(mix([8, 9, 13], [166, 176, 210], bb)));
+      g.addColorStop(hz + .004, rgb(mix([6, 7, 10], [44, 48, 64], bb)));
+      g.addColorStop(Math.min(1, hz + .12), rgb(mix([4, 4, 6], [14, 15, 22], bb)));
+      g.addColorStop(1, '#020203');
+      c.fillStyle = g; c.fillRect(0, 0, W, H);
+      c.globalCompositeOperation = 'lighter';
+      // the backlight itself, low and wide behind the cast, warm at the core
+      const bx = W * (.5 + .012 * Math.sin(TAU * t / 6 + 1)), by = HZ;
+      c.save(); c.translate(bx, by); c.scale(1, .55);
+      const R = W * .62;
+      g = c.createRadialGradient(0, 0, 0, 0, 0, R);
+      g.addColorStop(0, rgb([255, 224, 196], .34 * b * breathe));
+      g.addColorStop(.25, rgb([190, 200, 240], .18 * b * breathe));
+      g.addColorStop(.6, rgb([90, 104, 160], .06 * b));
+      g.addColorStop(1, rgb([60, 70, 120], 0));
+      c.fillStyle = g; c.fillRect(-R, -R, 2 * R, 2 * R);
+      c.restore();
+      // a cold fill from the upper left, for depth
+      g = c.createRadialGradient(W * .08, H * .05, 0, W * .08, H * .05, W * .5);
+      g.addColorStop(0, rgb([60, 128, 150], .06 + .04 * b));
+      g.addColorStop(1, rgb([60, 128, 150], 0));
+      c.fillStyle = g; c.fillRect(0, 0, W, H);
+      // the horizon mirrored in the glossy floor
+      g = c.createLinearGradient(0, HZ, 0, HZ + H * .1);
+      g.addColorStop(0, rgb([200, 208, 240], .2 * bb));
+      g.addColorStop(1, rgb([200, 208, 240], 0));
+      c.fillStyle = g; c.fillRect(0, HZ, W, H * .1);
+      c.globalCompositeOperation = 'source-over';
+    }
+
+    function drawMotes(c, st, near) {
+      const t = st.t, b = st.b;
+      const bx = W * .5, by = HZ;
+      c.globalCompositeOperation = 'lighter';
+      for (const m of MOTES) {
+        if (m.near !== near) continue;
+        const fr = ((t / 6) * m.k + m.ph) % 1;
+        const x = m.x * W + Math.sin(TAU * (t / 6 + m.ph)) * W * .02;
+        const y = H * (.1 + m.y * .75) - fr * H * .14;
+        const fall = Math.exp(-(Math.hypot((x - bx) / (W * .45), (y - by) / (H * .45)) ** 2) * 1.2);
+        const a = Math.sin(Math.PI * fr) * (.15 + .85 * b) * (.25 + .75 * fall) * (.65 + .35 * Math.sin(TAU * t / 2 * m.k + m.tw));
+        const r = m.sz * (near ? 2.6 : 1) * Math.min(1.4, Math.max(.7, W / 900));
+        const g = c.createRadialGradient(x, y, 0, x, y, r * 3);
+        g.addColorStop(0, rgb([220, 228, 255], .55 * a * (near ? .35 : 1)));
+        g.addColorStop(1, rgb([220, 228, 255], 0));
+        c.fillStyle = g; c.fillRect(x - r * 3, y - r * 3, r * 6, r * 6);
+      }
+      c.globalCompositeOperation = 'source-over';
+    }
+
+    const lum = (r, g, b) => { const f = v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); };
+    let metrics = null, backL = [];
+
+    function render(st, measureNow) {
+      const c = sctx;
+      c.setTransform(DPR, 0, 0, DPR, 0, 0);
+      drawStage(c, st);
+      drawMotes(c, st, false);
+      const fy = st.fy;
+      if (measureNow) {
+        // backdrop luminance beside each figure at chest height, before anything is drawn over it
+        const y = Math.round((fy - .62 * st.S) * DPR);
+        const row = c.getImageData(0, Math.max(0, Math.min(stage.height - 1, y)), stage.width, 1).data;
+        backL = CAST.map((ch, i) => {
+          const R = rig(ch, st.t, st.o, st.s), half = (R.B.shW / 2 + .2) * st.S;
+          let sum = 0;
+          for (const sd of [-1, 1]) {
+            const x = Math.round((centreX(i, st) + sd * half) * DPR);
+            const p = Math.max(0, Math.min(stage.width - 1, x)) * 4;
+            sum += lum(row[p], row[p + 1], row[p + 2]);
+          }
+          return sum / 2;
+        });
+      }
+      for (let i = 0; i < CAST.length; i++) renderChar(i, st);
+      const bw = (BOX.x1 - BOX.x0) * st.S, bh = (BOX.y1 - BOX.y0) * st.S;
+      // reflections on the floor, faded toward the viewer
+      c.save();
+      c.globalAlpha = .2 + .1 * st.b;
+      for (let i = 0; i < CAST.length; i++) {
+        const x = centreX(i, st);
+        c.save(); c.translate(x, fy); c.scale(1, -1);
+        c.drawImage(layers[i].c, x * 0 + BOX.x0 * st.S, -(BOX.y1) * st.S + 0, bw, bh);
+        c.restore();
+      }
+      c.restore();
+      let g = c.createLinearGradient(0, fy, 0, Math.min(H, fy + st.S * .9));
+      g.addColorStop(0, 'rgba(3,3,5,.15)');
+      g.addColorStop(1, 'rgba(3,3,5,.96)');
+      c.fillStyle = g; c.fillRect(0, fy, W, H - fy + 1);
+      // lantern light on the backdrop and floor
+      const lamp = CAST[0].anchor?.lantern;
+      if (lamp && lamp.A > .05) {
+        const x = centreX(0, st) + lamp.x * CAST[0].face * st.S, y = fy - lamp.y * st.S;
+        const fl = .88 + .08 * Math.sin(TAU * st.t * 3 + 1) + .04 * Math.sin(TAU * st.t * 5);
+        const a = lamp.A * fl * (1 - .45 * st.k[0]);
+        c.globalCompositeOperation = 'lighter';
+        const rr = st.S * .55;
+        g = c.createRadialGradient(x, y, 0, x, y, rr);
+        g.addColorStop(0, rgb([255, 200, 120], .42 * a));
+        g.addColorStop(.3, rgb([255, 160, 80], .12 * a));
+        g.addColorStop(1, rgb([255, 140, 60], 0));
+        c.fillStyle = g; c.fillRect(x - rr, y - rr, rr * 2, rr * 2);
+        c.save(); c.translate(x, fy); c.scale(1, .2);
+        g = c.createRadialGradient(0, 0, 0, 0, 0, st.S * .35);
+        g.addColorStop(0, rgb([255, 180, 100], .16 * a));
+        g.addColorStop(1, rgb([255, 180, 100], 0));
+        c.fillStyle = g; c.fillRect(-st.S * .35, -st.S * .35, st.S * .7, st.S * .7);
+        c.restore();
+        c.globalCompositeOperation = 'source-over';
+      }
+      // contact shadows, then the figures with a soft backlit halo
+      for (let i = 0; i < CAST.length; i++) {
+        const x = centreX(i, st), w = (CAST[i].R.B.waW + .3) * st.S;
+        c.save(); c.translate(x, fy); c.scale(1, .14);
+        g = c.createRadialGradient(0, 0, 0, 0, 0, w);
+        g.addColorStop(0, 'rgba(0,0,0,.65)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        c.fillStyle = g; c.fillRect(-w, -w, w * 2, w * 2);
+        c.restore();
+      }
+      for (let i = 0; i < CAST.length; i++) {
+        const x = centreX(i, st), rim = clamp01(st.r + st.pulse[i] * .8);
+        c.save();
+        if (rim > .01) {
+          c.shadowColor = rgb(RIMC, .5 * rim * (.5 + .5 * st.b) + .15 * st.pulse[i]);
+          c.shadowBlur = st.S * (.025 + .05 * rim) * DPR;
+        }
+        c.drawImage(layers[i].c, x + BOX.x0 * st.S, fy - BOX.y1 * st.S, bw, bh);
+        c.restore();
+      }
+      drawMotes(c, st, true);
+      if (measureNow && !embed) { measure(st); drawChip(); }
+    }
+
+    // ---------------------------------------------------------------- metrics
+    const MW = 132, MH = 104, MU = 60;
+    const mcv = document.createElement('canvas'); mcv.width = MW; mcv.height = MH;
+    const mctx = mcv.getContext('2d', { willReadFrequently: true });
+    function perimeter(m) {
+      // marching squares on the binary mask: straight edges count 1, cut corners √2/2
+      let P = 0; const D = Math.SQRT1_2;
+      const v = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH) ? 0 : m[y * MW + x];
+      for (let y = -1; y < MH; y++) for (let x = -1; x < MW; x++) {
+        const c = v(x, y) | v(x + 1, y) << 1 | v(x + 1, y + 1) << 2 | v(x, y + 1) << 3;
+        if (c === 0 || c === 15) continue;
+        if (c === 5 || c === 10) P += 2 * D;
+        else if (c === 3 || c === 6 || c === 9 || c === 12) P += 1;
+        else P += D;
+      }
+      return P;
+    }
+    function maskOf(fn) {
+      mctx.setTransform(1, 0, 0, 1, 0, 0);
+      mctx.clearRect(0, 0, MW, MH);
+      fn(mctx);
+      const d = mctx.getImageData(0, 0, MW, MH).data, m = new Uint8Array(MW * MH);
+      let a = 0;
+      for (let p = 0; p < m.length; p++) if (d[p * 4 + 3] > 127) { m[p] = 1; a++; }
+      return { m, a, p: perimeter(m) };
+    }
+    function measure(st) {
+      const masks = CAST.map(ch => maskOf(c => {
+        c.setTransform(MU * ch.face, 0, 0, -MU, MW / 2, MH - 3);
+        DRAW[ch.name](painter(c, 'mask', ch.pal, 0), rig(ch, st.t, st.o, st.s), ch);
+      }));
+      let worst = { j: -1 };
+      for (let a = 0; a < 4; a++) for (let b = a + 1; b < 4; b++) {
+        let inter = 0, uni = 0;
+        const A = masks[a].m, B = masks[b].m;
+        for (let p = 0; p < A.length; p++) { inter += A[p] & B[p]; uni += A[p] | B[p]; }
+        const j = uni ? inter / uni : 0;
+        if (j > worst.j) worst = { j, a, b };
+      }
+      const Q = masks.map(k => k.p ? 4 * Math.PI * k.a / (k.p * k.p) : 0);
+      const qMean = Q.reduce((x, y) => x + y, 0) / Q.length;
+      const C = Math.min(...backL.map(l => (l + .05) / .05));
+      metrics = { worst, Q, qMean, C, masks };
+      demo.dataset.iou = worst.j.toFixed(3);
+      demo.dataset.q = qMean.toFixed(3);
+      demo.dataset.c = C.toFixed(2);
+    }
+    // The chip: the worst pair laid over each other, and the three numbers.
+    const chipBuf = new ImageData(MW, MH);
+    const chipCv = document.createElement('canvas'); chipCv.width = MW; chipCv.height = MH;
+    function drawChip() {
+      if (!metrics) return;
+      const narrow = W < 560, sc = narrow ? 170 / 212 : 1;
+      const rd = Math.min(2, devicePixelRatio || 1);
+      const cw = Math.round(212 * sc * rd), chh = Math.round(62 * sc * rd);
+      if (chip.width !== cw || chip.height !== chh) { chip.width = cw; chip.height = chh; }
+      const c = cctx;
+      c.setTransform(rd * sc, 0, 0, rd * sc, 0, 0);
+      c.clearRect(0, 0, 212, 62);
+      c.fillStyle = 'rgba(8,9,14,.62)';
+      c.beginPath(); c.roundRect(0, 0, 212, 62, 10); c.fill();
+      c.strokeStyle = 'rgba(255,255,255,.08)'; c.lineWidth = 1; c.stroke();
+      const { worst, qMean, C, masks } = metrics;
+      const A = masks[worst.a].m, B = masks[worst.b].m, d = chipBuf.data;
+      for (let p = 0; p < A.length; p++) {
+        const a = A[p], b = B[p], o = p * 4;
+        if (a && b) { d[o] = 246; d[o + 1] = 244; d[o + 2] = 255; d[o + 3] = 235; }
+        else if (a) { d[o] = 96; d[o + 1] = 196; d[o + 2] = 210; d[o + 3] = 200; }
+        else if (b) { d[o] = 255; d[o + 1] = 170; d[o + 2] = 96; d[o + 3] = 200; }
+        else d[o + 3] = 0;
+      }
+      chipCv.getContext('2d').putImageData(chipBuf, 0, 0);
+      c.imageSmoothingEnabled = true;
+      c.drawImage(chipCv, 6, 4, 70, 70 * MH / MW);
+      c.font = '500 10px Inter, system-ui, sans-serif';
+      c.textBaseline = 'top';
+      c.fillStyle = '#ffffffe0';
+      c.fillText('IoU ' + worst.j.toFixed(2), 84, 9);
+      c.fillStyle = '#ffffff80';
+      c.fillText('worst pair', 136, 9);
+      c.font = '400 9.5px Inter, system-ui, sans-serif';
+      c.fillStyle = '#60c4d2'; c.fillText(CAST[worst.a].name, 84, 24);
+      const w1 = c.measureText(CAST[worst.a].name).width;
+      c.fillStyle = '#ffffff60'; c.fillText(' / ', 84 + w1, 24);
+      c.fillStyle = '#ffaa60'; c.fillText(CAST[worst.b].name, 84 + w1 + c.measureText(' / ').width, 24);
+      c.font = '500 10px Inter, system-ui, sans-serif';
+      c.fillStyle = '#ffffffe0';
+      c.fillText('Q ' + qMean.toFixed(2), 84, 41);
+      c.fillStyle = C < 3 ? '#ff8a8e' : '#ffffffe0';
+      c.fillText('C ' + C.toFixed(1) + ' : 1', 136, 41);
+    }
+
+    // ---------------------------------------------------------------- state
+    let clock = 0, fill = false, flipAt = -1e9, kArr = [0, 0, 0, 0], pulse = [0, 0, 0, 0], flipTimes = [-1e9, -1e9, -1e9, -1e9];
+    const STAG = 85;
+    function setFill(on, instant = false) {
+      if (fill === on && !instant) return;
+      fill = on; flipAt = clock;
+      fillBtn.textContent = on ? 'Fill: black' : 'Fill: lit';
+      fillBtn.setAttribute('aria-pressed', String(on));
+      if (instant) kArr = kArr.map(() => on ? 1 : 0);
+    }
+    function embedState(ms) {
+      // 6 s loop: lit, a staggered flip to black with a rim flare, hold, back to lit.
+      const t = ms % 6000;
+      const k = [], p = [];
+      for (let i = 0; i < 4; i++) {
+        const d = i * 110;
+        k.push(smooth(1700 + d, 2050 + d, t) - smooth(4650 + d, 5000 + d, t));
+        const since = ((t - (1700 + d)) % 6000 + 6000) % 6000;
+        p.push((1 - Math.exp(-since / 60)) * Math.exp(-since / 420));
+      }
+      return { k, p };
+    }
+    function state() {
+      const S0 = scaleFor(P.size);
+      S = S0;
+      let k = kArr, p = pulse;
+      if (embed) { const e = embedState(clock); k = e.k; p = e.p; }
+      return { t: clock / 1000, S: S0, fy: feetY(P.size), o: P.open / 100, s: P.build / 100, b: P.back / 100, r: P.rim / 100, d: P.detail / 100, k, pulse: p };
+    }
+    function stepFill(dt) {
+      for (let i = 0; i < 4; i++) {
+        const target = (clock - flipAt >= i * STAG) ? (fill ? 1 : 0) : (fill ? 0 : 1);
+        const before = kArr[i];
+        kArr[i] += (target - kArr[i]) * (1 - Math.exp(-dt / 70));
+        if (Math.abs(target - kArr[i]) < .002) kArr[i] = target;
+        if (target === 1 && before < .05 && kArr[i] >= .05) flipTimes[i] = clock;
+        const since = clock - flipTimes[i];
+        pulse[i] = since >= 0 && since < 3000 ? (1 - Math.exp(-since / 60)) * Math.exp(-since / 420) : 0;
+      }
+    }
+
+    // ---------------------------------------------------------------- presets
+    let script = null;
+    function stepScript(dt) {
+      if (!script) return;
+      script.t += dt;
+      const seq = script.seq;
+      while (script.i < seq.length && seq[script.i][0] <= script.t) {
+        const a = seq[script.i++][1];
+        if (a === 'black') setFill(true);
+        else if (a === 'lit') setFill(false);
+        else {
+          const from = {};
+          for (const id in a) if (id !== 'dur') from[id] = P[id];
+          script.ramps.push({ t0: script.t, dur: a.dur, from, to: a });
+        }
+      }
+      for (const r of script.ramps) {
+        const u = smooth(0, 1, (script.t - r.t0) / r.dur);
+        for (const id in r.from) setKnob(id, Math.round(lerp(r.from[id], r.to[id], u)));
+      }
+      script.ramps = script.ramps.filter(r => script.t - r.t0 < r.dur);
+      if (script.i >= seq.length && !script.ramps.length) script = null;
+    }
+
+    // Wait until the demo has scrolled into view and stopped moving, then play.
+    let waitToken = 0, waiting = false;
+    function whenInView(fn) {
+      const token = ++waitToken, start = performance.now();
+      waiting = true;
+      let lastTop = null, still = 0;
+      const tick = () => {
+        if (token !== waitToken) return;
+        const r = demo.getBoundingClientRect();
+        const inView = r.top >= -4 && r.bottom <= innerHeight + 4 || r.height > innerHeight && r.top <= 0 && r.bottom >= innerHeight;
+        still = lastTop !== null && Math.abs(r.top - lastTop) < .5 ? still + 1 : 0;
+        lastTop = r.top;
+        if (inView && still >= 6 || performance.now() - start > 2500) setTimeout(() => { if (token === waitToken) { waiting = false; fn(); } }, 120);
+        else requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }
+
+    function clearPreset() {
+      preset = null;
+      script = null;
+      waitToken++; waiting = false;
+      showing.textContent = '';
+      showing.className = 'fx-showing';
+      demo.classList.remove('is-labelled');
+      document.querySelectorAll('.fx-try[aria-pressed="true"]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    }
+    function applyPreset(id) {
+      clearPreset();
+      const pr = PRESETS[id];
+      for (const k of KNOBS) setKnob(k.id, pr?.knobs[k.id] ?? k.value);
+      setFill(pr?.fill ?? false, true);
+      preset = id;
+    }
+    document.querySelectorAll('.fx-try').forEach(btn => btn.addEventListener('click', () => {
+      const id = btn.dataset.preset, pr = PRESETS[id];
+      // Pressing the active preset again replays it.
+      applyPreset(id);
+      btn.setAttribute('aria-pressed', 'true');
+      showing.textContent = pr.label;
+      showing.className = 'fx-showing is-on ' + (pr.good ? 'is-good' : 'is-bad');
+      demo.classList.add('is-labelled');
+      if (!playing) { playing = true; sync(); }
+      kick();
+      window.fxReveal?.(demo);
+      whenInView(() => { script = { t: 0, i: 0, seq: pr.seq, ramps: [] }; });
+    }));
+    byId('reset').onclick = () => { applyPreset(null); preset = null; kick(); };
+    fillBtn.onclick = () => { clearPreset(); setFill(!fill, !active()); kick(); };
+
+    // ---------------------------------------------------------------- keys
+    demo.addEventListener('click', () => { clearPreset(); setFill(!fill, !active()); kick(); });
+    demo.addEventListener('keydown', e => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const k = e.key;
+      if (k === 'b' || k === 'B' || k === ' ') { e.preventDefault(); clearPreset(); setFill(!fill, !active()); kick(); return; }
+      const nudge = (id, d) => { e.preventDefault(); clearPreset(); setKnob(id, Math.max(K[id].min, Math.min(K[id].max, P[id] + d))); kick(); };
+      if (k === 'ArrowLeft') nudge('open', -10);
+      else if (k === 'ArrowRight') nudge('open', 10);
+      else if (k === 'ArrowUp') nudge('size', 10);
+      else if (k === 'ArrowDown') nudge('size', -10);
+    });
+
+    // ---------------------------------------------------------------- loop
+    function resize() {
+      const r = demo.getBoundingClientRect();
+      if (!r.width || !r.height) return false;
+      const dpr = Math.min(2, devicePixelRatio || 1);
+      if (r.width === W && r.height === H && dpr === DPR) return false;
+      W = r.width; H = r.height; DPR = dpr;
+      stage.width = Math.round(W * DPR); stage.height = Math.round(H * DPR);
+      layout();
+      K.size.show();
+      return true;
+    }
+    let raf = 0, last = 0, measureIn = 0;
+    const active = () => playing && !document.hidden && onScreen;
+    function frame(now) {
+      const dt = Math.min(50, Math.max(0, now - last));
+      last = now;
+      resize();
+      clock += dt;
+      stepScript(dt);
+      stepFill(dt);
+      measureIn -= dt;
+      const m = measureIn <= 0;
+      if (m) measureIn = 150;
+      render(state(), m);
+      raf = requestAnimationFrame(frame);
+    }
+    // One still frame, for paused, hidden and reduced-motion states.
+    function kick() { if (!active()) { resize(); render(state(), true); } }
+    function sync() {
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed', String(playing));
+      cancelAnimationFrame(raf);
+      if (active()) { last = performance.now(); raf = requestAnimationFrame(frame); }
+      else kick();
+    }
+    playBtn.onclick = () => { playing = !playing; sync(); };
+    document.addEventListener('visibilitychange', sync);
+    new IntersectionObserver(es => { onScreen = es[0].isIntersecting; sync(); }).observe(demo);
+    reduced.addEventListener('change', () => { if (reduced.matches) { playing = false; sync(); } });
+    if (embed) window.addEventListener('message', e => {
+      if (e.source !== parent) return;
+      if (e.data?.fx === 'pause') playing = false;
+      else if (e.data?.fx === 'play') playing = true;
+      else return;
+      sync();
+    });
+    new ResizeObserver(() => { if (resize() && !active()) kick(); }).observe(demo);
+    resize();
+    if (shot) {
+      // ?embed&shot: no loop, the recorder sets the time of each frame.
+      window.fxShot = ms => { clock = ms; resize(); render(state(), false); };
+    } else sync();
+
+    // A digital disc through the same perimeter code, for the note in the maths.
+    const disc = maskOf(c => { c.fillStyle = '#000'; c.beginPath(); c.arc(MW / 2, MH / 2, 40, 0, TAU); c.fill(); });
+    const dq = byId('discq'); if (dq) dq.textContent = (4 * Math.PI * disc.a / (disc.p * disc.p)).toFixed(2);
+  })();
+  </script>
+</body>
+
+</html>

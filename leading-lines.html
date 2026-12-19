@@ -1,0 +1,970 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Leading lines – fx – Yanis</title>
+  <meta name="description" content="Turn a night pier toward or away from a lantern. See how lines in depth meet at one point, and why the subject belongs there." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
+  <style>
+    #demo { background: #05070d; outline-offset: -3px; cursor: grab; }
+    #demo.is-dragging { cursor: grabbing; }
+    #demo:focus-visible { outline: 2px solid #ffffff59; }
+    #scene { position: absolute; inset: 0; }
+    #hud {
+      position: absolute;
+      z-index: 2;
+      right: 0.75rem;
+      bottom: 0.625rem;
+      margin: 0;
+      color: rgba(255, 255, 255, 0.78);
+      font-size: 0.6875rem;
+      line-height: 1.4;
+      letter-spacing: 0.02em;
+      text-align: right;
+      pointer-events: none;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+      transition: opacity 200ms var(--ease);
+    }
+    #hud small { display: block; color: rgba(255, 255, 255, 0.5); font-size: 0.625rem; }
+    #hud[hidden] { display: block; opacity: 0; }
+    .fx-embed #hud { display: none; }
+    .is-narrow .fx-demo-note { display: none; }
+    .is-narrow #hud { font-size: 0.625rem; right: 0.6rem; bottom: 0.5rem; }
+    .is-narrow #hud small { display: none; }
+    .fx-try[aria-pressed="true"]::after { content: " ↻"; }
+  </style>
+</head>
+
+<body>
+  <main class="fx-shell fx-page">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 47 · Composition</p>
+    <h1 class="fx-title">Leading lines</h1>
+    <p class="fx-def">Roads, rails and rows of lights carry your eye along them. Point them at the subject and the eye arrives there. Point them anywhere else and they take the eye with&nbsp;them.</p>
+
+    <div class="fx-demo" id="demo" tabindex="0" role="group" aria-label="Night pier with a lantern at the end. Left and Right turn the pier, Up and Down change the focal length, E shows or hides the eye path, Space pauses.">
+      <canvas id="scene" aria-hidden="true"></canvas>
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <p id="hud" aria-live="polite"><span id="hud-a"></span><small>Sparks illustrate where lines lead, not where people look.</small></p>
+      <p class="fx-demo-note" id="note">Drag or ← → to turn the pier, ↑ ↓ to zoom, E for the eye path.</p>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="path" aria-pressed="true">Eye path: drawn</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section" id="cooking">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">4</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Point the lines at the subject.</strong> Every rail, cable and row of lamps on the pier ends at the lantern. Wherever your eye lands on a&nbsp;line, it gets carried&nbsp;there.</p><button class="fx-try" type="button" data-preset="aim">Show me</button></li>
+            <li><p><strong class="lead">Put the subject where the lines meet.</strong> Lines that run straight into the distance all meet at one point. Stand the lantern on it and every line in the frame points the same way. A&nbsp;wide lens makes them rush in&nbsp;harder.</p><button class="fx-try" type="button" data-preset="vp">Show me</button></li>
+            <li><p><strong class="lead">Light the end of the line.</strong> Lines bring the eye to a&nbsp;spot. Something has to be there to keep it. Make the lantern the brightest thing in the frame and the lines and the light say the same&nbsp;thing.</p><button class="fx-try" type="button" data-preset="contrast">Show me</button></li>
+            <li><p><strong class="lead">Curve in from a&nbsp;corner.</strong> Bend the pier and its right rail sweeps in from the bottom right corner, across the frame and round to the lantern. The eye takes the long way and sees more of the picture on the&nbsp;way.</p><button class="fx-try" type="button" data-preset="curve">Show me</button></li>
+          </ol>
+        </div>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">4</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Lines that leave the frame.</strong> Turn the pier 44° and its lines run out past the right edge. Your eye follows them out, and the lantern is left on its&nbsp;own.</p><button class="fx-try" type="button" data-preset="out">Show me</button></li>
+            <li><p><strong class="lead">A&nbsp;subject beside the point.</strong> Turn it 15° the other way. The lines still meet, but on empty water, a&nbsp;fifth of the frame from the lantern. The eye arrives at nothing and has to&nbsp;search.</p><button class="fx-try" type="button" data-preset="side">Show me</button></li>
+            <li><p><strong class="lead">Too many line sets.</strong> Add two more jetties and a&nbsp;lit bridge. Each set has its own meeting point, and they pull in four directions at&nbsp;once. A&nbsp;rule of thumb, not a&nbsp;finding.</p><button class="fx-try" type="button" data-preset="rivals">Show me</button></li>
+            <li><p><strong class="lead">Lines too faint to follow.</strong> Dim the lamps to 8% and keep two lines. The pier is still there, but nothing pulls. The eye drifts over the&nbsp;mist.</p><button class="fx-try" type="button" data-preset="faint">Show me</button></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section" id="how">
+      <h2 class="fx-h">What’s going on</h2>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+          <p>A&nbsp;line in a&nbsp;picture is a&nbsp;path. The photographer’s idea is that your eye lands somewhere on it and runs along it to the end. Photography guides put it as a&nbsp;rule: leading lines should point to the main subject, and the subject goes where they point or&nbsp;meet.</p>
+          <p>That’s the whole idea. The rest of this page is about where lines in depth actually point, which is not always where you&nbsp;think.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Pinhole projection</h3>
+          <p>Put the camera at the origin, looking down the <span class="tex">Z</span> axis. A&nbsp;point at <span class="tex">(X, Y, Z)</span> lands on the image where a&nbsp;straight ray through the pinhole hits it. Similar triangles give the&nbsp;position.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">x = f\,\frac{X}{Z},\qquad y = f\,\frac{Y}{Z}</div><p><span class="tex">f</span> is the focal length in pixels. Double the distance and the point moves halfway to the centre.</p></div>
+            <div class="fx-eq"><div class="tex-d">p_x = c_x + x,\qquad p_y = c_y - y</div><p>OpenCV writes the same model with <span class="tex">(c_x, c_y)</span>, the principal point, usually the image centre. Here <span class="tex">p_y</span> grows downwards, like screen pixels.</p></div>
+          </div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Why parallel lines meet</h3>
+          <p>Take a&nbsp;line that starts at <span class="tex">P_0</span> and runs in direction <span class="tex">d</span>. Walk along it and watch where it lands on the&nbsp;image.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">x(t) = f\,\frac{X_0 + t\,d_x}{Z_0 + t\,d_z}</div><p>Far along the line, <span class="tex">t</span> is huge and the starting point stops mattering.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">v = \lim_{t\to\infty}\big(x(t), y(t)\big) = f\left(\frac{d_x}{d_z},\ \frac{d_y}{d_z}\right)</div><p>Only the direction is left. Every line with direction <span class="tex">d</span> ends at this one point, the <strong>vanishing point</strong>.</p></div>
+          </div>
+          <p>So a&nbsp;rail, a&nbsp;row of lamps and the edge of the deck all meet at the same spot, because they all run the same way. Two corollaries. Lines with <span class="tex">d_z = 0</span>, parallel to the picture, never meet. The plank gaps across the deck stay parallel. And level lines have <span class="tex">d_y = 0</span>, so they all meet on <span class="tex">y = 0</span>, the&nbsp;horizon.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Aim, and how hard lines converge</h3>
+          <p>A&nbsp;level pier turned <span class="tex">\theta</span> to the right has <span class="tex">d = (\sin\theta, 0, \cos\theta)</span>. A&nbsp;subject seen <span class="tex">\varphi</span> to the right sits at <span class="tex">f\tan\varphi</span>.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">\Delta = f\,(\tan\theta - \tan\varphi)</div><p>The gap between where the lines meet and the subject. Leading lines want <span class="tex">\Delta \approx 0</span>. Once <span class="tex">|f\tan\theta| &gt; W/2</span> they meet outside the frame.</p></div>
+            <div class="fx-eq"><div class="tex-d">Z_{\rm near} = \frac{f\,h}{H - c_y}</div><p>The nearest bit of deck you can see, at the bottom edge, for eye height <span class="tex">h</span> and frame height <span class="tex">H</span>.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">\rho = \frac{Z_{\rm end}}{Z_{\rm near}} = \frac{Z_{\rm end}\,(H - c_y)}{f\,h}</div><p>How many times narrower the pier is at its end than at the bottom of the frame. Halve <span class="tex">f</span> and the pier squeezes twice as hard. That’s why wide lenses make lines rush in.</p></div>
+          </div>
+          <p>A&nbsp;line’s angle on the image doesn’t depend on <span class="tex">f</span> at all. A&nbsp;longer lens only crops in on the far end, where the lines look nearly&nbsp;parallel.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Lines lead, the subject holds</h3>
+          <p>Where the lines meet is a&nbsp;point the eye is sent to, not one it’s sure to stay on. In&nbsp;a&nbsp;small eye-tracking pilot, 15 art-history students looked at old perspective paintings. Vanishing points that sat on neither a&nbsp;visible feature nor the centre line drew almost no fixations. Figures standing near the vanishing point often took the looks&nbsp;instead.</p>
+          <p>It’s a&nbsp;pilot with no statistics, so read it as a&nbsp;hint. The practical version is the third good tip: put something worth looking at where the lines&nbsp;end. A&nbsp;darker edge, as in the <a href="vignette.html">vignette, fx&nbsp;11</a>, helps keep the eye from wandering back&nbsp;out.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p>Everything is drawn on a&nbsp;2D canvas from a&nbsp;small 3D scene: the eye 1.5&nbsp;m above a&nbsp;deck that stands 0.9&nbsp;m out of the water, the lantern 28&nbsp;m away. Nothing is a&nbsp;picture.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">f = \frac{\knob{focal}{f_{\rm mm}}}{36}\,W,\qquad c_y = \frac{\knob{horizon}{y_h}}{100}\,H</div><p>Focal length as on a&nbsp;full-frame camera, 36&nbsp;mm wide. The horizon knob shifts the principal point, like a&nbsp;shift lens, so verticals stay vertical.</p></div>
+            <div class="fx-eq"><div class="tex-d">P(s) = s\,F(\theta) + \frac{\knob{bend}{b}}{9}\,s\,g(u)\,R(\theta),\quad \theta = \knob{aim}{\theta}</div><p>The pier’s centre line. <span class="tex">F</span> points along it, <span class="tex">R</span> to its right, and <span class="tex">s</span> is the distance along it.</p></div>
+            <div class="fx-eq"><div class="tex-d">g(u) = w^2\,(5.34 - 6.68\,w),\quad w = 1-u</div><p>The bend. <span class="tex">u</span> runs 0 to 1 from you to the lantern. The sideways part grows with <span class="tex">s</span>, so it acts as an&nbsp;angle seen from the camera: it starts to your left, swings right, then turns straight in, so the far end still has a&nbsp;vanishing point.</p></div>
+            <div class="fx-eq"><div class="tex-d">p_x = c_x + f\,\frac{X'}{Z'},\qquad p_y = c_y - f\,\frac{Y'}{Z'}</div><p>Primes are camera coordinates after a&nbsp;slow sway of the head: a&nbsp;few centimetres and a&nbsp;fraction of a&nbsp;degree. Anything closer than 0.15&nbsp;m is clipped.</p></div>
+            <div class="fx-eq"><div class="tex-d">I = \tfrac{\knob{strength}{k}}{100}\,e^{-Z/110}</div><p>Brightness of every lamp, rail and bulb, faded with distance by the mist. The first <span class="tex">\knob{lines}{n}</span> of eight light lines are drawn: rails, deck edges, cables, then inset lights.</p></div>
+            <div class="fx-eq"><div class="tex-d">L(t) = \tfrac{\knob{light}{L}}{100}\,(1 + 0.05\,n(t))</div><p>The lantern, with a&nbsp;slow flicker <span class="tex">n(t)</span>. <span class="tex">\knob{rivals}{m}</span> more line sets fade in with their own directions: −30°, +26° and a&nbsp;bridge at +62°.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">s_i = L_{\rm pier}\,\operatorname{frac}\!\left(t/T + i/2 + 0.37\,j\right),\qquad G = e^{-a/500} - e^{-a/25}</div><p>The eye path is an&nbsp;illustration, not a&nbsp;gaze model. Two sparks ride each line <span class="tex">j</span> at constant speed, <span class="tex">T = 3.6</span>&nbsp;s per trip. When one reaches the end it feeds a&nbsp;glow <span class="tex">G</span> there, <span class="tex">a</span> milliseconds after arriving: fast attack, slow&nbsp;fade.</p></div>
+          </div>
+          <p>Constant speed in depth means the sparks rush past you and crawl near the end, the same <span class="tex">1/Z</span> that squeezes the lines. The text in the corner reports <span class="tex">\Delta</span> as a&nbsp;share of the frame&nbsp;width.</p>
+          <dl class="fx-where">
+            <div><dt class="tex">s</dt><dd>Distance along the pier, from 1.5&nbsp;m behind you to the lantern’s platform.</dd></div>
+            <div><dt class="tex">u</dt><dd>The same distance as a&nbsp;share of the pier, 0 to 1.</dd></div>
+            <div><dt class="tex">Z</dt><dd>Depth in front of the camera, in metres.</dd></div>
+            <div><dt>Knobs</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="aim">θ aim</button><button class="fx-var" type="button" data-knob="focal">f focal length</button><button class="fx-var" type="button" data-knob="horizon">y horizon</button><button class="fx-var" type="button" data-knob="strength">k line strength</button><button class="fx-var" type="button" data-knob="lines">n lines</button><button class="fx-var" type="button" data-knob="bend">b bend</button><button class="fx-var" type="button" data-knob="rivals">m rival sets</button><button class="fx-var" type="button" data-knob="light">L lantern</button></dd></div>
+          </dl>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fx-section" id="sources">
+      <h2 class="fx-h">Sources</h2>
+      <ol class="fx-refs">
+        <li><a href="https://www.adobe.com/creativecloud/photography/discover/leading-lines-photography.html" target="_blank" rel="noopener">Leading lines photography</a><span class="fx-src-host">adobe.com</span><p>Lines should point to the main subject, place it where they point or converge, and the photographer Lukas Kosslow on curves carrying the eye through the whole image.</p></li>
+        <li><a href="https://www.digitalcameraworld.com/au/photography/composition/i-think-leading-lines-photography-is-easy-to-understand-and-easy-to-implement-heres-how-to-upgrade-your-compositions-fast" target="_blank" rel="noopener">Leading lines are easy to understand and easy to implement</a><span class="fx-src-host">digitalcameraworld.com</span><p>Lines that lead off the frame guide the viewer away, converging lines don’t necessarily lead to the subject, and more obvious lines work better.</p></li>
+        <li><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8524395/" target="_blank" rel="noopener">Crucq, Viewing patterns and perspectival paintings</a><span class="fx-src-host">Journal of Eye Movement Research, 2021</span><p>The eye-tracking pilot: empty off-centre vanishing points drew few fixations, figures near them drew many.</p></li>
+        <li><a href="https://en.wikipedia.org/wiki/Vanishing_point" target="_blank" rel="noopener">Vanishing point</a><span class="fx-src-host">en.wikipedia.org</span><p>Parallel lines meet at one point set by their direction, lines parallel to the picture don’t, and the horizon is where level lines meet.</p></li>
+        <li><a href="https://docs.opencv.org/3.0-beta/modules/calib3d/doc/camera_calibration_and_3d_reconstruction.html" target="_blank" rel="noopener">Camera calibration and 3D reconstruction</a><span class="fx-src-host">OpenCV docs</span><p>The pinhole model: divide by depth, scale by the focal length in pixels, add the principal point.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    Reference: the leading-lines and vanishing-point sources listed on the page; no motion reference, the motion is ambient.
+    Anticipation: absent on purpose, nothing strikes or launches. The scene is a still photograph that breathes.
+    Attack and recovery: present, each spark arriving at the end of a line flares in 25 ms and fades over half a second.
+    Z axis: present, it is the subject. Every lamp, rail and spark is projected from 3D, so things shrink, slow and dim with depth.
+    Material change: present, lamps throw pools onto the deck and the water, mist picks up their warmth, the figure is rim-lit by the lantern.
+    Secondary motion: present, mist drifts, the lantern flickers, the water glints, the head sways a few centimetres.
+    Falloff: present, light pools fall off from each lamp and everything fades into the mist with distance.
+    Size: n/a, no force acts on anything.
+    Alive: present, flicker, mist and glints come from summed sines every frame, never a moving image.
+    Impact: absent on purpose, a composition has no impact; the arrival glow is the only accent.
+  --> */
+  (() => {
+    const KNOBS = [
+      { id: 'aim', sym: 'θ', label: 'Aim', min: -45, max: 45, step: 1, value: 0, unit: '°',
+        does: 'Which way the pier points, relative to the lantern.', cause: 'At 0° the pier runs straight at the lantern. Turn it and its lines meet somewhere else.' },
+      { id: 'focal', sym: 'f', label: 'Focal length', min: 14, max: 85, step: 1, value: 24, unit: ' mm',
+        does: 'How wide the lens is, full-frame equivalent.', cause: 'Wide lenses see the deck right at your feet, so the lines squeeze from the corners to a point.' },
+      { id: 'horizon', sym: 'y', label: 'Horizon', min: 20, max: 70, step: 1, value: 42, unit: ' %',
+        does: 'How far down the frame the horizon sits.', cause: 'Lower it for more sky, raise it to show more of the deck.' },
+      { id: 'strength', sym: 'k', label: 'Line strength', min: 0, max: 100, step: 1, value: 70, unit: ' %',
+        does: 'How bright the lamps, rails and bulbs are.', cause: 'A line the eye can’t pick out of the dark can’t lead it anywhere.' },
+      { id: 'lines', sym: 'n', label: 'Lines', min: 1, max: 8, step: 1, value: 4, unit: '',
+        does: 'How many lines of light run along the pier.', cause: 'Rails, deck edges, cables and inset lights. More lines, same point.' },
+      { id: 'bend', sym: 'b', label: 'Bend', min: 0, max: 12, step: 0.5, value: 0, unit: ' m',
+        does: 'How far the pier snakes sideways.', cause: 'A curve takes the eye on a longer route to the same end.' },
+      { id: 'rivals', sym: 'm', label: 'Rival line sets', min: 0, max: 3, step: 1, value: 0, unit: '',
+        does: 'Other lit structures heading other ways.', cause: 'Each set of parallel lines has its own vanishing point, and pulls toward it.' },
+      { id: 'light', sym: 'L', label: 'Lantern', min: 0, max: 100, step: 1, value: 65, unit: ' %',
+        does: 'How bright the lantern is.', cause: 'The brightest spot pulls the eye on its own. Agreeing with the lines doubles up.' },
+    ];
+    const P = {};
+    const root = document.documentElement;
+    const embed = root.classList.contains('fx-embed');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const byId = id => document.getElementById(id);
+    const demo = byId('demo'), canvas = byId('scene'), ctx = canvas.getContext('2d');
+    const showing = byId('showing'), knobsEl = byId('knobs'), hud = byId('hud'), hudA = byId('hud-a');
+    const playBtn = byId('play'), pathBtn = byId('path');
+    let playing = !reduced.matches, eyePath = true, preset = null, onScreen = true;
+
+    for (const k of KNOBS) {
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.dataset.knob = k.id;
+      row.innerHTML = `<span>${k.label} <i class="fx-sym">${k.sym}</i></span><output></output><input aria-label="${k.label}" type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}"><small class="fx-knob-why"><b>${k.does}</b> ${k.cause}</small>`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      k.show = () => {
+        P[k.id] = +input.value;
+        out.textContent = P[k.id] + k.unit;
+        input.setAttribute('aria-valuetext', out.textContent);
+      };
+      input.addEventListener('input', () => { clearPreset(); k.show(); kick(); });
+      k.input = input; k.out = out;
+      knobsEl.append(row);
+    }
+    const K = Object.fromEntries(KNOBS.map(k => [k.id, k]));
+    KNOBS.forEach(k => k.show());
+    const setKnob = (id, v) => {
+      const k = K[id];
+      v = Math.max(k.min, Math.min(k.max, Math.round(v / k.step) * k.step));
+      k.input.value = v; k.show();
+    };
+
+    // Each preset starts from `from` (on top of the defaults) and, once the demo is
+    // in view and still, glides to `to`. The glide is the point being made.
+    const PRESETS = {
+      aim:      { good: true,  label: 'Pier aimed at the lantern', from: { aim: 18, lines: 6 }, to: { aim: 0 } },
+      vp:       { good: true,  label: 'Every line meets at the lantern', from: { focal: 40, lines: 4 }, to: { focal: 16, lines: 8 } },
+      contrast: { good: true,  label: 'Lines and the brightest light agree', from: { light: 8, strength: 60 }, to: { light: 100 } },
+      curve:    { good: true,  label: 'Curve in from the bottom right', from: { horizon: 36 }, to: { bend: 6 } },
+      out:      { good: false, label: 'Pier turned 44°, out of the frame', from: {}, to: { aim: 44 } },
+      side:     { good: false, label: 'Lines meet a fifth of the frame from the lantern', from: {}, to: { aim: -15 } },
+      rivals:   { good: false, label: 'Three more line sets', from: {}, to: { rivals: 3 } },
+      faint:    { good: false, label: 'Lines at 8% strength', from: {}, to: { strength: 8, lines: 2 } },
+    };
+
+    // ---------------------------------------------------------------- scene constants
+    const D2R = Math.PI / 180, TAU = Math.PI * 2;
+    const DECK = 0.9, EYE = 1.5, CAMY = DECK + EYE, HALF = 2, NEAR = 0.15;
+    const SUBJ_D = 28, SUBJ_YAW = 0, PIER_S0 = -1.5, PIER_LEN = SUBJ_D - 1.35;
+    const FOG = d => Math.exp(-d / 110);
+    const SUBJ = { x: Math.sin(SUBJ_YAW) * SUBJ_D, z: Math.cos(SUBJ_YAW) * SUBJ_D };
+    // Lines of light along a pier: side (-1 left, 1 right), height above the deck, kind.
+    const STRANDS = [
+      { a: -1, h: 1.05, kind: 'rail' }, { a: 1, h: 1.05, kind: 'rail' },
+      { a: -1, h: 0.04, kind: 'edge' }, { a: 1, h: 0.04, kind: 'edge' },
+      { a: -1, h: 3.05, kind: 'cable' }, { a: 1, h: 3.05, kind: 'cable' },
+      { a: -0.42, h: 0.01, kind: 'inset' }, { a: 0.42, h: 0.01, kind: 'inset' },
+    ];
+    const WARM = [255, 204, 148], LANTERN = [255, 136, 46], COOL = [150, 196, 255], SPARK = [255, 232, 196];
+    const main = { ox: 0, oz: 0, y0: DECK, half: HALF, s0: PIER_S0, len: PIER_LEN, yaw: 0, bend: 0, col: WARM, spark: SPARK, posts: 4.5, presence: 1, rails: true, strands: [] };
+    const RIVALS = [
+      { ox: -5.5, oz: 3, y0: 0.7, half: 1.4, s0: 0, len: 90, yaw: -30 * D2R, bend: 0, col: COOL, spark: [200, 224, 255], posts: 6, presence: 0, strands: STRANDS.slice(0, 4) },
+      { ox: 5.5, oz: 5, y0: 0.7, half: 1.4, s0: 0, len: 90, yaw: 26 * D2R, bend: 0, col: COOL, spark: [200, 224, 255], posts: 6, presence: 0, strands: STRANDS.slice(0, 4) },
+      { ox: -46, oz: 38, y0: 7, half: 2.2, s0: 0, len: 140, yaw: 62 * D2R, bend: 0, col: [255, 214, 170], spark: [255, 236, 210], posts: 9, presence: 0, strands: STRANDS.slice(0, 4), bridge: true },
+    ];
+
+    // Deterministic noise so the embed loop repeats exactly.
+    let seed = 11;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    // A sine that repeats every 6 s in embed mode (whole cycles), and on its own period on the page.
+    const wave = (t, period, cycles, ph = 0) => Math.sin(TAU * t / (embed ? 6000 / cycles : period) + ph);
+    const STARS = Array.from({ length: 110 }, (_, i) => ({ x: rnd(), y: rnd(), r: .35 + rnd() * .75, a: .15 + rnd() * .5, p: 2600 + rnd() * 4000, c: 1 + (i % 3), ph: rnd() * TAU }));
+    const MIST = Array.from({ length: 16 }, () => ({ x: -55 + rnd() * 110, z: 10 + rnd() * 110, r: 7 + rnd() * 14, p: 17000 + rnd() * 9000, ph: rnd() * TAU }));
+    const GLINTS = Array.from({ length: 70 }, (_, i) => ({ x: -1 + rnd() * 2, z: 14 + Math.pow(rnd(), 1.6) * 260, w: .5 + rnd(), p: 1400 + rnd() * 1800, c: 2 + (i % 4), ph: rnd() * TAU }));
+
+    // ---------------------------------------------------------------- sprites
+    const sprites = new Map();
+    function sprite(rgb, hot = 0) {
+      const key = rgb.join(',') + hot;
+      if (sprites.has(key)) return sprites.get(key);
+      const c = document.createElement('canvas'); c.width = c.height = 64;
+      const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      const [r, gg, b] = rgb;
+      if (hot) gr.addColorStop(0, 'rgba(255,255,255,1)');
+      gr.addColorStop(hot ? .12 : 0, `rgba(${r},${gg},${b},1)`);
+      gr.addColorStop(.35, `rgba(${r},${gg},${b},.42)`);
+      gr.addColorStop(.7, `rgba(${r},${gg},${b},.1)`);
+      gr.addColorStop(1, `rgba(${r},${gg},${b},0)`);
+      g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+      sprites.set(key, c);
+      return c;
+    }
+    function blob(spr, x, y, rx, ry, a) {
+      if (a <= .003 || rx < .2) return;
+      ctx.globalAlpha = Math.min(1, a);
+      ctx.drawImage(spr, x - rx, y - ry, rx * 2, ry * 2);
+    }
+
+    // ---------------------------------------------------------------- camera
+    let W = 0, H = 0, DPR = 1, F = 1, CX = 0, CY = 0;
+    const cam = { x: 0, y: CAMY, z: 0, cy: 1, sy: 0, cp: 1, sp: 0, yaw: 0 };
+    function toCam(X, Y, Z) {
+      const x = X - cam.x, y = Y - cam.y, z = Z - cam.z;
+      const xr = cam.cy * x - cam.sy * z, zr = cam.sy * x + cam.cy * z;
+      return [xr, cam.cp * y - cam.sp * zr, cam.sp * y + cam.cp * zr];
+    }
+    const scr = c => [CX + F * c[0] / c[2], CY - F * c[1] / c[2]];
+    function clipSeg(a, b) {
+      if (a[2] < NEAR && b[2] < NEAR) return null;
+      if (a[2] >= NEAR && b[2] >= NEAR) return [a, b];
+      const t = (NEAR - a[2]) / (b[2] - a[2]);
+      const m = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, NEAR];
+      return a[2] < NEAR ? [m, b] : [a, m];
+    }
+    function clipPoly(ps) {
+      const out = [];
+      for (let i = 0; i < ps.length; i++) {
+        const a = ps[i], b = ps[(i + 1) % ps.length], ain = a[2] >= NEAR, bin = b[2] >= NEAR;
+        if (ain) out.push(a);
+        if (ain !== bin) { const t = (NEAR - a[2]) / (b[2] - a[2]); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, NEAR]); }
+      }
+      return out;
+    }
+
+    // ---------------------------------------------------------------- paths
+    // Centre line of a pier: straight along its yaw, plus a sideways swing. The
+    // swing is a share of the distance, so it reads as an angle from the camera:
+    // it enters bottom left, crosses to the right and arrives straight (w = 0).
+    function centre(set, s) {
+      const u = (s - set.s0) / (set.len - set.s0), w = 1 - u;
+      const lat = set.bend / 9 * Math.max(s, .5) * w * w * (5.34 - 6.68 * w);
+      const Fx = Math.sin(set.yaw), Fz = Math.cos(set.yaw);
+      return [set.ox + s * Fx + lat * Fz, set.oz + s * Fz - lat * Fx];
+    }
+    function pathAt(set, s) {
+      const [x, z] = centre(set, s);
+      if (!set.bend) return { x, z, tx: Math.sin(set.yaw), tz: Math.cos(set.yaw) };
+      const a = centre(set, s - .05), b = centre(set, s + .05);
+      let tx = b[0] - a[0], tz = b[1] - a[1];
+      const n = Math.hypot(tx, tz);
+      return { x, z, tx: tx / n, tz: tz / n };
+    }
+    function pointOn(set, s, a, h) {
+      const p = pathAt(set, s);
+      return [p.x + a * set.half * p.tz, set.y0 + h, p.z - a * set.half * p.tx];
+    }
+    function samples(set, n = 46) {
+      const out = [];
+      for (let i = 0; i <= n; i++) out.push(set.s0 + (set.len - set.s0) * Math.pow(i / n, 1.5));
+      return out;
+    }
+
+    // ---------------------------------------------------------------- draw helpers
+    const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.min(1, a))})`;
+    const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t].map(Math.round);
+    const HAZE = [22, 29, 44];
+
+    function drawPolyCam(pts, fill) {
+      const c = clipPoly(pts);
+      if (c.length < 3) return;
+      ctx.beginPath();
+      c.forEach((p, i) => { const q = scr(p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); });
+      ctx.closePath();
+      ctx.fillStyle = fill; ctx.strokeStyle = fill; ctx.lineWidth = .8;
+      ctx.fill(); ctx.stroke();
+    }
+    function lineWorld(A, B, width, style) {
+      const s = clipSeg(toCam(...A), toCam(...B));
+      if (!s) return;
+      const a = scr(s[0]), b = scr(s[1]);
+      ctx.lineWidth = width; ctx.strokeStyle = style;
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+    }
+
+    // ---------------------------------------------------------------- frame state
+    let clock = 0, view = null;
+    function aimNow() {
+      if (!embed) return P.aim;
+      // Home loop: rest on the lantern, swing 16° off, come back. Repeats every 6 s.
+      const m = (clock % 6000 + 6000) % 6000;
+      const ease = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+      return P.aim - 16 * (ease((m - 2700) / 900) - ease((m - 4500) / 1000));
+    }
+
+    function updateCamera() {
+      const t = clock;
+      F = P.focal / 36 * W;
+      CX = W / 2; CY = H * P.horizon / 100;
+      cam.x = .05 * wave(t, 9100, 1) + .02 * wave(t, 4300, 2, 1);
+      cam.y = CAMY + .025 * wave(t, 5300, 1, 2);
+      const yaw = .3 * D2R * wave(t, 11300, 1, .5) + .1 * D2R * wave(t, 3700, 2);
+      const pitch = .12 * D2R * wave(t, 7900, 1, 2.2);
+      cam.yaw = yaw;
+      cam.cy = Math.cos(yaw); cam.sy = Math.sin(yaw); cam.cp = Math.cos(pitch); cam.sp = Math.sin(pitch);
+      main.yaw = SUBJ_YAW + aimNow() * D2R;
+      main.bend = P.bend;
+      main.strands = STRANDS.slice(0, P.lines);
+    }
+
+    // Screen position of the point where a direction (dx, dz) on the ground vanishes.
+    function vanish(dx, dz) {
+      const c = toCam(cam.x + dx * 1e5, cam.y, cam.z + dz * 1e5);
+      return c[2] > 0 ? scr(c) : null;
+    }
+
+    function drawSky() {
+      const hz = CY;
+      let g = ctx.createLinearGradient(0, 0, 0, hz);
+      g.addColorStop(0, '#04050a'); g.addColorStop(.7, '#0a0e19'); g.addColorStop(1, '#161d2d');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, hz + 1);
+      g = ctx.createLinearGradient(0, hz, 0, H);
+      g.addColorStop(0, '#111725'); g.addColorStop(.25, '#080b13'); g.addColorStop(1, '#030407');
+      ctx.fillStyle = g; ctx.fillRect(0, hz, W, H - hz);
+      // horizon haze
+      ctx.globalCompositeOperation = 'lighter';
+      g = ctx.createLinearGradient(0, hz - H * .09, 0, hz + H * .05);
+      g.addColorStop(0, 'rgba(40,52,78,0)'); g.addColorStop(.62, 'rgba(46,58,86,.38)'); g.addColorStop(1, 'rgba(40,52,78,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, hz - H * .09, W, H * .14);
+      // stars, fewer near the haze
+      for (const s of STARS) {
+        const y = s.y * hz * .9;
+        const a = s.a * (.75 + .25 * wave(clock, s.p, s.c, s.ph)) * Math.min(1, (hz - y) / (H * .12));
+        if (a <= .01) continue;
+        ctx.fillStyle = `rgba(210,220,255,${a})`;
+        ctx.fillRect(s.x * W, y, s.r * 1.4, s.r * 1.4);
+      }
+      // glints on the water: the haze, reflected in ripples
+      const spr = sprite([120, 140, 180]);
+      for (const g2 of GLINTS) {
+        const z = g2.z, X = g2.x * z * .9 + 3 * wave(clock, g2.p * 3, 1, g2.ph);
+        const c = toCam(X, 0, z);
+        if (c[2] < 1) continue;
+        const p = scr(c), w = F * g2.w * 1.4 / c[2] + 1.5;
+        const a = .1 * (.5 + .5 * wave(clock, g2.p, g2.c, g2.ph)) * Math.min(1, 60 / z + .2);
+        blob(spr, p[0], p[1], w, Math.max(.5, w * .08), a);
+      }
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+    }
+
+    function drawMist(near) {
+      ctx.globalCompositeOperation = 'lighter';
+      const cool = sprite([90, 110, 150]), warm = sprite([255, 170, 110]);
+      const k = P.strength / 100;
+      const Fx = Math.sin(main.yaw), Fz = Math.cos(main.yaw);
+      for (const m of MIST) {
+        if ((m.z < 26) !== near) continue;
+        const X = m.x + 2.5 * wave(clock, m.p, 1, m.ph);
+        const c = toCam(X, .9, m.z);
+        if (c[2] < 2) continue;
+        const p = scr(c), rx = F * m.r / c[2], ry = rx * .26;
+        const breathe = .8 + .2 * wave(clock, m.p * .6, 2, m.ph * 2);
+        blob(cool, p[0], p[1], rx, ry, .07 * breathe * (.5 + .5 * FOG(m.z * .5)));
+        // warmed by the pier lamps when it sits beside them
+        const along = X * Fx + m.z * Fz, side = Math.abs(X * Fz - m.z * Fx);
+        const near2 = along > 0 && along < main.len + 6 ? Math.exp(-side * side / 90) : 0;
+        blob(warm, p[0], p[1], rx * .9, ry * .9, .09 * k * near2 * breathe);
+      }
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+    }
+
+    // Decks and the lantern's platform, sorted far to near.
+    function collectDecks(set, out) {
+      const ss = samples(set, 40), deckCol = [24, 21, 25], faceCol = [11, 10, 13];
+      for (let i = 0; i < ss.length - 1; i++) {
+        const a = ss[i], b = ss[i + 1];
+        const L0 = pointOn(set, a, -1, 0), R0 = pointOn(set, a, 1, 0), L1 = pointOn(set, b, -1, 0), R1 = pointOn(set, b, 1, 0);
+        const z = (L0[2] + R1[2]) / 2 - cam.z;
+        const fog = 1 - FOG(Math.max(0, z)) * (set.presence);
+        const cs = [L0, R0, R1, L1].map(p => toCam(...p));
+        const down = p => [p[0], p[1] - .32, p[2]];
+        out.push({ z, draw: () => {
+          // side boards, then the deck on top
+          drawPolyCam([L0, L1, down(L1), down(L0)].map(p => toCam(...p)), rgba(mix(faceCol, HAZE, fog), 1));
+          drawPolyCam([R0, R1, down(R1), down(R0)].map(p => toCam(...p)), rgba(mix(faceCol, HAZE, fog), 1));
+          drawPolyCam(cs, rgba(mix(deckCol, HAZE, fog), 1));
+          // plank gaps run across the deck: parallel to the picture, they never meet
+          if (z < 22 && set === main) {
+            const A = toCam(...pointOn(set, b, -1, .001)), B = toCam(...pointOn(set, b, 1, .001));
+            const s = clipSeg(A, B);
+            if (s) { const p = scr(s[0]), q = scr(s[1]); ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = Math.max(.5, F * .012 / Math.max(1, z)); ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); }
+          }
+        } });
+      }
+    }
+    function collectPlatform(out) {
+      const s = 1.35, y = DECK, fx = Math.sin(SUBJ_YAW), fz = Math.cos(SUBJ_YAW);
+      const C = (a, b) => [SUBJ.x + a * fz + b * fx, y, SUBJ.z - a * fx + b * fz];
+      const pts = [C(-s, -s), C(s, -s), C(s, s), C(-s, s)];
+      const z = SUBJ.z - cam.z;
+      out.push({ z: z + 1, draw: () => {
+        const fog = 1 - FOG(z);
+        const down = p => [p[0], p[1] - .35, p[2]];
+        drawPolyCam([pts[0], pts[1], down(pts[1]), down(pts[0])].map(p => toCam(...p)), rgba(mix([11, 10, 13], HAZE, fog), 1));
+        drawPolyCam(pts.map(p => toCam(...p)), rgba(mix([26, 22, 26], HAZE, fog), 1));
+      } });
+    }
+
+    function postSs(set) {
+      const out = [];
+      for (let s = Math.max(set.s0, 2.5); s <= set.len - .5; s += set.posts) out.push(s);
+      return out;
+    }
+    function postsOf(set) {
+      return postSs(set).flatMap(s => [-1.04, 1.04].map(a => pointOn(set, s, a, 0)));
+    }
+
+    function drawPiles(set) {
+      const col = rgba(mix([8, 8, 11], HAZE, .3), set.presence);
+      for (let s = Math.max(set.s0, 2.5); s <= set.len; s += set.posts) {
+        for (const a of set.bridge ? [0] : [-1.04, 1.04]) {
+          const p = pointOn(set, s, a, 0), z = p[2] - cam.z;
+          if (z < 1) continue;
+          lineWorld([p[0], 0, p[2]], [p[0], p[1] - .1, p[2]], Math.max(.5, F * (set.bridge ? .6 : .14) / z), rgba(mix([8, 8, 11], HAZE, 1 - FOG(z)), set.presence));
+        }
+      }
+    }
+
+    function drawPostsAndLamps(set, k) {
+      if (set.bridge) return;
+      const lampH = 3.25, posts = postsOf(set), pathS = postSs(set);
+      // balusters under each lit rail
+      if (set.rails) for (const st of set.strands) {
+        if (st.kind !== 'rail') continue;
+        for (let s = Math.max(set.s0, .8); s < set.len; s += 1.5) {
+          const p = pointOn(set, s, st.a * 1.0, 0), z = p[2] - cam.z;
+          if (z < .5 || z > 34) continue;
+          lineWorld(p, [p[0], p[1] + st.h, p[2]], Math.max(.5, F * .045 / z), rgba(mix([12, 10, 12], HAZE, 1 - FOG(z)), set.presence));
+        }
+      }
+      // dark posts
+      for (const p of posts) {
+        const z = p[2] - cam.z;
+        if (z < 1.2) continue;
+        lineWorld(p, [p[0], p[1] + lampH, p[2]], Math.max(.6, Math.min(9, F * .09 / z)), rgba(mix([10, 9, 12], HAZE, 1 - FOG(z)), set.presence));
+      }
+      ctx.globalCompositeOperation = 'lighter';
+      const glow = sprite(set.col), hot = sprite(set.col, 1), pool = sprite(set.col);
+      posts.forEach((p, i) => {
+        const z = p[2] - cam.z;
+        if (z < .6) return;
+        const c = toCam(p[0], p[1] + lampH, p[2]);
+        if (c[2] < NEAR) return;
+        const q = scr(c), fog = FOG(c[2]);
+        const I = k * fog * set.presence * (1 + .05 * wave(clock, 5200 + i * 370, 1 + (i % 2), i * 1.7));
+        blob(glow, q[0], q[1], Math.min(W * .3, F * 1.5 / c[2] + 4), Math.min(W * .3, F * 1.5 / c[2] + 4), .22 * I);
+        blob(hot, q[0], q[1], F * .32 / c[2] + 2, F * .32 / c[2] + 2, 1.1 * I);
+        // pool of light on the boards and water under the lamp
+        const g = toCam(...pointOn(set, pathS[i >> 1], (i & 1 ? 1 : -1) * .55, 0));
+        if (g[2] > .5) {
+          const gp = scr(g), r = 2.6, rx = F * r / g[2], ry = F * (cam.y - p[1]) * r / (g[2] * g[2]);
+          blob(pool, gp[0], gp[1], rx, Math.max(.6, ry), .48 * I);
+        }
+      });
+      ctx.globalCompositeOperation = 'source-over';
+    }
+
+    function drawStrands(set, k) {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
+      const ss = samples(set, 46), bulb = sprite(set.col, 1), I0 = k * set.presence;
+      for (const st of set.strands) {
+        const pts = ss.map(s => toCam(...pointOn(set, s, st.a, st.h)));
+        const line = st.kind === 'rail' ? 1 : st.kind === 'inset' ? .12 : st.kind === 'edge' ? .45 : .5;
+        const thick = st.kind === 'rail' ? .05 : .025;
+        // Stroke in runs of similar width, so the additive glow never doubles up at joints.
+        for (let pass = 0; pass < 2; pass++) {
+          let run = null;
+          const flush = () => { if (run) { ctx.lineWidth = run.w; ctx.strokeStyle = run.c; ctx.stroke(); run = null; } };
+          for (let i = 0; i < pts.length - 1; i++) {
+            const s = clipSeg(pts[i], pts[i + 1]);
+            if (!s) { flush(); continue; }
+            const z = (s[0][2] + s[1][2]) / 2, a = scr(s[0]), b = scr(s[1]);
+            const I = I0 * FOG(z) * line;
+            const w0 = Math.max(.5, Math.min(5, F * thick / z)), w = pass ? w0 : w0 * 5 + 2;
+            if (run && Math.abs(w - run.w) / run.w > .2) { flush(); }
+            if (!run) {
+              run = { w, c: rgba(pass ? mix(set.col, [255, 255, 255], .35) : set.col, pass ? .75 * I : .09 * I) };
+              ctx.beginPath(); ctx.moveTo(a[0], a[1]);
+            }
+            ctx.lineTo(b[0], b[1]);
+          }
+          flush();
+        }
+        if (st.kind === 'rail') continue;
+        const gap = st.kind === 'cable' ? 2.25 : 2;
+        for (let s = Math.max(set.s0, .5); s < set.len; s += gap) {
+          const c = toCam(...pointOn(set, s, st.a, st.h));
+          if (c[2] < .4) continue;
+          const p = scr(c), r = Math.max(1.3, Math.min(26, F * .22 / c[2]));
+          blob(bulb, p[0], p[1], r, r, .9 * I0 * FOG(c[2]));
+        }
+      }
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+    }
+
+    // The figure with the lantern.
+    function drawFigure(L) {
+      const foot = toCam(SUBJ.x, DECK, SUBJ.z);
+      if (foot[2] < 1) return null;
+      const [fx, fy] = scr(foot), s = F / foot[2], fog = 1 - FOG(foot[2]);
+      const sway = .015 * wave(clock, 4100, 1, .3), swing = .02 * wave(clock, 3100, 2, 1.1);
+      const P2 = (x, y) => [fx + x * s, fy - y * s];
+      const body = rgba(mix([6, 6, 9], HAZE, fog * .55), 1);
+      ctx.fillStyle = body;
+      // coat: narrow at the neck, shoulders, a long hem that sways a little
+      ctx.beginPath();
+      ctx.moveTo(...P2(-.26 + sway, 0));
+      ctx.quadraticCurveTo(...P2(-.24, .75), ...P2(-.2, 1.38));
+      ctx.quadraticCurveTo(...P2(-.17, 1.48), ...P2(-.06, 1.5));
+      ctx.lineTo(...P2(.06, 1.5));
+      ctx.quadraticCurveTo(...P2(.17, 1.48), ...P2(.2, 1.38));
+      ctx.quadraticCurveTo(...P2(.24, .75), ...P2(.27 + sway, 0));
+      ctx.closePath(); ctx.fill();
+      // head
+      ctx.beginPath(); ctx.arc(...P2(0, 1.63), .11 * s, 0, TAU); ctx.fill();
+      // arm held out, lantern hanging from the hand
+      ctx.strokeStyle = body; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1, .09 * s);
+      ctx.beginPath(); ctx.moveTo(...P2(.15, 1.38)); ctx.lineTo(...P2(.38, 1.0)); ctx.stroke();
+      ctx.lineWidth = Math.max(.5, .015 * s);
+      ctx.beginPath(); ctx.moveTo(...P2(.39, .98)); ctx.lineTo(...P2(.39 + swing, .9)); ctx.stroke();
+      const lan = P2(.39 + swing * 1.4, .8);
+      ctx.fillStyle = 'rgba(8,7,9,1)';
+      ctx.fillRect(lan[0] - .06 * s, lan[1] - .09 * s, .12 * s, .18 * s);
+      ctx.globalCompositeOperation = 'lighter';
+      // rim light down the lantern side of the figure
+      if (L > .01) {
+        ctx.strokeStyle = rgba(LANTERN, .7 * L);
+        ctx.lineWidth = Math.max(.6, s * .03);
+        ctx.beginPath();
+        ctx.arc(...P2(0, 1.63), .1 * s, -1.2, .5);
+        ctx.moveTo(...P2(.21, 1.3)); ctx.quadraticCurveTo(...P2(.24, .75), ...P2(.27 + sway, .02));
+        ctx.stroke();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      return { x: lan[0], y: lan[1], s, fx, fy };
+    }
+
+    function drawLantern(f, L, boost) {
+      if (!f) return;
+      ctx.globalCompositeOperation = 'lighter';
+      const s = f.s, I = Math.min(1.6, L + boost);
+      const halo = sprite(LANTERN), hot = sprite(LANTERN, 1);
+      // pool on the platform, then the mist it lights, then the lamp itself
+      blob(halo, f.fx + .3 * s, f.fy, s * (1.5 + 3 * I), s * (1.5 + 3 * I) * .18, .7 * I);
+      blob(halo, f.x, f.y + .5 * s, s * (5 + 9 * I), s * (5 + 9 * I) * .24, .28 * I);
+      blob(halo, f.x, f.y, Math.min(W * .5, s * (3 + 11 * I)), Math.min(W * .5, s * (3 + 11 * I)), .3 * I);
+      blob(halo, f.x, f.y, s * (.9 + 1.8 * I), s * (.9 + 1.8 * I), .75 * I);
+      blob(hot, f.x, f.y, s * (.25 + .22 * I), s * (.25 + .22 * I), Math.min(1, .35 + 1.2 * I));
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+    }
+
+    // Lantern reflected in the water, where the platform doesn't hide it.
+    function drawLanternReflection(L) {
+      if (L < .01) return;
+      const top = toCam(SUBJ.x + .4, -.1, SUBJ.z + 1.6), bot = toCam(SUBJ.x + .4, -(DECK + .9) * 1.8, SUBJ.z + 1.6);
+      if (top[2] < 1) return;
+      const a = scr(top), b = scr(bot), s = F / top[2];
+      ctx.globalCompositeOperation = 'lighter';
+      const spr = sprite(LANTERN);
+      for (let i = 0; i < 9; i++) {
+        const u = i / 8, y = a[1] + (b[1] - a[1]) * u;
+        const jx = .25 * s * wave(clock, 900 + i * 70, 3 + (i % 3), i);
+        blob(spr, a[0] + jx, y, s * (.35 + .25 * wave(clock, 1300 + i * 50, 2 + (i % 2), i * 2)) + 1, Math.max(.6, s * .05), .35 * L * (1 - u));
+      }
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+    }
+
+    // ---------------------------------------------------------------- eye path
+    // An illustration of where each line leads. Two sparks per line travel its
+    // length at constant speed and feed a glow where the line ends.
+    const TRIP = embed ? 3000 : 3600;
+    function sparkTrip(set, j, i) { return ((clock / TRIP + i / 2 + .37 * j) % 1 + 1) % 1; }
+    function drawSparks(set, k) {
+      ctx.globalCompositeOperation = 'lighter';
+      const spr = sprite(set.spark, 1), span = set.len - set.s0;
+      let arrive = 0;
+      set.strands.forEach((st, j) => {
+        for (let i = 0; i < 2; i++) {
+          const u = sparkTrip(set, j, i);
+          // glow fed by the latest arrival: a = ms since it got there
+          const a = u * TRIP;
+          arrive += Math.exp(-a / 500) - Math.exp(-a / 25);
+          const fade = Math.min(1, u / .05) * Math.min(1, (1 - u) / .04);
+          for (let tail = 0; tail < 5; tail++) {
+            const s = set.s0 + span * u - tail * (.35 + .03 * span * (1 - u)) ;
+            if (s < set.s0) break;
+            const c = toCam(...pointOn(set, s, st.a, st.h));
+            if (c[2] < .5) continue;
+            const p = scr(c), r = Math.max(1.6, Math.min(22, F * .2 / c[2])) * (1 - tail * .13);
+            blob(spr, p[0], p[1], r, r, fade * (1 - tail * .2) * (.35 + .65 * k) * set.presence * FOG(c[2] * .6));
+          }
+        }
+      });
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+      return set.strands.length ? arrive / set.strands.length : 0;
+    }
+    function endGlow(set, g, k) {
+      const e = pointOn(set, set.len - .4, 0, .9), c = toCam(...e);
+      if (c[2] < 1) return null;
+      const p = scr(c), s = F / c[2];
+      ctx.globalCompositeOperation = 'lighter';
+      const spr = sprite(set.spark);
+      const I = (.25 + .75 * k) * set.presence * Math.max(0, g);
+      blob(spr, p[0], p[1], s * 4.5, s * 4.5, .55 * I);
+      blob(spr, p[0], p[1], s * 1.4, s * 1.4, .8 * I);
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+      return p;
+    }
+
+    // Dotted lines from each line's end to where it would meet the others.
+    function drawVanishing(set, col, a, near = null) {
+      const tEnd = pathAt(set, set.len);
+      const v = vanish(tEnd.tx, tEnd.tz);
+      if (!v) return null;
+      const inFrame = v[0] > 6 && v[0] < W - 6 && v[1] > 6 && v[1] < H - 6;
+      // On the lantern the sparks already say it; keep the marks out of its way.
+      if (near) { const d = Math.hypot(v[0] - near.x, v[1] - near.y) / W; a *= Math.min(1, Math.max(0, (d - .02) / .04)); }
+      if (a <= .01) return v;
+      ctx.save();
+      ctx.setLineDash([1.5, 4]);
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = rgba(col, .4 * a);
+      for (const st of set.strands) {
+        const c = toCam(...pointOn(set, set.len, st.a, st.h));
+        if (c[2] < 1) continue;
+        const p = scr(c);
+        ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(v[0], v[1]); ctx.stroke();
+      }
+      ctx.restore();
+      ctx.strokeStyle = rgba(col, .7 * a); ctx.lineWidth = 1.2;
+      if (inFrame) {
+        // four ticks around the point, leaving it clear
+        ctx.beginPath();
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ctx.moveTo(v[0] + dx * 5, v[1] + dy * 5); ctx.lineTo(v[0] + dx * 10, v[1] + dy * 10); }
+        ctx.stroke();
+      } else {
+        // a chevron on the edge, pointing at it
+        const x = Math.max(12, Math.min(W - 12, v[0])), y = Math.max(12, Math.min(H - 12, v[1]));
+        const ang = Math.atan2(v[1] - y, v[0] - x) || (v[0] > W / 2 ? 0 : Math.PI);
+        ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+        ctx.beginPath(); ctx.moveTo(-5, -5); ctx.lineTo(1, 0); ctx.lineTo(-5, 5); ctx.stroke();
+        ctx.restore();
+      }
+      return v;
+    }
+
+    // ---------------------------------------------------------------- render
+    let lastHud = '';
+    function render() {
+      if (!W) return;
+      updateCamera();
+      const k = P.strength / 100, L = P.light / 100 * (1 + .05 * (.6 * wave(clock, 1700, 3) + .3 * wave(clock, 730, 7, 1) + .1 * wave(clock, 310, 11, 2)));
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+      drawSky();
+      const sets = [main, ...RIVALS.filter(r => r.presence > .01)];
+      drawMist(false);
+      drawLanternReflection(L);
+      for (const s of sets) drawPiles(s);
+      const decks = [];
+      for (const s of sets) if (!s.bridge) collectDecks(s, decks);
+      collectPlatform(decks);
+      decks.sort((a, b) => b.z - a.z).forEach(d => d.draw());
+      // the bridge is a lit line on piers, drawn as one thick dark band
+      for (const s of sets) if (s.bridge) {
+        const ss = samples(s, 30);
+        for (let i = 0; i < ss.length - 1; i++) {
+          const A = pointOn(s, ss[i], 0, 0), B = pointOn(s, ss[i + 1], 0, 0), z = (A[2] + B[2]) / 2 - cam.z;
+          lineWorld(A, B, Math.max(1, F * 1.2 / Math.max(1, z)), rgba(mix([9, 9, 12], HAZE, 1 - FOG(z)), s.presence));
+        }
+      }
+      const fig = drawFigure(L);
+      for (const s of sets) drawPostsAndLamps(s, k);
+      for (const s of sets) drawStrands(s, k);
+      drawMist(true);
+
+      // Where do the main lines end, and how far is that from the lantern?
+      const tEnd = pathAt(main, main.len), v = vanish(tEnd.tx, tEnd.tz);
+      let boost = 0;
+      if (eyePath) {
+        for (const s of sets) {
+          const g = drawSparks(s, k);
+          const end = endGlow(s, g, k);
+          if (s === main && end && fig) {
+            const d = Math.hypot(end[0] - fig.x, end[1] - fig.y) / W;
+            boost = .25 * g * Math.exp(-d * d / .002) * (.3 + .7 * k);
+          }
+        }
+        for (const s of sets) drawVanishing(s, s === main ? [255, 236, 210] : s.col, s.presence, s === main ? fig : null);
+      }
+      drawLantern(fig, L, boost);
+
+      // corner readout
+      let txt = '';
+      if (v && fig) {
+        const off = v[0] < 0 || v[0] > W;
+        const d = (v[0] - fig.x) / W;
+        if (off) txt = 'Lines meet outside the frame';
+        else if (Math.abs(d) < .025) txt = P.bend > .5 ? 'Line arrives at the lantern' : 'Lines meet at the lantern';
+        else txt = `Lines meet ${Math.round(Math.abs(d) * 100)}% of the frame ${d < 0 ? 'left' : 'right'} of the lantern`;
+      }
+      if (txt !== lastHud) { hudA.textContent = txt; lastHud = txt; }
+      hud.hidden = !eyePath;
+    }
+
+    // ---------------------------------------------------------------- presets
+    let tween = null;
+    function clearPreset() {
+      preset = null; tween = null;
+      waitToken++; waiting = false;
+      showing.textContent = '';
+      showing.className = 'fx-showing';
+      document.querySelectorAll('.fx-try[aria-pressed="true"]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    }
+    function applyKnobs(over) { for (const k of KNOBS) setKnob(k.id, over?.[k.id] ?? k.value); }
+    function controls() {
+      pathBtn.textContent = eyePath ? 'Eye path: drawn' : 'Eye path: hidden';
+      pathBtn.setAttribute('aria-pressed', String(eyePath));
+    }
+
+    // Wait until the demo has scrolled into view and stopped moving, then play.
+    let waitToken = 0, waiting = false;
+    function whenInView(fn) {
+      const token = ++waitToken, start = performance.now();
+      waiting = true;
+      let lastTop = null, still = 0;
+      const tick = () => {
+        if (token !== waitToken) return;
+        const r = demo.getBoundingClientRect();
+        const inView = r.top >= -4 && r.bottom <= innerHeight + 4 || r.height > innerHeight && r.top <= 0 && r.bottom >= innerHeight;
+        still = lastTop !== null && Math.abs(r.top - lastTop) < .5 ? still + 1 : 0;
+        lastTop = r.top;
+        if (inView && still >= 6 || performance.now() - start > 2500) setTimeout(() => { if (token === waitToken) { waiting = false; fn(); } }, 120);
+        else requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }
+
+    document.querySelectorAll('.fx-try').forEach(btn => btn.addEventListener('click', () => {
+      const id = btn.dataset.preset, pr = PRESETS[id];
+      clearPreset();
+      preset = id;
+      applyKnobs(pr.from);
+      eyePath = true; controls();
+      btn.setAttribute('aria-pressed', 'true');
+      showing.textContent = pr.label;
+      showing.className = 'fx-showing is-on ' + (pr.good ? 'is-good' : 'is-bad');
+      if (!playing) { playing = true; sync(); }
+      kick();
+      window.fxReveal?.(demo);
+      whenInView(() => {
+        const from = Object.fromEntries(Object.keys(pr.to).map(k => [k, P[k]]));
+        tween = { from, to: pr.to, t: 0, dur: 1400 };
+      });
+    }));
+    function stepTween(dt) {
+      if (!tween) return;
+      tween.t += dt;
+      const u = Math.min(1, tween.t / tween.dur), e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+      for (const id in tween.to) setKnob(id, tween.from[id] + (tween.to[id] - tween.from[id]) * e);
+      if (u >= 1) tween = null;
+    }
+    byId('reset').onclick = () => { clearPreset(); applyKnobs(null); eyePath = true; controls(); kick(); };
+    pathBtn.onclick = () => { eyePath = !eyePath; controls(); kick(); };
+
+    // ---------------------------------------------------------------- input
+    function nudge(id, d) { clearPreset(); setKnob(id, P[id] + d); kick(); }
+    demo.addEventListener('keydown', e => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const k = e.key;
+      if (k === 'ArrowLeft') { e.preventDefault(); nudge('aim', -2); }
+      else if (k === 'ArrowRight') { e.preventDefault(); nudge('aim', 2); }
+      else if (k === 'ArrowUp') { e.preventDefault(); nudge('focal', 2); }
+      else if (k === 'ArrowDown') { e.preventDefault(); nudge('focal', -2); }
+      else if (k === 'e' || k === 'E') { e.preventDefault(); eyePath = !eyePath; controls(); kick(); }
+      else if (k === ' ' || k === 'k' || k === 'K') { e.preventDefault(); playing = !playing; sync(); }
+    });
+    let drag = null;
+    demo.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      drag = { x: e.clientX, aim: P.aim };
+      demo.setPointerCapture(e.pointerId);
+      demo.classList.add('is-dragging');
+    });
+    demo.addEventListener('pointermove', e => {
+      if (!drag) return;
+      const d = (e.clientX - drag.x) / Math.max(1, W) * 70;
+      if (Math.abs(d) < .5 && P.aim === drag.aim) return;
+      if (preset) clearPreset();
+      setKnob('aim', drag.aim + d); kick();
+    });
+    const endDrag = () => { drag = null; demo.classList.remove('is-dragging'); };
+    demo.addEventListener('pointerup', endDrag);
+    demo.addEventListener('pointercancel', endDrag);
+
+    // ---------------------------------------------------------------- loop
+    function resize() {
+      const r = demo.getBoundingClientRect();
+      if (!r.width || !r.height) return false;
+      const dpr = Math.min(2, devicePixelRatio || 1);
+      if (r.width === W && r.height === H && dpr === DPR) return false;
+      W = r.width; H = r.height; DPR = dpr;
+      canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+      demo.classList.toggle('is-narrow', W < 560);
+      return true;
+    }
+    function ease(set, target, dt) { set.presence += (target - set.presence) * (1 - Math.exp(-dt / 260)); if (Math.abs(target - set.presence) < .002) set.presence = target; }
+
+    let raf = 0, last = 0;
+    function frame(now) {
+      const dt = Math.min(50, Math.max(0, now - last));
+      last = now;
+      resize();
+      clock += dt;
+      stepTween(dt);
+      RIVALS.forEach((r, i) => ease(r, i < P.rivals ? 1 : 0, dt));
+      render();
+      raf = requestAnimationFrame(frame);
+    }
+    // Redraw once when paused and something changed.
+    function kick() {
+      if (!(playing && !document.hidden && onScreen)) {
+        RIVALS.forEach((r, i) => r.presence = i < P.rivals ? 1 : 0);
+        resize(); render();
+      }
+    }
+    function sync() {
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed', String(playing));
+      cancelAnimationFrame(raf);
+      if (playing && !document.hidden && onScreen) { last = performance.now(); raf = requestAnimationFrame(frame); }
+      else kick();
+    }
+    playBtn.onclick = () => { playing = !playing; sync(); };
+    document.addEventListener('visibilitychange', sync);
+    reduced.addEventListener('change', () => { if (reduced.matches) { playing = false; sync(); } });
+    if ('IntersectionObserver' in window) new IntersectionObserver(es => { onScreen = es[0].isIntersecting; sync(); }).observe(demo);
+    if (embed) window.addEventListener('message', e => {
+      if (e.source !== parent) return;
+      if (e.data?.fx === 'pause') playing = false;
+      else if (e.data?.fx === 'play') playing = true;
+      else return;
+      sync();
+    });
+
+    // Home preview: a little closer on the lantern, and brighter.
+    if (embed) applyKnobs({ focal: 28, light: 80 });
+    // The preview recorder reads the scene clock to check the loop point.
+    if (embed) Object.defineProperty(window, 'fxClock', { get: () => clock });
+    controls();
+    new ResizeObserver(() => { if (resize()) kick(); }).observe(demo);
+    resize();
+    // A still frame with the sparks part-way along, for reduced motion.
+    if (!playing) clock = 1500;
+    sync();
+  })();
+  </script>
+</body>
+
+</html>
