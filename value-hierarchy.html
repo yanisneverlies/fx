@@ -1,0 +1,931 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Value hierarchy – fx – Yanis</title>
+  <meta name="description" content="A snowed-in cabin at dusk, built from lightness first and colour second. Squint, drop the colour, posterise, and see why the eye goes to the window." />
+  <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="../../favicon.ico" sizes="any" />
+  <link rel="preload" href="../../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
+  <link rel="stylesheet" href="../../styles.css" />
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="fx.css?v=7" />
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="fx-page.js"></script>
+  <style>
+    #demo {
+      background: #07080c;
+      outline-offset: -3px;
+      cursor: ew-resize;
+    }
+    #demo:focus-visible { outline: 2px solid #ffffff8c; }
+    #gl { position: absolute; inset: 0; }
+    #strip { position: absolute; z-index: 2; right: 12px; bottom: 10px; width: 188px; height: 58px; pointer-events: none; }
+    .fx-embed #strip { display: none; }
+    .fx-embed #demo { cursor: default; }
+    .is-narrow #strip { width: 104px; height: 34px; right: 8px; bottom: 7px; }
+    .is-narrow .fx-demo-note { display: none; }
+    .vh-fail { position: absolute; inset: 0; display: grid; place-items: center; padding: 2rem; color: #ffffffa0; font-size: .8125rem; text-align: center; }
+    .fx-try[aria-pressed="true"]::after { content: " ↻"; }
+  </style>
+</head>
+
+<body>
+  <main class="fx-shell fx-page">
+    <a class="fx-back" href="./"><span aria-hidden="true">←</span> fx</a>
+
+    <p class="fx-kicker">fx 45 · Composition</p>
+    <h1 class="fx-title">Value hierarchy</h1>
+    <p class="fx-def">Value is how light or dark something is, whatever its colour. The eye goes first to the strongest light against dark, so a&nbsp;picture reads when its values sit in a&nbsp;few big groups and the subject gets the biggest jump.</p>
+
+    <div class="fx-demo" id="demo" tabindex="0" role="group" aria-label="A snowed-in cabin at dusk with one lit window and the moon. Press S to squint, V to show values only, 2 to 5 to posterise, 0 to stop, Left and Right arrows to turn the hue. Drag across to compare colour with values.">
+      <canvas id="gl" aria-hidden="true"></canvas>
+      <p class="fx-showing" id="showing" aria-live="polite"></p>
+      <canvas id="strip" aria-hidden="true"></canvas>
+      <p class="fx-demo-note" id="note">S squints, V shows values, 2–5 posterise, drag to compare.</p>
+    </div>
+
+    <div class="fx-buttons">
+      <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
+      <button class="fx-button" type="button" id="squint" aria-pressed="false" aria-keyshortcuts="S">Squint</button>
+      <button class="fx-button" type="button" id="values" aria-pressed="false" aria-keyshortcuts="V">Values only</button>
+      <button class="fx-button" type="button" id="reset">Reset knobs</button>
+    </div>
+
+    <div class="fx-controls" id="knobs"></div>
+
+    <section class="fx-section" id="cooking">
+      <h2 class="fx-h">Cooking advice</h2>
+      <div class="fx-cook">
+        <div class="fx-verdict is-good">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks good <span class="fx-verdict-n">4</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Plan in three values, then two.</strong> Sky, trees and snow each get one value. If the scene still reads with every pixel rounded to black, grey or white, the structure&nbsp;holds.</p><button class="fx-try" type="button" data-preset="notan">Show me</button></li>
+            <li><p><strong class="lead">Put the biggest jump on the subject.</strong> The lightest light in the frame sits right on the darkest dark: the window in the wall. Squint and it’s the last thing left.</p><button class="fx-try" type="button" data-preset="focus">Show me</button></li>
+            <li><p><strong class="lead">Keep the rest close together.</strong> Squeeze the sky, hills and trees into a&nbsp;narrow band. They still read as places, but none of them asks to be looked&nbsp;at.</p><button class="fx-try" type="button" data-preset="quiet">Show me</button></li>
+            <li><p><strong class="lead">Change colour, not value.</strong> Turn every hue round the wheel. The right half shows values only, and it doesn’t change. Colour rides on top of the&nbsp;values.</p><button class="fx-try" type="button" data-preset="hue">Show me</button></li>
+          </ol>
+        </div>
+        <div class="fx-verdict is-bad">
+          <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">4</span></p>
+          <ol class="fx-tips">
+            <li><p><strong class="lead">Everything at full contrast.</strong> Bright snow, black trees, a&nbsp;white moon. Every edge is as loud as the window, so the eye has nowhere to land. Squint and nothing&nbsp;wins.</p><button class="fx-try" type="button" data-preset="flat">Show me</button></li>
+            <li><p><strong class="lead">A&nbsp;second hot spot.</strong> Push the moon up to white against a&nbsp;dark sky. Now it has a&nbsp;bigger jump than the window, and your eye keeps going back to the wrong corner.</p><button class="fx-try" type="button" data-preset="moon">Show me</button></li>
+            <li><p><strong class="lead">Mid-grey mush.</strong> Pull every value toward the middle. Nothing is wrong on its own, but there is no dark to push against and no light to look&nbsp;at.</p><button class="fx-try" type="button" data-preset="mush">Show me</button></li>
+            <li><p><strong class="lead">Colour with no value.</strong> Make the window a&nbsp;strong orange at the same lightness as the wall. In colour it glows. Drop the colour and the cabin is&nbsp;gone.</p><button class="fx-try" type="button" data-preset="equi">Show me</button></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="fx-section" id="how">
+      <h2 class="fx-h">What’s going on</h2>
+      <ol class="fx-steps">
+        <li class="fx-step">
+          <h3 class="fx-step-h">Simplest version</h3>
+          <p>Take the colour out of a&nbsp;picture and what’s left is its values. Painters plan that part first. James Gurney does it in two or three values before any colour, because “color adds a&nbsp;lot, but it can’t save a&nbsp;bad value design”.</p>
+          <p>Light shapes and dark shapes make the composition. The bits you want noticed get the most contrast. Everything else stays in its group, so the group reads as one&nbsp;mass.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">From pixel to light</h3>
+          <p>A&nbsp;stored sRGB number isn’t an&nbsp;amount of light. Undo the encoding first, per channel, with the channel scaled to 0–1. Then add the three channels up by how bright each looks to&nbsp;us.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">c_{\rm lin} = \begin{cases} c/12.92 &amp; c \le 0.04045 \\ \left(\frac{c+0.055}{1.055}\right)^{2.4} &amp; \text{otherwise} \end{cases}</div><p>WCAG’s decoding step for each of R, G and&nbsp;B.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">Y = 0.2126\,R + 0.7152\,G + 0.0722\,B</div><p>Relative luminance, 0 for black and 1 for white. Green counts ten times as much as&nbsp;blue.</p></div>
+          </div>
+          <p>That’s why full blue (<span class="tex">Y = 0.07</span>) is a&nbsp;dark colour and full green (<span class="tex">Y = 0.72</span>) a&nbsp;light one, though both are “100%”.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">From light to lightness</h3>
+          <p>Twice the light doesn’t look twice as light. CIE&nbsp;L* bends luminance with a&nbsp;cube root into a&nbsp;scale where equal steps look roughly equal. Black is 0, white is&nbsp;100.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq is-result"><div class="tex-d">L^* = 116\,f\!\left(Y/Y_n\right) - 16</div><p><span class="tex">Y_n</span> is the white’s luminance, 1 on a&nbsp;screen.</p></div>
+            <div class="fx-eq"><div class="tex-d">f(t) = \begin{cases} t^{1/3} &amp; t &gt; (6/29)^3 \approx 0.008856 \\ \frac{t}{3\,(6/29)^2} + \frac{4}{29} &amp; \text{otherwise} \end{cases}</div><p>A&nbsp;straight piece near black, so the slope stays finite.</p></div>
+          </div>
+          <p>Middle grey, L*&nbsp;50, is only 18% of white’s light. Half of white’s light is already L*&nbsp;76. When this page talks about value, it means&nbsp;L*.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Measuring the jump</h3>
+          <p>Two ways to say how far apart two values are. The plain difference in L*, which the knobs use. Or the WCAG contrast ratio, worked out from luminance, where <span class="tex">Y_1</span> is the lighter&nbsp;one:</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">\Delta L^* = L^*_1 - L^*_2</div><p>Steps on the lightness scale, 0 to&nbsp;100.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">C = \frac{Y_1 + 0.05}{Y_2 + 0.05}</div><p>1:1 to 21:1. The 0.05 is WCAG’s allowance for viewing flare: room light on the screen that keeps black from being fully&nbsp;black.</p></div>
+          </div>
+          <p>As loaded, the window is L*&nbsp;92 in a&nbsp;wall of L*&nbsp;12: 13.4:1. The moon is 3.4:1 against the sky behind&nbsp;it. The ratio is built for text, not pictures, so treat it as a&nbsp;gauge, not a&nbsp;target.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Colour without value</h3>
+          <p>Margaret Livingstone describes two paths in our vision. The one that finds position, depth and motion works from luminance alone, and is, quite literally, colourblind. Colour goes to a&nbsp;separate path that recognises objects and&nbsp;faces.</p>
+          <p>Paint an orange sun the same lightness as a&nbsp;grey sky, as Monet did in <em>Impression, Sunrise</em>, and the colour path sees it while the luminance path barely does. In a&nbsp;black-and-white copy the sun nearly vanishes. Because its position is poorly defined, Livingstone says, it can seem to vibrate or&nbsp;pulsate. Good for a&nbsp;sunrise; bad for the one thing you need people to&nbsp;find.</p>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">Grouping values</h3>
+          <p>Two operations on L* do the grouping. Compression pulls a&nbsp;value toward a&nbsp;pivot <span class="tex">P</span> by a&nbsp;factor <span class="tex">k</span>. Posterising rounds it to one of <span class="tex">n</span> evenly spaced&nbsp;greys.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">L' = P + k\,(L^* - P)</div><p><span class="tex">k &lt; 1</span> squeezes a&nbsp;group together, <span class="tex">k &gt; 1</span> spreads it&nbsp;out.</p></div>
+            <div class="fx-eq"><div class="tex-d">L' = \frac{100}{n-1}\,\min\!\left(n-1,\ \left\lfloor \frac{n\,L^*}{100} \right\rfloor\right)</div><p>With <span class="tex">n = 2</span> everything below 50 goes black and the rest white: a&nbsp;notan.</p></div>
+          </div>
+        </li>
+        <li class="fx-step">
+          <h3 class="fx-step-h">What the demo actually computes</h3>
+          <p>Every shape in the scene is given a&nbsp;lightness, a&nbsp;chroma and a&nbsp;hue (CIE LCh), not an&nbsp;RGB colour. A&nbsp;WebGL shader composes the layers, applies the knobs in that space, then converts to sRGB.</p>
+          <div class="fx-eqs">
+            <div class="fx-eq"><div class="tex-d">L_{\rm wall} = 52 - \knob{focal}{F}/2,\quad L_{\rm window} = 52 + \knob{focal}{F}/2</div><p>The focal pair. Its chroma is <span class="tex">\knob{chroma}{c}</span> in the window and <span class="tex">0.45\,c</span> in the&nbsp;wall.</p></div>
+            <div class="fx-eq"><div class="tex-d">L' = 30 + \tfrac{\knob{range}{r}}{100}\,(L_{\rm design} - 30)</div><p>Sky, hills, trees, snow, smoke and snowflakes. The window, wall and moon skip this&nbsp;step.</p></div>
+            <div class="fx-eq"><div class="tex-d">L_{\rm moon} = \knob{moon}{m},\quad h' = h + \knob{hue}{\theta}</div><p>The moon’s halo grows with its value. The hue turn rotates <span class="tex">a^*, b^*</span> and leaves <span class="tex">L^*</span>&nbsp;alone.</p></div>
+            <div class="fx-eq"><div class="tex-d">L'' = \operatorname{post}_{\knob{steps}{n}}(L')</div><p>Posterising, as in step 6, with chroma and hue kept. At 6 it’s&nbsp;off.</p></div>
+            <div class="fx-eq is-result"><div class="tex-d">C^*_{\rm out} = s\,C^*,\quad s = \max\{s \le 1 : \text{in sRGB gamut}\}</div><p>Colours that can’t be shown lose chroma until they fit, found by bisection. Lightness is never touched, so the values you set are the values you&nbsp;see.</p></div>
+          </div>
+          <p>Squint blurs the frame with a&nbsp;Gaussian whose spread is 1.2% of the frame’s width, and drops 92% of the chroma. Values only sets chroma to zero right of the divider. The strip bottom right is a&nbsp;histogram of L* over the frame, read back from the GPU a&nbsp;few times a&nbsp;second, with ticks for the window, the wall and the moon. Snow, smoke, stars and firelight all loop every 6&nbsp;seconds.</p>
+          <dl class="fx-where">
+            <div><dt class="tex">L^*,\ C^*,\ h</dt><dd>Lightness 0–100, chroma, hue angle.</dd></div>
+            <div><dt class="tex">L_{\rm design}</dt><dd>A&nbsp;shape’s lightness at full range: sky 8–35, hills 22–28, trees 2–4, snow 75–84.</dd></div>
+            <div><dt>Knobs</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="focal">F focal contrast</button><button class="fx-var" type="button" data-knob="range">r background range</button><button class="fx-var" type="button" data-knob="steps">n value steps</button><button class="fx-var" type="button" data-knob="moon">m moon</button><button class="fx-var" type="button" data-knob="hue">θ hue turn</button><button class="fx-var" type="button" data-knob="chroma">c window chroma</button></dd></div>
+          </dl>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fx-section" id="sources">
+      <h2 class="fx-h">Sources</h2>
+      <ol class="fx-refs">
+        <li><a href="https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html" target="_blank" rel="noopener">Understanding SC 1.4.3: Contrast (Minimum)</a><span class="fx-src-host">w3.org</span><p>Relative luminance with its sRGB decoding, the contrast ratio, the 0.05 flare term, and why hue isn’t part of&nbsp;it.</p></li>
+        <li><a href="https://en.wikipedia.org/wiki/Lightness" target="_blank" rel="noopener">Lightness</a><span class="fx-src-host">Wikipedia</span><p>CIE L* as a&nbsp;cube root of luminance, the 0.008856 threshold and 903.3 slope near black, and 18% grey at L*&nbsp;50.</p></li>
+        <li><a href="https://jamesgurney.substack.com/p/how-to-use-notan" target="_blank" rel="noopener">How to use notan</a><span class="fx-src-host">James Gurney</span><p>Massing a&nbsp;scene into light and dark shapes, and giving the parts you want noticed the most&nbsp;contrast.</p></li>
+        <li><a href="https://jamesgurney.substack.com/p/value-before-color" target="_blank" rel="noopener">Value before color</a><span class="fx-src-host">James Gurney</span><p>Planning the tonal design in two or three values first. Colour “can’t save a&nbsp;bad value design”.</p></li>
+        <li><a href="https://www.harvardmagazine.com/2003/07/the-neurobiology-of-art-html" target="_blank" rel="noopener">The Neurobiology of Art</a><span class="fx-src-host">Harvard Magazine</span><p>Margaret Livingstone on the colourblind luminance pathway, and Monet’s sun that vanishes in black and&nbsp;white.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+  /* <!--
+    Reference: no clip was given (agent build). The brief's own description stands in: a dusk scene whose focus is one lit window.
+    Anticipation: n/a, nothing is launched or thrown; changes are re-lightings of a still scene.
+    Attack and recovery: present, small, knob changes ease in fast and settle (exponential, 120 ms); the values wipe brakes into place.
+    Z axis: present, three layers of snowflakes at different sizes, speeds and softness; hills fade with distance (atmospheric value).
+    Material change: present, the window light spills onto the snow and the wall, and the moon lights the cloud edges near it.
+    Secondary motion: present, chimney smoke drifts and thins as it rises; firelight flickers in the window and its spill.
+    Falloff: present, window bloom and the moon halo fall off with distance; far hills sit lighter and flatter than near trees.
+    Size: present, near flakes are bigger, softer and faster than far ones.
+    Alive: present, snowfall, smoke, star twinkle and firelight are generated every frame from noise, looping every 6 s.
+    Impact: absent on purpose, a composition demo should stay quiet; nothing should hit.
+  --> */
+  (() => {
+    const KNOBS = [
+      { id: 'focal', sym: 'F', label: 'Focal contrast', min: 0, max: 90, step: 1, value: 80, unit: ' ΔL*',
+        does: 'How far apart the lit window and the wall around it are in lightness.', cause: 'The eye goes to the strongest light–dark edge first. Put it on the subject.' },
+      { id: 'range', sym: 'r', label: 'Background range', min: 10, max: 150, step: 1, value: 60, unit: ' %',
+        does: 'How spread out every other value is, as a share of the full design.', cause: 'Squeezed into a narrow band, the sky, trees and snow read as quiet masses.' },
+      { id: 'steps', sym: 'n', label: 'Value steps', min: 2, max: 6, step: 1, value: 6, unit: '',
+        does: 'Rounds every lightness to n evenly spaced greys and keeps the colour. 6 is off.', cause: 'Painters plan in two or three values. If the scene survives that, its structure is sound.' },
+      { id: 'moon', sym: 'm', label: 'Moon value', min: 20, max: 100, step: 1, value: 54, unit: ' L*',
+        does: 'Lightness of the moon, the one competing light.', cause: 'A second spot with a jump as big as the focus splits attention between them.' },
+      { id: 'hue', sym: 'θ', label: 'Hue turn', min: 0, max: 360, step: 5, value: 0, unit: '°',
+        does: 'Turns every hue round the colour wheel with lightness held fixed.', cause: 'Colour can change freely as long as the values stay where they are.' },
+      { id: 'chroma', sym: 'c', label: 'Window chroma', min: 0, max: 90, step: 1, value: 40, unit: ' C*',
+        does: 'How saturated the window light is. The wall gets a bit under half of it.', cause: 'Strong colour pulls the eye too, but greyscale and the squint don’t see it.' },
+    ];
+    const P = {};
+    const root = document.documentElement;
+    const embed = root.classList.contains('fx-embed');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const byId = id => document.getElementById(id);
+    const demo = byId('demo'), canvas = byId('gl'), strip = byId('strip'), sctx = strip.getContext('2d');
+    const showing = byId('showing'), knobsEl = byId('knobs');
+    const playBtn = byId('play'), squintBtn = byId('squint'), valuesBtn = byId('values');
+    let playing = embed || !reduced.matches, preset = null;
+    let squint = false, values = false, splitAt = 0;
+
+    const fmt = (k, v) => k.id === 'steps' ? (v >= 6 ? 'off' : v + ' values') : v + k.unit;
+    for (const k of KNOBS) {
+      const row = document.createElement('label');
+      row.className = 'fx-knob';
+      row.dataset.knob = k.id;
+      row.innerHTML = `<span>${k.label} <i class="fx-sym">${k.sym}</i></span><output></output><input aria-label="${k.label}" type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}"><small class="fx-knob-why"><b>${k.does}</b> ${k.cause}</small>`;
+      const input = row.querySelector('input'), out = row.querySelector('output');
+      k.show = () => {
+        P[k.id] = +input.value;
+        out.textContent = fmt(k, P[k.id]);
+        input.setAttribute('aria-valuetext', out.textContent);
+      };
+      input.addEventListener('input', () => { clearPreset(); k.show(); kick(); });
+      k.input = input; k.out = out;
+      knobsEl.append(row);
+    }
+    const K = Object.fromEntries(KNOBS.map(k => [k.id, k]));
+    KNOBS.forEach(k => k.show());
+    const setKnob = (id, v) => { const k = K[id]; k.input.value = Math.round(v / k.step) * k.step; k.show(); kick(); };
+
+    // Each preset starts from `from` (knobs not named keep their defaults), then
+    // plays `seq` once the demo is in view: [ms, action]. Tweens end on `knobs`.
+    const PRESETS = {
+      notan: { good: true, label: 'Three values, then two', from: {},
+        seq: [[300, () => setKnob('steps', 3)], [1900, () => setKnob('steps', 2)], [4200, () => setKnob('steps', 3)]] },
+      focus: { good: true, label: 'Darkest dark against lightest light', from: { focal: 36 },
+        seq: [[200, () => tween('focal', 86, 1000)], [1700, () => setSquint(true)], [4600, () => setSquint(false)]] },
+      quiet: { good: true, label: 'Background squeezed into a narrow band', from: { range: 140 },
+        seq: [[250, () => tween('range', 60, 1500)]] },
+      hue: { good: true, label: 'Hue turns, values stay put', from: {},
+        seq: [[0, () => setValues(true, .5)], [250, () => tween('hue', 360, 5200, 'linear')], [5600, () => setKnob('hue', 0)], [6000, () => setValues(false)]] },
+      flat: { bad: true, label: 'Everything at full contrast', from: {},
+        seq: [[200, () => { tween('range', 150, 900); tween('focal', 48, 900); tween('moon', 94, 900); }], [2000, () => setSquint(true)], [4600, () => setSquint(false)]] },
+      moon: { bad: true, label: 'A brighter jump in the wrong corner', from: {},
+        seq: [[200, () => { tween('moon', 100, 900); tween('focal', 62, 900); }]] },
+      mush: { bad: true, label: 'Everything near middle grey', from: {},
+        seq: [[200, () => { tween('range', 16, 1000); tween('focal', 14, 1000); tween('moon', 42, 1000); }], [1700, () => setValues(true)], [4800, () => setValues(false)]] },
+      equi: { bad: true, label: 'Orange window, same lightness as the wall', from: {},
+        seq: [[150, () => { tween('focal', 0, 800); tween('chroma', 80, 800); }], [1500, () => setValues(true)], [4600, () => setValues(false)], [6400, () => setValues(true)]] },
+    };
+
+    // ---------------------------------------------------------------- tweens
+    const tweens = new Map();
+    const ease = u => u < .5 ? 4*u*u*u : 1 - Math.pow(-2*u + 2, 3) / 2;
+    function tween(id, to, dur, curve) {
+      tweens.set(id, { from: P[id], to, dur, t: 0, f: curve === 'linear' ? (u => u) : ease });
+      kick();
+    }
+    function stepTweens(dt) {
+      for (const [id, tw] of tweens) {
+        tw.t += dt;
+        const u = Math.min(1, tw.t / tw.dur);
+        setKnob(id, tw.from + (tw.to - tw.from) * tw.f(u));
+        if (u >= 1) tweens.delete(id);
+      }
+    }
+
+    // ---------------------------------------------------------------- toggles
+    function setSquint(on) { squint = on; controls(); kick(); }
+    function setValues(on, at = 0) { values = on; splitAt = on ? at : 1; controls(); kick(); }
+    function controls() {
+      squintBtn.setAttribute('aria-pressed', String(squint));
+      valuesBtn.setAttribute('aria-pressed', String(values));
+    }
+
+    // ---------------------------------------------------------------- webgl
+    const gl = canvas.getContext('webgl2', { antialias: false, premultipliedAlpha: false, preserveDrawingBuffer: true });
+    if (!gl) {
+      const p = document.createElement('p'); p.className = 'vh-fail'; p.textContent = 'This demo needs WebGL2.';
+      demo.append(p);
+      return;
+    }
+
+    const VS = `#version 300 es
+    in vec2 a; out vec2 v;
+    void main(){ v = a*.5+.5; gl_Position = vec4(a,0.,1.); }`;
+
+    const COMMON = `#version 300 es
+    precision highp float;
+    in vec2 v; out vec4 o;
+    const vec3 WHITE = vec3(0.95047, 1.0, 1.08883);
+    float finv(float t){ const float d = 6./29.; return t > d ? t*t*t : 3.*d*d*(t - 4./29.); }
+    float fwd(float t){ const float d = 6./29.; return t > d*d*d ? pow(t, 1./3.) : t/(3.*d*d) + 4./29.; }
+    const mat3 XYZ2RGB = mat3(3.2404542, -0.9692660, 0.0556434, -1.5371385, 1.8760108, -0.2040259, -0.4985314, 0.0415560, 1.0572252);
+    const mat3 RGB2XYZ = mat3(0.4124564, 0.2126729, 0.0193339, 0.3575761, 0.7151522, 0.1191920, 0.1804375, 0.0721750, 0.9503041);
+    vec3 lab2lin(vec3 lab){
+      float fy = (lab.x + 16.)/116.;
+      return XYZ2RGB * (WHITE * vec3(finv(fy + lab.y/500.), finv(fy), finv(fy - lab.z/200.)));
+    }
+    vec3 lin2lab(vec3 c){
+      vec3 x = (RGB2XYZ * c) / WHITE;
+      vec3 f = vec3(fwd(x.x), fwd(x.y), fwd(x.z));
+      return vec3(116.*f.y - 16., 500.*(f.x - f.y), 200.*(f.y - f.z));
+    }
+    vec3 enc(vec3 c){ return mix(c*12.92, 1.055*pow(c, vec3(1./2.4)) - .055, step(.0031308, c)); }
+    vec3 dec(vec3 c){ return mix(c/12.92, pow((c + .055)/1.055, vec3(2.4)), step(.04045, c)); }
+    bool outside(vec3 c){ return any(lessThan(c, vec3(-1e-4))) || any(greaterThan(c, vec3(1.0001))); }
+    // Lab to sRGB, reducing chroma (never lightness) until the colour fits.
+    vec3 lab2srgb(vec3 lab){
+      lab.x = clamp(lab.x, 0., 100.);
+      vec3 c = lab2lin(lab);
+      if (outside(c)) {
+        float lo = 0., hi = 1.;
+        for (int i = 0; i < 11; i++) { float m = (lo + hi)*.5; if (outside(lab2lin(vec3(lab.x, lab.yz*m)))) hi = m; else lo = m; }
+        c = lab2lin(vec3(lab.x, lab.yz*lo));
+      }
+      return enc(clamp(c, 0., 1.));
+    }
+    `;
+
+    const SCENE = COMMON + `
+    uniform vec2 uRes;
+    uniform vec4 uMap;      // design = frag*uMap.xy + uMap.zw
+    uniform float uT;       // seconds
+    uniform float uF, uR, uM, uH, uC, uNA, uNB, uNM, uPostX;
+    const float TAU = 6.2831853, LOOP = 6.;
+    float h1(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x*p.y); }
+    float vn(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f*f*(3. - 2.*f);
+      return mix(mix(h1(i), h1(i + vec2(1,0)), u.x), mix(h1(i + vec2(0,1)), h1(i + vec2(1,1)), u.x), u.y); }
+    float fbm(vec2 p){ float a = .5, s = 0.; for (int i = 0; i < 5; i++){ s += a*vn(p); p = p*2.03 + 17.1; a *= .5; } return s; }
+    float fbm3(vec2 p){ float a = .5, s = 0.; for (int i = 0; i < 3; i++){ s += a*vn(p); p = p*2.03 + 17.1; a *= .5; } return s; }
+    // noise that drifts with velocity w and repeats every LOOP seconds
+    float loopNoise(vec2 p, vec2 w){
+      float tau = mod(uT, LOOP), k = tau/LOOP;
+      return mix(fbm3(p - w*tau), fbm3(p - w*(tau - LOOP)), k);
+    }
+    vec3 lch(float L, float C, float h){ float r = radians(h); return vec3(L, C*cos(r), C*sin(r)); }
+    float bg(float L){ return 30. + uR*(L - 30.); }
+    float snowTop(float x){ return .325 + .03*sin(x*2.3 + .4) + .035*smoothstep(.75, 1.25, x) + .03*(fbm3(vec2(x*3., 1.7)) - .5); }
+    float post(float L, float n){
+      if (n < 1.5) return L;
+      float q = min(n - 1., floor(n*L/100.));
+      return 100.*q/(n - 1.);
+    }
+    // a pine: stacked tiers, half-width shrinking to the top
+    float pine(vec2 p, vec2 base, float h, float w, float s){
+      vec2 q = p - base;
+      if (q.y < 0. || q.y > h) return 0.;
+      float u = q.y/h;
+      float tiers = 5. + floor(h*14.);
+      float saw = fract(u*tiers + s);
+      float hw = w*(1. - u)*(.55 + .45*saw) + .002;
+      hw *= .9 + .2*vn(vec2(q.y*90., s*9.));
+      return smoothstep(hw + .0025, hw - .0025, abs(q.x));
+    }
+    float box(vec2 p, vec2 a, vec2 b, float e){ vec2 d = max(a - p, p - b); return smoothstep(e, -e, max(d.x, d.y)); }
+    void main(){
+      vec2 p = gl_FragCoord.xy*uMap.xy + uMap.zw;
+      float px = uMap.x;
+      float ph = TAU*mod(uT, LOOP)/LOOP;
+
+      // ---- sky (designed values, then compressed)
+      float sy = smoothstep(.36, 1., p.y);
+      float Ls = mix(31., 8., pow(sy, .75));
+      Ls += 4.*exp(-pow((p.x - .55)/.5, 2.))*(1. - smoothstep(.36, .62, p.y));
+      vec3 sky = mix(lch(Ls, 22., 58.), lch(Ls, 16., 272.), smoothstep(.38, .8, p.y));
+      sky.yz += lch(0., 7., 320.).yz*exp(-pow((p.y - .6)/.12, 2.));
+      // stars
+      vec2 sc = p*vec2(46., 46.); vec2 si = floor(sc); vec2 sf = fract(sc) - .5;
+      float sr = h1(si);
+      vec2 so = vec2(h1(si + 3.1), h1(si + 7.7)) - .5;
+      float star = step(.86, sr)*smoothstep(.09, 0., length(sf - so*.7))*smoothstep(.55, .85, p.y);
+      star *= .55 + .45*sin(ph*floor(1. + sr*4.) + sr*40.);
+      sky.x += 18.*star;
+      // clouds, lit near the moon
+      vec2 mo = vec2(.4, .79);
+      float md = length(p - mo);
+      float mk = smoothstep(40., 100., uM);
+      float cl = smoothstep(.52, .78, loopNoise(vec2(p.x*2.2, p.y*11.), vec2(.05, 0.)))*smoothstep(.55, .7, p.y)*(1. - smoothstep(.9, 1., p.y));
+      vec3 cloud = vec3(sky.x + 5. + 30.*mk*exp(-md/.09), sky.yz*.6);
+      sky.x = bg(sky.x); cloud.x = bg(cloud.x);
+      vec3 col = mix(sky, cloud, cl*.55);
+      // moon halo and disc (the competitor; not compressed)
+      float halo = mk*(.55*exp(-md/.035) + .25*exp(-md/.12));
+      col.x = mix(col.x, uM, clamp(halo, 0., 1.)*(1. - cl*.4));
+      float disc = smoothstep(.024 + px, .024 - px, md);
+      float mare = smoothstep(.45, .7, fbm3((p - mo)*70. + 4.))*.07*uM;
+      col = mix(col, lch(uM - mare, 6., 85.), disc*(1. - cl*.5));
+
+      // ---- far hills, lighter toward their foot (mist)
+      float ridge = .46 + .1*fbm(vec2(p.x*1.7 + 3., 2.)) - .05*smoothstep(.6, 1.5, p.x) + .03*exp(-pow((p.x - .25)/.18, 2.));
+      if (p.y < ridge + px) {
+        float a = smoothstep(ridge + px, ridge - px, p.y);
+        float Lh = 22. + 6.*(1. - smoothstep(.33, ridge, p.y));
+        col = mix(col, vec3(bg(Lh), lch(0., 9., 250.).yz), a);
+      }
+      // ---- far tree line
+      float tl = .405 + .02*fbm3(vec2(p.x*5., 9.)) + .028*pow(abs(fract(p.x*55. + vn(vec2(p.x*9., 2.))*.8) - .5)*2., 2.) ;
+      if (p.y < tl + px) col = mix(col, vec3(bg(12.), lch(0., 8., 230.).yz), smoothstep(tl + px, tl - px, p.y));
+
+      // ---- snow ground
+      float gt = snowTop(p.x);
+      // cabin
+      float cx = 1.1, y0 = snowTop(1.1) - .012;
+      const float KC = 1.22;   // cabin scale
+      float Lwall = 52. - uF*.5, Lwin = 52. + uF*.5;
+      // firelight flicker (focal group)
+      float fl = 1. + .035*sin(ph*3. + 1.) + .025*sin(ph*7. + 2.) + .02*sin(ph*13. + .3);
+      vec2 wc = vec2(1.052, y0 + .05);
+      if (p.y < gt + px) {
+        float a = smoothstep(gt + px, gt - px, p.y);
+        float depth = clamp((gt - p.y)/gt, 0., 1.);
+        float Lg = mix(84., 75., depth) + 5.*(fbm(vec2(p.x*7., p.y*26.)) - .5);
+        // wind-cut drifts, a little darker on their lee side
+        float dr = fbm3(vec2(p.x*3. - p.y*4., p.y*18.));
+        Lg -= 5.*smoothstep(.45, .7, dr)*smoothstep(.0, .25, depth);
+        // trodden path to the door, widening toward you
+        float s0 = gt - p.y;
+        float pathX = 1.17 - s0*1.6 + .05*sin(s0*11.);
+        float path = smoothstep(.012 + s0*.1, .0, abs(p.x - pathX))*smoothstep(.0, .02, s0);
+        Lg -= 3.*path;
+        // footprints, alternating left and right, bigger toward you
+        float fi0 = floor(s0/.016);
+        float fs = (fi0 + .5)*.016;
+        float side = mod(fi0, 2.)*2. - 1.;
+        vec2 fp = vec2(1.17 - fs*1.6 + .05*sin(fs*11.) + side*(.004 + fs*.03), gt - fs);
+        vec2 fd = (p - fp)/vec2(.003 + fs*.022, .0025 + fs*.009);
+        float print = smoothstep(1., .5, length(fd))*step(.01, s0);
+        Lg -= 7.*print;
+        Lg += 3.*smoothstep(1.3, .9, length(fd - vec2(0., .7)))*(1. - print)*step(.01, s0);
+        vec3 snow = vec3(bg(Lg), lch(0., 9. + 3.*print, 252.).yz);
+        // warm spill from the window and the door onto the snow (focal group)
+        float sp = exp(-pow((p.x - 1.04)/.11, 2.) - pow((p.y - (y0 - .035))/.035, 2.));
+        sp += .8*exp(-pow((p.x - 1.165)/.05, 2.) - pow((p.y - (y0 - .02))/.03, 2.));
+        sp *= fl*smoothstep(52., 92., Lwin + uC*.35);
+        snow.x = mix(snow.x, Lwin, .07*clamp(sp, 0., 1.)*clamp(uF/80., 0., 1.));
+        snow.yz = mix(snow.yz, lch(0., uC*.75, 62.).yz, clamp(sp, 0., 1.)*.8);
+        // frost glints in the window light
+        vec2 gq = p*vec2(220., 520.); vec2 gi = floor(gq);
+        float gr = h1(gi + 11.);
+        float glint = step(.965, gr)*smoothstep(.35, .0, length(fract(gq) - .5))*max(0., sin(ph*floor(2. + gr*3.) + gr*60.));
+        snow.x += glint*clamp(sp, 0., 1.)*(Lwin - snow.x)*.6;
+        col = mix(col, snow, a);
+      }
+
+      // ---- pines behind the cabin and on the left
+      float tr = 0.;
+      tr = max(tr, pine(p, vec2(.93, snowTop(.93) - .01), .16, .045, .1));
+      tr = max(tr, pine(p, vec2(.985, snowTop(.985) - .01), .21, .05, .4));
+      tr = max(tr, pine(p, vec2(1.255, snowTop(1.255) - .01), .23, .055, .7));
+      tr = max(tr, pine(p, vec2(1.33, snowTop(1.33) - .01), .17, .045, .2));
+      tr = max(tr, pine(p, vec2(1.41, snowTop(1.41) - .01), .26, .06, .9));
+      tr = max(tr, pine(p, vec2(1.5, snowTop(1.5) - .01), .2, .05, .5));
+      tr = max(tr, pine(p, vec2(1.575, snowTop(1.575) - .01), .29, .065, .3));
+      tr = max(tr, pine(p, vec2(.3, snowTop(.3) - .01), .19, .05, .6));
+      tr = max(tr, pine(p, vec2(.37, snowTop(.37) - .01), .13, .04, .15));
+      tr = max(tr, pine(p, vec2(.6, snowTop(.6) - .01), .1, .03, .8));
+      // big near pine at the left edge
+      float big = pine(p, vec2(.1, -.08), 1.02, .19, .35);
+      float near = max(big, pine(p, vec2(.2, .02), .5, .09, .65));
+      // a few snow-lit branch tips
+      float tip = step(.93, vn(p*vec2(260., 120.)))*.5;
+      col = mix(col, vec3(bg(4. + 16.*tip), lch(0., 6., 215.).yz), tr);
+      col = mix(col, vec3(bg(2. + 14.*tip), lch(0., 5., 215.).yz), near);
+
+      // ---- cabin
+      vec2 pc = vec2(cx, y0) + (p - vec2(cx, y0))/KC; float pxc = px/KC;
+      vec2 b0 = vec2(cx - .1, y0), b1 = vec2(cx + .1, y0 + .095);
+      float body = box(pc, b0, b1, pxc);
+      float ry = y0 + .095, apex = y0 + .175;
+      float roofH = apex - ry + .01;
+      float rq = (pc.y - (ry - .006))/roofH;
+      float roof = step(0., rq)*step(rq, 1.)*smoothstep(pxc, -pxc, abs(pc.x - cx) - (.125*(1. - rq)));
+      float rsn = roof*smoothstep(-pxc, pxc, abs(pc.x - cx) - (.125*(1. - rq)) + .011);  // snow on the roof edge
+      float chim = box(pc, vec2(cx + .05, ry + .03), vec2(cx + .068, apex + .012), pxc);
+      vec3 wall = vec3(Lwall, lch(0., uC*.45, 255.).yz);
+      wall.x -= 1.5*step(.5, fract((pc.y - y0)*95.))*body;            // log courses
+      col = mix(col, wall, body);
+      col = mix(col, vec3(Lwall*.85, wall.yz), max(roof, chim));
+      col = mix(col, vec3(bg(80.), lch(0., 8., 252.).yz), rsn*(1. - chim));
+      // door, ajar: a thin warm line
+      float door = box(pc, vec2(cx + .042, y0), vec2(cx + .075, y0 + .066), pxc);
+      col = mix(col, vec3(Lwall*.7, wall.yz), door);
+      float crack = box(pc, vec2(cx + .07, y0 + .002), vec2(cx + .0745, y0 + .064), pxc*.6);
+      // window: glass, mullions, bloom
+      vec2 wq = abs(pc - wc);
+      float win = box(pc, wc - vec2(.029, .024), wc + vec2(.029, .024), pxc);
+      float mull = step(wq.x, .0018) + step(wq.y, .0018);
+      float glass = win*(1. - clamp(mull, 0., 1.));
+      float Lg2 = Lwin*(.97 + .03*fl) - 3.*smoothstep(-.024, .024, pc.y - wc.y);
+      vec3 lit = vec3(Lg2, lch(0., uC, 68. - 10.*(pc.y - wc.y)/.024).yz);
+      col = mix(col, lit, max(glass, crack*.9));
+      float wd = length(max(wq - vec2(.029, .024), 0.));
+      float bloom = (.55*exp(-wd/.008) + .07*exp(-wd/.045))*(1. - win)*fl;
+      col.x = mix(col.x, Lwin, clamp(bloom, 0., 1.)*clamp(uF/60., 0., 1.)*.8);
+      col.yz = mix(col.yz, lit.yz, clamp((.55*exp(-wd/.008) + .35*exp(-wd/.05))*(1. - win)*fl*1.2, 0., 1.));
+
+      // ---- smoke from the chimney
+      vec2 sm = p - vec2(cx + .059*KC, y0 + (apex + .012 - y0)*KC);
+      if (sm.y > 0.) {
+        float drift = sm.y*sm.y*1.6 + sm.y*.2;
+        float wdt = .009 + sm.y*.16;
+        float n = loopNoise(vec2((sm.x - drift)*16., sm.y*10.), vec2(0., .8));
+        float s = smoothstep(wdt, wdt*.2, abs(sm.x - drift + (n - .5)*.05*smoothstep(0., .08, sm.y)))*(.35 + .65*smoothstep(.25, .7, n))*exp(-sm.y/.2)*smoothstep(0., .01, sm.y);
+        s = max(s, smoothstep(wdt, wdt*.3, abs(sm.x - drift))*exp(-sm.y/.04)*.8);
+        col = mix(col, vec3(col.x + 16.*uR, col.yz*.45), clamp(s*1.4, 0., .85));
+      }
+
+      // ---- snowfall, three depths
+      for (int i = 0; i < 3; i++) {
+        float fi = float(i);
+        float cs = .045 - fi*.011;                    // cell size: near layer biggest
+        float M = 40. - fi*2.;                        // cells fallen per loop; the field repeats every M cells
+        vec2 q = p/cs; q.y += mod(uT, LOOP)/LOOP*M; q.x += .4*sin(q.y*TAU/M*3. + fi);
+        vec2 ci = floor(q), cf = fract(q) - .5;
+        ci.y = mod(ci.y, M);
+        float r = h1(ci + fi*13.);
+        if (r > .78 + fi*.05) {
+          vec2 off = vec2(h1(ci + 2.3), h1(ci + 5.9)) - .5;
+          off.x += .25*sin(ph + r*TAU);
+          float rad = (.07 + .05*r)*(1. - fi*.18);
+          float soft = rad*(1.2 - fi*.35);
+          float f = smoothstep(rad + soft, rad - soft*.3, length(cf - off*.6));
+          col.x = mix(col.x, bg(70.), f*(.3 - fi*.06));
+          col.yz *= 1. - f*.3;
+        }
+      }
+
+      // ---- the knobs that act on the whole frame
+      float hr = radians(uH);
+      col.yz = mat2(cos(hr), sin(hr), -sin(hr), cos(hr))*col.yz;
+      col.x = clamp(col.x, 0., 100.);
+      col.x = mix(post(col.x, uNA), post(col.x, uNB), uNM*step(uPostX, gl_FragCoord.x/uRes.x));
+      o = vec4(lab2srgb(col), 1.);
+    }`;
+
+    const DOWN = COMMON + `
+    uniform sampler2D uTex; uniform vec2 uTexel;
+    void main(){
+      vec2 d = uTexel*.75;
+      o = .25*(texture(uTex, v + vec2(-d.x, -d.y)) + texture(uTex, v + vec2(d.x, -d.y)) + texture(uTex, v + vec2(-d.x, d.y)) + texture(uTex, v + vec2(d.x, d.y)));
+    }`;
+    const BLUR = COMMON + `
+    uniform sampler2D uTex; uniform vec2 uDir;
+    void main(){
+      vec4 s = vec4(0.); float w = 0.;
+      for (int i = -7; i <= 7; i++) { float fi = float(i); float k = exp(-fi*fi/(2.*2.5*2.5)); s += k*texture(uTex, v + uDir*fi); w += k; }
+      o = s/w;
+    }`;
+    const FINAL = COMMON + `
+    uniform sampler2D uSharp, uBlur;
+    uniform float uSquint, uSplit, uDiv;
+    void main(){
+      vec3 a = texture(uSharp, v).rgb, b = texture(uBlur, v).rgb;
+      vec3 c = mix(a, b, uSquint);
+      vec3 lab = lin2lab(dec(c));
+      float grey = max(uSquint*.92, step(uSplit, v.x));
+      lab.yz *= 1. - grey;
+      vec3 rgb = lab2srgb(lab);
+      // divider
+      float px = 1./uDiv;
+      float line = smoothstep(1.2*px, 0., abs(v.x - uSplit))*smoothstep(.0, .02, uSplit)*smoothstep(1., .98, uSplit);
+      rgb = mix(rgb, vec3(1.), line*.55);
+      // a hair of noise against banding
+      rgb += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)))*43758.5453) - .5)/255.;
+      o = vec4(rgb, 1.);
+    }`;
+
+    function prog(fs) {
+      const p = gl.createProgram();
+      for (const [type, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fs]]) {
+        const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+        gl.attachShader(p, s);
+      }
+      gl.bindAttribLocation(p, 0, 'a');
+      gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+      const u = {};
+      const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+      for (let i = 0; i < n; i++) { const name = gl.getActiveUniform(p, i).name; u[name] = gl.getUniformLocation(p, name); }
+      return { p, u };
+    }
+    const progScene = prog(SCENE), progDown = prog(DOWN), progBlur = prog(BLUR), progFinal = prog(FINAL);
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+    function target(w, h) {
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const fb = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      return { tex, fb, w, h };
+    }
+    let T = null;
+
+    // ---------------------------------------------------------------- size
+    let W = 0, H = 0, DPR = 1, BW = 0, BH = 0, SW = 188, SH = 58, MAP = [0, 0, 0, 0];
+    function resize() {
+      const r = demo.getBoundingClientRect();
+      if (!r.width || !r.height) return false;
+      const dpr = Math.min(1.75, devicePixelRatio || 1);
+      if (r.width === W && r.height === H && dpr === DPR) return false;
+      W = r.width; H = r.height; DPR = dpr;
+      BW = Math.round(W * DPR); BH = Math.round(H * DPR);
+      canvas.width = BW; canvas.height = BH;
+      if (T) for (const t of Object.values(T)) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fb); }
+      const qw = Math.max(8, Math.round(BW / 4)), qh = Math.max(8, Math.round(BH / 4));
+      T = { sharp: target(BW, BH), down: target(qw, qh), b1: target(qw, qh), b2: target(qw, qh) };
+      // Cover the 1.6 × 1 design; when cropping sides, keep the cabin in.
+      const asp = BW / BH;
+      if (asp >= 1.6) { const s = 1.6 / BW; MAP = [s, s, 0, .5 - BH * s / 2]; }
+      else { const s = 1 / BH; const vis = BW * s; MAP = [s, s, Math.min(1.6 - vis, Math.max(0, 1.0 - vis * .62)), 0]; }
+      demo.classList.toggle('is-narrow', W < 560);
+      const rd = Math.min(2, devicePixelRatio || 1);
+      SW = W < 560 ? 104 : 188; SH = W < 560 ? 34 : 58;
+      strip.width = Math.round(SW * rd); strip.height = Math.round(SH * rd);
+      sctx.setTransform(rd, 0, 0, rd, 0, 0);
+      return true;
+    }
+
+    // ---------------------------------------------------------------- state shown
+    // S: what is on screen, easing toward P so every change glides.
+    const S = { focal: P.focal, range: P.range, moon: P.moon, hue: P.hue, chroma: P.chroma };
+    let sq = 0, split = 1, nA = 0, nB = 0, nM = 1, clock = 0, dragging = false;
+    const nOf = v => v >= 6 ? 0 : v;
+    function settle(dt) {
+      const k = 1 - Math.exp(-dt / 120);
+      let busy = false;
+      for (const id in S) {
+        // hue goes the short way round, so 345° to 0° is a small step, not a spin
+        const d = id === 'hue' ? ((P.hue - S.hue) % 360 + 540) % 360 - 180 : P[id] - S[id];
+        if (Math.abs(d) > .02) { S[id] += d * k; busy = true; } else S[id] = P[id];
+      }
+      const ks = 1 - Math.exp(-dt / 170);
+      const sqT = squint ? 1 : 0;
+      if (Math.abs(sqT - sq) > .002) { sq += (sqT - sq) * ks; busy = true; } else sq = sqT;
+      const spT = values ? splitAt : 1;
+      if (dragging) split = spT;
+      else if (Math.abs(spT - split) > .001) { split += (spT - split) * (1 - Math.exp(-dt / 200)); busy = true; } else split = spT;
+      const nT = nOf(P.steps);
+      if (nT !== nB) { nA = nM > .5 ? nB : nA; nB = nT; nM = 0; }
+      if (nM < 1) { nM = Math.min(1, nM + dt / 320); busy = true; }
+      return busy;
+    }
+
+    // Embed: a 6 s loop. Colour, values wipe in from the right to just past
+    // the middle, everything rounds to three values, then back.
+    const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    function embedState() {
+      const t = ((clock / 1000) % 6 + 6) % 6;
+      split = 1 - .58 * (sm(1.2, 2.2, t) - sm(4.8, 5.7, t));
+      nA = 0; nB = 3; nM = sm(2.8, 3.3, t) * (1 - sm(4.2, 4.7, t));
+      sq = 0;
+    }
+
+    // ---------------------------------------------------------------- draw
+    let hist = null, changed = true, stale = true, readN = 0;
+    function draw() {
+      if (!T) return;
+      // scene
+      gl.useProgram(progScene.p);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, T.sharp.fb);
+      gl.viewport(0, 0, BW, BH);
+      const u = progScene.u;
+      gl.uniform2f(u.uRes, BW, BH);
+      gl.uniform4f(u.uMap, ...MAP);
+      gl.uniform1f(u.uT, clock / 1000);
+      gl.uniform1f(u.uF, S.focal);
+      gl.uniform1f(u.uR, S.range / 100);
+      gl.uniform1f(u.uM, S.moon);
+      gl.uniform1f(u.uH, S.hue);
+      gl.uniform1f(u.uC, S.chroma);
+      gl.uniform1f(u.uNA, nA); gl.uniform1f(u.uNB, nB); gl.uniform1f(u.uNM, nM);
+      gl.uniform1f(u.uPostX, embed ? split : 0);  // the preview rounds only the values side
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      // quarter-size copy, then blur it both ways
+      gl.useProgram(progDown.p);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, T.down.fb);
+      gl.viewport(0, 0, T.down.w, T.down.h);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.sharp.tex);
+      gl.uniform1i(progDown.u.uTex, 0);
+      gl.uniform2f(progDown.u.uTexel, 1 / BW, 1 / BH);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (!embed && (!hist || changed && ++readN % 8 === 0 || !changed && stale)) { readHist(); stale = changed; }
+      else if (changed) stale = true;
+      if (sq > .001) {
+        gl.useProgram(progBlur.p);
+        gl.uniform1i(progBlur.u.uTex, 0);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, T.b1.fb);
+        gl.bindTexture(gl.TEXTURE_2D, T.down.tex);
+        // sigma = 1.2% of the frame width, whatever the resolution (2.5 taps per sigma)
+        gl.uniform2f(progBlur.u.uDir, .012 / 2.5, 0);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, T.b2.fb);
+        gl.bindTexture(gl.TEXTURE_2D, T.b1.tex);
+        gl.uniform2f(progBlur.u.uDir, 0, .012 / 2.5 * BW / BH);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+      // to screen
+      gl.useProgram(progFinal.p);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, BW, BH);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.sharp.tex);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T.b2.tex);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.uniform1i(progFinal.u.uSharp, 0); gl.uniform1i(progFinal.u.uBlur, 1);
+      gl.uniform1f(progFinal.u.uSquint, sq);
+      gl.uniform1f(progFinal.u.uSplit, split);
+      gl.uniform1f(progFinal.u.uDiv, BW);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (!embed) drawStrip();
+    }
+
+    // ---------------------------------------------------------------- value strip
+    const BINS = 50;
+    const dec = c => c <= .04045 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4);
+    const DEC = new Float32Array(256).map((_, i) => dec(i / 255));
+    const fwd = t => t > Math.pow(6/29, 3) ? Math.cbrt(t) : t / (3 * (6/29) ** 2) + 4/29;
+    const Lstar = y => 116 * fwd(y) - 16;
+    const finv = t => t > 6/29 ? t*t*t : 3 * (6/29) ** 2 * (t - 4/29);
+    const Yof = L => finv((L + 16) / 116);
+    const ratio = (a, b) => { const y1 = Yof(Math.max(a, b)), y2 = Yof(Math.min(a, b)); return (y1 + .05) / (y2 + .05); };
+    // Read the quarter-size frame back a few times a second and bin its L*.
+    let pixels = null;
+    function readHist() {
+      const { w, h } = T.down;
+      if (!pixels || pixels.length !== w * h * 4) pixels = new Uint8Array(w * h * 4);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, T.down.fb);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      const bins = new Float32Array(BINS);
+      for (let i = 0; i < pixels.length; i += 4) {
+        const y = .2126 * DEC[pixels[i]] + .7152 * DEC[pixels[i+1]] + .0722 * DEC[pixels[i+2]];
+        bins[Math.min(BINS - 1, Math.floor(Lstar(y) / 100 * BINS))]++;
+      }
+      const total = w * h;
+      hist = Array.from(bins, b => b / total);
+    }
+    const post = (L, n) => n < 2 ? L : 100 * Math.min(n - 1, Math.floor(n * L / 100)) / (n - 1);
+    const shown = L => { const a = post(L, nA), b = post(L, nB); return a + (b - a) * nM; };
+    // sky lightness behind the moon, as the shader builds it
+    function skyAtMoon() {
+      const sy = sm(.36, 1, .79);
+      const Ls = 31 + (8 - 31) * Math.pow(sy, .75);
+      return 30 + S.range / 100 * (Ls - 30);
+    }
+    function drawStrip() {
+      const c = sctx, w = SW, h = SH, small = SW < 150;
+      c.clearRect(0, 0, w, h);
+      if (!hist) return;
+      const x0 = small ? 6 : 8, x1 = w - x0, top = small ? 4 : 6, base = small ? 22 : 34, bw = (x1 - x0) / BINS;
+      // backing so the strip reads on any frame
+      c.fillStyle = 'rgba(6,7,10,.55)';
+      c.beginPath(); c.roundRect(0, 0, w, h, 9); c.fill();
+      const peak = Math.max(...hist.map(Math.sqrt), .01);
+      for (let i = 0; i < BINS; i++) {
+        const v = Math.sqrt(hist[i]) / peak;
+        if (v < .01) continue;
+        const L = (i + .5) / BINS * 100;
+        const g = Math.round(Math.pow(Yof(L), 1 / 2.2) * 255);
+        c.fillStyle = `rgb(${g},${g},${g})`;
+        const bh = Math.max(1, v * (base - top));
+        c.fillRect(x0 + i * bw + .25, base - bh, bw - .5, bh);
+      }
+      c.fillStyle = '#ffffff22'; c.fillRect(x0, base + .5, x1 - x0, 1);
+      const X = L => x0 + Math.max(0, Math.min(100, L)) / 100 * (x1 - x0);
+      const Lw = shown(52 + S.focal / 2), Ld = shown(52 - S.focal / 2), Lm = shown(S.moon), Lsk = shown(skyAtMoon());
+      const tick = (L, col, up) => { c.fillStyle = col; c.beginPath(); const x = X(L); c.moveTo(x, base + 2); c.lineTo(x - 3, base + 7); c.lineTo(x + 3, base + 7); c.fill(); };
+      // the focal jump as a bracket under the axis
+      c.strokeStyle = '#ffd59a'; c.lineWidth = 1.5;
+      c.beginPath(); c.moveTo(X(Ld), base + 4.5); c.lineTo(X(Lw), base + 4.5); c.stroke();
+      c.strokeStyle = '#9fb6ff99'; c.lineWidth = 1;
+      c.beginPath(); c.moveTo(X(Lsk), base + 8.5); c.lineTo(X(Lm), base + 8.5); c.stroke();
+      tick(Lw, '#ffd59a'); tick(Ld, '#ffd59a');
+      if (small) return;
+      c.font = '500 9.5px Inter, system-ui, sans-serif';
+      c.textBaseline = 'top';
+      c.textAlign = 'left';
+      c.fillStyle = '#ffd59acc';
+      c.fillText('window ' + ratio(Lw, Ld).toFixed(1) + ':1', x0, base + 12);
+      c.textAlign = 'right';
+      c.fillStyle = '#b9c8ffb0';
+      c.fillText('moon ' + ratio(Lm, Lsk).toFixed(1) + ':1', x1, base + 12);
+    }
+
+    // ---------------------------------------------------------------- presets
+    let seq = null;
+    function stepSeq(dt) {
+      if (!seq) return;
+      seq.t += dt;
+      while (seq && seq.i < seq.list.length && seq.list[seq.i][0] <= seq.t) seq.list[seq.i++][1]();
+      if (seq && seq.i >= seq.list.length) seq = null;
+    }
+
+    let waitToken = 0, waiting = false;
+    function whenInView(fn) {
+      const token = ++waitToken, start = performance.now();
+      waiting = true;
+      let lastTop = null, still = 0;
+      const tick = () => {
+        if (token !== waitToken) return;
+        const r = demo.getBoundingClientRect();
+        const inView = r.top >= -4 && r.bottom <= innerHeight + 4 || r.height > innerHeight && r.top <= 0 && r.bottom >= innerHeight;
+        still = lastTop !== null && Math.abs(r.top - lastTop) < .5 ? still + 1 : 0;
+        lastTop = r.top;
+        if (inView && still >= 6 || performance.now() - start > 2500) setTimeout(() => { if (token === waitToken) { waiting = false; fn(); } }, 120);
+        else requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }
+
+    function clearPreset() {
+      preset = null; seq = null; tweens.clear();
+      waitToken++; waiting = false;
+      showing.textContent = '';
+      showing.className = 'fx-showing';
+      document.querySelectorAll('.fx-try[aria-pressed="true"]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    }
+    function applyPreset(id) {
+      clearPreset();
+      const pr = PRESETS[id];
+      for (const k of KNOBS) setKnob(k.id, pr?.from[k.id] ?? k.value);
+      squint = false; values = false; splitAt = 0;
+      controls();
+      preset = id;
+    }
+    document.querySelectorAll('.fx-try').forEach(btn => btn.addEventListener('click', () => {
+      const id = btn.dataset.preset, pr = PRESETS[id];
+      // Pressing the active preset again replays it.
+      applyPreset(id);
+      btn.setAttribute('aria-pressed', 'true');
+      showing.textContent = pr.label;
+      showing.className = 'fx-showing is-on ' + (pr.good ? 'is-good' : 'is-bad');
+      if (!playing) { playing = true; sync(); }
+      window.fxReveal?.(demo);
+      whenInView(() => { seq = { t: 0, i: 0, list: pr.seq }; kick(); });
+    }));
+    byId('reset').onclick = () => { applyPreset(null); preset = null; kick(); };
+    squintBtn.onclick = () => { clearPreset(); setSquint(!squint); };
+    valuesBtn.onclick = () => { clearPreset(); setValues(!values); };
+
+    // ---------------------------------------------------------------- input
+    demo.addEventListener('keydown', e => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const k = e.key;
+      if (k === 's' || k === 'S') { e.preventDefault(); clearPreset(); setSquint(!squint); }
+      else if (k === 'v' || k === 'V') { e.preventDefault(); clearPreset(); setValues(!values); }
+      else if (k >= '2' && k <= '5') { e.preventDefault(); clearPreset(); setKnob('steps', +k); }
+      else if (k === '0' || k === '1') { e.preventDefault(); clearPreset(); setKnob('steps', 6); }
+      else if (k === 'ArrowLeft' || k === 'ArrowRight') {
+        e.preventDefault(); clearPreset();
+        setKnob('hue', (P.hue + (k === 'ArrowRight' ? 15 : -15) + 360) % 360);
+      }
+    });
+    // Drag across the stage: colour to the left of the pointer, values to the right.
+    function dragTo(e) {
+      const r = demo.getBoundingClientRect();
+      splitAt = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+      values = true; controls(); kick();
+    }
+    demo.addEventListener('pointerdown', e => {
+      if (embed || e.button !== 0) return;
+      clearPreset();
+      dragging = true; demo.setPointerCapture(e.pointerId); dragTo(e);
+    });
+    demo.addEventListener('pointermove', e => { if (dragging) dragTo(e); });
+    const endDrag = () => {
+      if (!dragging) return;
+      dragging = false;
+      if (splitAt > .97) setValues(false); else if (splitAt < .03) setValues(true, 0);
+      kick();
+    };
+    demo.addEventListener('pointerup', endDrag);
+    demo.addEventListener('pointercancel', endDrag);
+
+    // ---------------------------------------------------------------- loop
+    let raf = 0, last = 0, onScreen = true;
+    function frame(now) {
+      raf = -1; // a kick() during this frame must not start a second loop
+      const dt = Math.min(50, Math.max(0, now - last));
+      last = now;
+      const resized = resize();
+      if (playing) clock += dt;
+      stepSeq(dt);
+      stepTweens(dt);
+      const busy = embed ? (embedState(), false) : settle(dt);
+      changed = playing || busy || resized || dragging;
+      draw();
+      raf = 0;
+      if ((playing || busy || seq || tweens.size || waiting || resized || dragging || stale) && !document.hidden && onScreen) raf = requestAnimationFrame(frame);
+    }
+    // Start the loop from idle; a running loop keeps its own timing.
+    function loop() {
+      if (raf || document.hidden || !onScreen) return;
+      last = performance.now();
+      raf = requestAnimationFrame(frame);
+    }
+    function kick() { loop(); }
+
+    function sync() {
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed', String(playing));
+      if (document.hidden || !onScreen) { cancelAnimationFrame(raf); raf = 0; }
+      else kick();
+    }
+    playBtn.onclick = () => { playing = !playing; sync(); };
+    document.addEventListener('visibilitychange', sync);
+    new IntersectionObserver(es => { onScreen = es[es.length - 1].isIntersecting; sync(); }).observe(demo);
+    reduced.addEventListener('change', () => { if (reduced.matches) { playing = false; sync(); } });
+    if (embed) window.addEventListener('message', e => {
+      if (e.source !== parent) return;
+      if (e.data?.fx === 'pause') playing = false;
+      else if (e.data?.fx === 'play') playing = true;
+      else return;
+      sync();
+    });
+    new ResizeObserver(() => kick()).observe(demo);
+
+    controls();
+    // A still that already shows the idea: start a little into the loop.
+    clock = embed ? 0 : 1400;
+    resize();
+    draw();
+    sync();
+  })();
+  </script>
+</body>
+
+</html>
