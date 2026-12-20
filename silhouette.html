@@ -159,6 +159,577 @@
     </section>
   </main>
 
+  <script type="text/plain" id="fx-take" data-file="silhouette.html" data-note="One file, Canvas 2D. Switch off the colour and see who you can still recognise.">
+<!doctype html>
+<!-- Silhouette · fx.yanisneverlies.com/silhouette · MIT
+     Pose {{open}}% open, build difference {{build}}%, backdrop {{back}}%, rim {{rim}}%,
+     detail {{detail}}%, size {{size}}%. {{lighting}}. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Silhouette</title>
+<style>
+body { margin: 0; background: #05080c; color: #def; font: 14px system-ui; text-align: center; }
+button { color: inherit; background: #17202e; border: 1px solid #49607a; padding: .6em 1em; border-radius: 2em; margin: .6em; cursor: pointer; }
+canvas { display: block; width: min(100%, 132vh); aspect-ratio: 1.6; margin: auto; }
+</style>
+<canvas aria-label="Four figures on a backlit stage"></canvas>
+<button>Toggle black fill</button>
+<script>
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const stage = document.querySelector('canvas'), sctx = stage.getContext('2d');
+const P = { open: {{open}}, build: {{build}}, back: {{back}}, rim: {{rim}}, detail: {{detail}}, size: {{size}} };
+let black = {{black}}, clock = 0, W = 1, H = 1, DPR = 1;
+function resize() {
+  W = Math.max(1, stage.clientWidth);
+  H = Math.max(1, stage.clientHeight);
+  DPR = Math.min(2, devicePixelRatio || 1);
+  stage.width = Math.max(1, Math.round(W * DPR));
+  stage.height = Math.max(1, Math.round(H * DPR));
+  layout();
+}
+function draw() {
+  render({
+    t: clock / 1000, S: scaleFor(P.size), fy: feetY(P.size),
+    o: P.open / 100, s: P.build / 100, b: P.back / 100, r: P.rim / 100, d: P.detail / 100,
+    black
+  });
+}
+document.querySelector('button').onclick = () => { black = !black; draw(); };
+
+const TAU = Math.PI * 2;
+const lerp = (a, b, u) => a + (b - a) * u;
+const mix = (c1, c2, u) => c1.map((v, i) => Math.round(lerp(v, c2[i], u)));
+const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, a)})`;
+// A tapered capsule from a to b, one consistent winding so parts never punch holes.
+function cap(c, ax, ay, bx, by, ra, rb) {
+  const th = Math.atan2(by - ay, bx - ax);
+  c.moveTo(ax + Math.cos(th + Math.PI / 2) * ra, ay + Math.sin(th + Math.PI / 2) * ra);
+  c.arc(ax, ay, ra, th + Math.PI / 2, th + 3 * Math.PI / 2);
+  c.arc(bx, by, rb, th - Math.PI / 2, th + Math.PI / 2);
+  c.closePath();
+}
+function poly(c, pts) { c.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]); c.closePath(); }
+function smoothPoly(c, pts) {
+  // closed curve through the midpoints, using the points as controls
+  const n = pts.length, m = i => pts[(i + n) % n];
+  c.moveTo((m(-1)[0] + m(0)[0]) / 2, (m(-1)[1] + m(0)[1]) / 2);
+  for (let i = 0; i < n; i++) { const p = m(i), q = m(i + 1); c.quadraticCurveTo(p[0], p[1], (p[0] + q[0]) / 2, (p[1] + q[1]) / 2); }
+  c.closePath();
+}
+function painter(c, pal, detail) {
+  return {
+    c, pal,
+    fill(role, fn, rule) { c.beginPath(); fn(c); c.fillStyle = pal[role]; c.fill(rule || 'nonzero'); },
+    det(fn) { if (detail <= 0.01) return; c.save(); c.globalAlpha = detail; fn(c); c.restore(); },
+  };
+}
+
+// ---------------------------------------------------------------- cast
+// Units: feet at y = 0, y up, the average figure is about 1 tall. Local +x is the way it faces.
+const GEN = { legL: .44, legW: .05, torsoH: .3, shW: .28, waW: .2, headR: .085, armL: .36, armW: .04, neck: .035, footL: .05, bulge: .02 };
+const GPOSE = { a: [[.06, .4], [.06, .4]], e: [[.1, .3], [.1, .3]], spread: [.005, .06] };
+const CAST = [
+  { name: 'Lamplighter', x: -1.5, face: 1, ph: .3, sway: 1,
+    build: { legL: .62, legW: .034, torsoH: .37, shW: .23, waW: .15, headR: .07, armL: .5, armW: .03, neck: .045, footL: .06, bulge: 0, hem: 1, hat: 1, pole: 1 },
+    pose: { a: [[.03, .7], [.05, .32]], e: [[0, -.55], [.1, .55]], spread: [0, .06] },
+    pal: { dark: '#1a1e29', body: '#226068', skin: '#d6ab84', hat: '#2b303d', metal: '#7d6a52', glow: '#ffcf7a', eye: '#fff4dc', trim: '#e3b865' } },
+  { name: 'Hopper', x: -.68, face: 1, ph: 2.1, sway: 1.6,
+    build: { legL: .15, legW: .045, torsoH: .19, shW: .15, waW: .19, headR: .125, armL: .17, armW: .033, neck: .015, footL: .1, bulge: .05, ears: 1, tail: 1 },
+    pose: { a: [[.02, 1.05], [.02, .85]], e: [[.25, .5], [.25, .6]], spread: [0, .05] },
+    pal: { dark: '#3a3052', body: '#8b77bd', skin: '#cdbde9', metal: '#6f5f9a', glow: '#f0a3bd', eye: '#ffffff', trim: '#f0a3bd' } },
+  { name: 'Bulwark', x: .4, face: -1, ph: 4.0, sway: .55,
+    build: { legL: .2, legW: .1, torsoH: .36, shW: .6, waW: .48, headR: .07, armL: .36, armW: .085, neck: 0, footL: .07, bulge: .1, pauld: 1, shield: 1, helm: 1 },
+    pose: { a: [[.12, 1.05], [.1, .42]], e: [[.25, .35], [.3, .95]], spread: [.01, .1] },
+    pal: { dark: '#2a1f1d', body: '#9c5530', alt: '#c27a45', skin: '#b9805e', metal: '#8c939c', glow: '#e8c07a', eye: '#ffe2c4', trim: '#e8c07a' } },
+  { name: 'Wayfarer', x: 1.45, face: -1, ph: 5.2, sway: .9,
+    build: { legL: .46, legW: .045, torsoH: .32, shW: .27, waW: .19, headR: .082, armL: .4, armW: .038, neck: .03, footL: .06, bulge: .01, cape: 1, staff: 1, hood: 1 },
+    pose: { a: [[.04, .62], [.05, .35]], e: [[.1, .5], [.12, .25]], spread: [.005, .08] },
+    pal: { dark: '#2a2320', body: '#c49d55', cape: '#922e3f', skin: '#d8b08c', metal: '#7a6a4e', glow: '#d9d2b5', eye: '#ffffff', trim: '#f2d38a' } },
+];
+for (const ch of CAST) ch.pal.alt ??= ch.pal.body, ch.pal.cape ??= ch.pal.body, ch.pal.hat ??= ch.pal.dark;
+
+// Build and pose for character i under the current knobs, then its joints at time t.
+function rig(ch, t, o, s) {
+  const B = {};
+  for (const key of new Set([...Object.keys(GEN), ...Object.keys(ch.build)])) B[key] = lerp(GEN[key] ?? 0, ch.build[key] ?? GEN[key] ?? 0, s);
+  const pick = (g, own) => lerp(lerp(g[0], own[0], s), lerp(g[1], own[1], s), o);
+  const ph = ch.ph, sw = ch.sway;
+  const br = Math.sin(TAU * t / 3 + ph);
+  const sway = Math.sin(TAU * t / 6 + ph * 1.7);
+  const hipY = B.legL;
+  const torsoH = B.torsoH * (1 + .014 * br * sw);
+  const shY = hipY + torsoH;
+  const hipX = B.waW * .28;
+  const spread = pick(GPOSE.spread, ch.pose.spread);
+  const R = { B, o, s, t, ph, br, sway, hipY, shY, torsoH, hipX, spread, feet: [-(hipX + spread), hipX + spread] };
+  R.sh = []; R.el = []; R.hand = [];
+  for (let i = 0; i < 2; i++) {
+    const sd = i ? 1 : -1;
+    const a = pick(GPOSE.a[i], ch.pose.a[i]) + .03 * sw * Math.sin(TAU * t / 3 + ph + i * 1.3);
+    const e = pick(GPOSE.e[i], ch.pose.e[i]) + .05 * sw * Math.sin(TAU * t / 3 + ph + i * 2.1 + .6);
+    const sh = { x: sd * (B.shW / 2 - B.armW * .7), y: shY - B.armW * .9 + .004 * br };
+    const l1 = B.armL * .5;
+    const el = { x: sh.x + sd * Math.sin(a) * l1, y: sh.y - Math.cos(a) * l1 };
+    const hand = { x: el.x + sd * Math.sin(a + e) * l1, y: el.y - Math.cos(a + e) * l1 };
+    R.sh.push(sh); R.el.push(el); R.hand.push(hand);
+  }
+  R.head = { x: .006 * sway * sw, y: shY + B.neck + B.headR * .92 + .004 * br, r: B.headR };
+  return R;
+}
+
+function drawLegs(g, R) {
+  const { B, hipY, hipX, feet } = R;
+  for (let i = 0; i < 2; i++) {
+    const sd = i ? 1 : -1;
+    g.fill('dark', c => cap(c, sd * hipX, hipY, feet[i], B.legW * .7, B.legW, B.legW * .78));
+    g.fill('dark', c => c.ellipse(feet[i] + B.footL * .45, B.legW * .42, B.legW * .8 + B.footL * .55, B.legW * .45 + .006, 0, 0, TAU));
+  }
+}
+function drawTorso(g, R, role = 'body') {
+  const { B, hipY, shY, torsoH } = R;
+  const w = B.waW / 2, s2 = B.shW / 2, bu = B.bulge;
+  g.fill(role, c => {
+    c.moveTo(-w, hipY - .04);
+    c.lineTo(w, hipY - .04);
+    c.bezierCurveTo(w + bu, hipY + torsoH * .35, s2 + bu * .4, shY - torsoH * .3, s2, shY - B.armW * 1.1);
+    c.quadraticCurveTo(s2, shY + .012, s2 - B.armW * 1.4, shY + .014);
+    c.lineTo(-s2 + B.armW * 1.4, shY + .014);
+    c.quadraticCurveTo(-s2, shY + .012, -s2, shY - B.armW * 1.1);
+    c.bezierCurveTo(-s2 - bu * .4, shY - torsoH * .3, -w - bu, hipY + torsoH * .35, -w, hipY - .04);
+    c.closePath();
+  });
+}
+function drawHead(g, R, role = 'skin') {
+  const { B, shY, head } = R;
+  if (B.neck > .005) g.fill(role, c => cap(c, 0, shY - .01, head.x, head.y - head.r * .5, B.headR * .42, B.headR * .42));
+  g.fill(role, c => c.ellipse(head.x, head.y, head.r, head.r * 1.06, 0, 0, TAU));
+}
+function drawArm(g, R, i, role = 'body') {
+  const { B } = R, sh = R.sh[i], el = R.el[i], h = R.hand[i];
+  g.fill(role, c => cap(c, sh.x, sh.y, el.x, el.y, B.armW, B.armW * .88));
+  g.fill(role, c => cap(c, el.x, el.y, h.x, h.y, B.armW * .88, B.armW * .74));
+  g.fill('skin', c => c.arc(h.x, h.y, B.armW * 1.08, 0, TAU));
+}
+function drawEyes(g, R, k = 1) {
+  const { head } = R;
+  g.det(c => {
+    c.fillStyle = g.pal.eye;
+    c.beginPath();
+    c.arc(head.x + head.r * .5, head.y + head.r * .12, head.r * .13 * k, 0, TAU);
+    c.arc(head.x + head.r * .05, head.y + head.r * .12, head.r * .11 * k, 0, TAU);
+    c.fill();
+  });
+}
+
+// Each draw returns anchors in local units (the lantern, for its light).
+const DRAW = {
+  Lamplighter(g, R) {
+    const { B, o, t, ph, hipY, shY, head } = R, out = {};
+    const hand = R.hand[0];
+    // pole in the back hand: a walking stick when tucked, held up and away when open
+    const A = B.pole;
+    if (A > .01) {
+      const phi = lerp(.02, .42, o) + .02 * Math.sin(TAU * t / 6 + ph);
+      const dir = { x: -Math.sin(phi), y: Math.cos(phi) };
+      const down = lerp(hand.y / dir.y, .22, o) * A, up = lerp(.3, .78, o) * A;
+      const b0 = { x: hand.x - dir.x * down, y: hand.y - dir.y * down }, top = { x: hand.x + dir.x * up, y: hand.y + dir.y * up };
+      g.fill('metal', c => cap(c, b0.x, b0.y, top.x, top.y, .011, .011));
+      const hook = { x: top.x - .075 * A, y: top.y + .012 * A };
+      g.fill('metal', c => cap(c, top.x, top.y, hook.x, hook.y, .009, .008));
+      const swing = .16 * Math.sin(TAU * t / 2 + ph) + .05 * Math.sin(TAU * t / 1.5 + ph * 2);
+      const L = .085 * A, lx = hook.x + Math.sin(swing) * L, ly = hook.y - Math.cos(swing) * L;
+      g.fill('metal', c => cap(c, hook.x, hook.y, lx, ly, .004, .004));
+      const lw = .034 * A, lh = .06 * A;
+      g.fill('metal', c => { c.save(); c.translate(lx, ly); c.rotate(swing); poly(c, [[-lw * .7, 0], [lw * .7, 0], [lw, -lh * .25], [lw * .8, -lh], [-lw * .8, -lh], [-lw, -lh * .25]]); c.restore(); });
+      g.fill('glow', c => { c.save(); c.translate(lx, ly); c.rotate(swing); c.rect(-lw * .55, -lh * .9, lw * 1.1, lh * .58); c.restore(); });
+      out.lantern = { x: lx + Math.sin(swing) * lh * .55, y: ly - Math.cos(swing) * lh * .55, A };
+    }
+    drawLegs(g, R);
+    // long coat: torso plus a hem that flares to the knees
+    const hem = B.hem, hl = hipY * .58 * hem, fl = .012 * Math.sin(TAU * t / 2 + ph + 1);
+    const w = B.waW / 2;
+    if (hem > .01) g.fill('body', c => poly(c, [[-w - .005, hipY + .02], [w + .005, hipY + .02], [w + .15 * hem + fl, hipY - hl], [w * .2 + fl, hipY - hl + .03 * hem], [-w - .13 * hem + fl, hipY - hl]]));
+    drawTorso(g, R);
+    drawArm(g, R, 0);
+    drawHead(g, R);
+    const hat = B.hat;
+    if (hat > .01) {
+      const hy = head.y + head.r * .62, tilt = -.08 + .015 * R.sway;
+      g.fill('hat', c => c.ellipse(head.x, hy, head.r * (1 + .95 * hat), .016 * hat + .004, tilt, 0, TAU));
+      g.fill('hat', c => { c.save(); c.translate(head.x, hy); c.rotate(tilt); poly(c, [[-head.r * .78, 0], [head.r * .78, 0], [head.r * .62, .2 * hat], [-head.r * .66, .21 * hat]]); c.restore(); });
+      g.det(c => { c.save(); c.translate(head.x, hy); c.rotate(tilt); c.fillStyle = g.pal.trim; c.fillRect(-head.r * .76, .012, head.r * 1.52, .022 * hat); c.restore(); });
+    }
+    drawArm(g, R, 1);
+    drawEyes(g, R);
+    g.det(c => {
+      c.fillStyle = g.pal.trim;
+      c.beginPath();
+      for (let k = 0; k < 4; k++) c.arc(.012, hipY + .04 + k * B.torsoH * .22, .009, 0, TAU);
+      c.fill();
+      c.strokeStyle = g.pal.trim; c.lineWidth = .009;
+      c.beginPath(); c.moveTo(w + .14 * hem + fl, hipY - hl + .02); c.lineTo(-w - .12 * hem + fl, hipY - hl + .02); c.stroke();
+      c.beginPath(); c.moveTo(-B.shW * .3, shY - .01); c.lineTo(.01, shY - .07); c.lineTo(B.shW * .3, shY - .01); c.stroke();
+    });
+    return out;
+  },
+  Hopper(g, R, ch) {
+    const { B, o, t, ph, hipY, shY, head } = R, out = {};
+    // tail: an S-curve in the air when open, wrapped low round the feet when tucked
+    const A = B.tail;
+    if (A > .01) {
+      const n = 12, base = { x: -B.waW / 2 + .01, y: hipY + .04 };
+      const pts = [];
+      for (let k = 0; k <= n; k++) {
+        const u = k / n, wv = Math.sin(TAU * t / 3 + ph - u * 2.2) * .03 * u;
+        const op = { x: base.x - u * .3, y: base.y + .26 * Math.sin(u * Math.PI * .85) - .04 * u + wv };
+        const tk = { x: base.x - .02 - .07 * Math.sin(u * Math.PI), y: base.y - u * (hipY + .02) + .02 * Math.sin(u * TAU) };
+        pts.push({ x: lerp(tk.x, op.x, o) * A + base.x * (1 - A), y: lerp(tk.y, op.y, o) * A + base.y * (1 - A) });
+      }
+      for (let k = 0; k < n; k++) g.fill('body', c => cap(c, pts[k].x, pts[k].y, pts[k + 1].x, pts[k + 1].y, .028 * A * (1 - .45 * k / n), .028 * A * (1 - .45 * (k + 1) / n)));
+      const e = pts[n];
+      g.fill('body', c => c.ellipse(e.x, e.y, .055 * A, .04 * A, lerp(.6, -.3, o), 0, TAU));
+    }
+    // ears behind the head: a V when open, folded back flat when tucked
+    const E = B.ears;
+    if (E > .01) {
+      const tw = Math.pow(Math.max(0, Math.sin(TAU * t / 3 + ph)), 14) * .35;
+      for (let i = 0; i < 2; i++) {
+        const ang = lerp(-2.05 + i * .12, i ? .3 + tw : -.2, o);
+        const bx = head.x + (i ? .03 : -.04), by = head.y + head.r * .55, L = .3 * E;
+        const tip = { x: bx + Math.sin(ang) * L, y: by + Math.cos(ang) * L };
+        g.fill('body', c => cap(c, bx, by, tip.x, tip.y, .038 * E, .024 * E));
+        g.det(c => { c.fillStyle = g.pal.trim; c.beginPath(); cap(c, bx + Math.sin(ang) * L * .2, by + Math.cos(ang) * L * .2, bx + Math.sin(ang) * L * .85, by + Math.cos(ang) * L * .85, .017 * E, .01 * E); c.fill(); });
+      }
+    }
+    drawLegs(g, R);
+    drawTorso(g, R);
+    drawArm(g, R, 0);
+    drawHead(g, R, 'body');
+    drawArm(g, R, 1);
+    g.det(c => {
+      c.fillStyle = g.pal.skin;
+      c.beginPath(); c.ellipse(.015, hipY + R.torsoH * .45, B.waW * .32, R.torsoH * .38, 0, 0, TAU); c.fill();
+      c.fillStyle = g.pal.trim; c.globalAlpha *= .7;
+      c.beginPath(); c.arc(head.x + head.r * .55, head.y - head.r * .3, head.r * .16, 0, TAU); c.fill();
+    });
+    drawEyes(g, R, 1.4);
+    return out;
+  },
+  Bulwark(g, R) {
+    const { B, o, t, ph, hipY, shY, head } = R, out = {};
+    drawLegs(g, R);
+    drawArm(g, R, 0, 'alt');
+    drawTorso(g, R);
+    const pa = B.pauld;
+    if (pa > .01) for (let i = 0; i < 2; i++) {
+      const sd = i ? 1 : -1;
+      g.fill('alt', c => c.ellipse(sd * B.shW * .4, shY - .015, .12 * pa + .01, .075 * pa + .01, sd * -.2, 0, TAU));
+    }
+    drawHead(g, R);
+    const hm = B.helm;
+    if (hm > .01) {
+      g.fill('metal', c => c.ellipse(head.x, head.y + head.r * .25, head.r * 1.2, head.r * .95, 0, Math.PI, 0, true));
+      g.fill('metal', c => poly(c, [[head.x - head.r * .5, head.y + head.r * .95], [head.x - head.r * 1.1 - .13 * hm, head.y + head.r * 1.0 + .13 * hm], [head.x + head.r * .45, head.y + head.r * 1.12]]));
+    }
+    drawArm(g, R, 1, 'alt');
+    // the round shield rides the front hand: over the chest when tucked, out to the side when open
+    const A = B.shield;
+    if (A > .01) {
+      const h = R.hand[1];
+      const cx = lerp(.06, h.x + .04, o), cy = lerp(hipY + R.torsoH * .48, h.y + .03, o), r = .23 * A;
+      g.fill('metal', c => c.arc(cx, cy, r, 0, TAU));
+      g.det(c => {
+        c.strokeStyle = g.pal.trim; c.lineWidth = .012;
+        c.beginPath(); c.arc(cx, cy, r * .82, 0, TAU); c.stroke();
+        c.fillStyle = g.pal.alt; c.beginPath(); c.arc(cx, cy, r * .26, 0, TAU); c.fill();
+        c.fillStyle = g.pal.trim; c.beginPath();
+        for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; c.moveTo(cx + Math.cos(a) * r * .9 + .01, cy + Math.sin(a) * r * .9); c.arc(cx + Math.cos(a) * r * .9, cy + Math.sin(a) * r * .9, .01, 0, TAU); }
+        c.fill();
+      });
+    }
+    g.det(c => { c.fillStyle = g.pal.dark; c.fillRect(-B.waW / 2 - .01, hipY + .01, B.waW + .02, .045); c.fillStyle = g.pal.trim; c.fillRect(-.03, hipY + .012, .06, .04); });
+    drawEyes(g, R, .9);
+    return out;
+  },
+  Wayfarer(g, R) {
+    const { B, o, t, ph, hipY, shY, head } = R, out = {};
+    // cape behind: hangs straight when tucked, sweeps back like a wing when open
+    const C = B.cape;
+    if (C > .01) {
+      const fl = k => .02 * Math.sin(TAU * t / 2 + ph + k * 1.3) + .012 * Math.sin(TAU * t / 1.2 + ph * 2 + k);
+      const s2 = B.shW / 2;
+      const tuck = [[s2 * .5, shY + .02], [-s2 - .01, shY + .01], [-s2 - .05, shY - .25], [-s2 - .06, hipY * .45], [-s2 * .2, hipY * .4], [s2 * .4, hipY * .45]];
+      const open = [[s2 * .5, shY + .02], [-s2 - .03, shY + .03], [-s2 - .38, shY - .1], [-s2 - .62, hipY * .55], [-s2 - .36, hipY * .62], [-s2 * .2 - .08, hipY * .3]];
+      const pts = tuck.map((p, k) => [lerp(p[0], open[k][0], o) * C + p[0] * 0, lerp(p[1], open[k][1], o) + (k > 1 ? fl(k) * (k / 5) : 0)]);
+      // scale the cape's reach by C around the shoulder
+      for (const p of pts) p[0] = lerp(0, p[0], .3 + .7 * C);
+      g.fill('cape', c => smoothPoly(c, pts));
+      g.det(c => { c.strokeStyle = g.pal.trim; c.lineWidth = .012; c.beginPath(); c.moveTo(pts[3][0] * .92, pts[3][1] + .03); c.lineTo(pts[4][0] * .92, pts[4][1] + .03); c.lineTo(pts[5][0] * .9, pts[5][1] + .04); c.stroke(); });
+    }
+    drawLegs(g, R);
+    drawArm(g, R, 0);
+    drawTorso(g, R);
+    g.det(c => { c.fillStyle = g.pal.dark; c.fillRect(-B.waW / 2, hipY + .02, B.waW, .035); c.fillStyle = g.pal.trim; c.fillRect(-.02, hipY + .022, .04, .03); });
+    drawHead(g, R);
+    const hd = B.hood;
+    if (hd > .01) {
+      g.fill('cape', c => c.ellipse(head.x - head.r * .12, head.y + head.r * .08, head.r * 1.16, head.r * 1.18, 0, 0, TAU));
+      g.fill('cape', c => poly(c, [[head.x - head.r * 1.05, head.y + head.r * .1], [head.x - head.r * .3, head.y + head.r * 1.1], [head.x - head.r * 1.1 - .13 * hd, head.y + head.r * .7 + .06 * hd]]));
+      g.fill('skin', c => c.ellipse(head.x + head.r * .38, head.y - head.r * .02, head.r * .62, head.r * .72, 0, 0, TAU));
+    }
+    drawEyes(g, R);
+    // staff in the front hand: upright by the body when tucked, planted ahead and leaning when open
+    const A = B.staff;
+    if (A > .01) {
+      const h = R.hand[1];
+      const phi = lerp(.02, .3, o) + .015 * Math.sin(TAU * t / 6 + ph);
+      const dir = { x: Math.sin(phi), y: Math.cos(phi) };
+      const b0 = { x: h.x - dir.x * (h.y / dir.y), y: 0 };
+      const L = 1.32 * A, top = { x: b0.x + dir.x * L, y: b0.y + dir.y * L };
+      g.fill('metal', c => cap(c, b0.x, b0.y + .01, top.x, top.y, .012, .012));
+      const rr = .075 * A, rc = { x: top.x + dir.x * rr * .9, y: top.y + dir.y * rr * .9 };
+      g.fill('glow', c => { c.arc(rc.x, rc.y, rr, 0, TAU); c.moveTo(rc.x + rr * .62, rc.y); c.arc(rc.x, rc.y, rr * .62, 0, TAU, true); }, 'evenodd');
+      g.det(c => { c.fillStyle = g.pal.cape; for (let k = 0; k < 3; k++) { const u = .55 + k * .05; c.beginPath(); cap(c, b0.x + dir.x * L * u, b0.y + dir.y * L * u, b0.x + dir.x * L * (u + .025), b0.y + dir.y * L * (u + .025), .016, .016); c.fill(); } });
+    }
+    drawArm(g, R, 1);
+    return out;
+  },
+};
+
+// ---------------------------------------------------------------- layers
+const BOX = { x0: -1.05, x1: 1.05, y0: -.05, y1: 1.75 };
+const mk = () => { const c = document.createElement('canvas'); return { c, x: c.getContext('2d') }; };
+const layers = CAST.map(() => mk());
+const rimL = mk(), eroL = mk();
+const RIM = [250, 248, 255], RIMC = [176, 204, 255];
+function scaleFor(size) { return (size / 100) * Math.min(H * .45, W * .215); }
+
+// Render one character into its layer: lit pass, shading, black fill, rim band.
+function renderChar(i, st) {
+  const ch = CAST[i], L = layers[i], c = L.x;
+  const s = st.S, pw = Math.ceil((BOX.x1 - BOX.x0) * s * DPR), ph = Math.ceil((BOX.y1 - BOX.y0) * s * DPR);
+  if (L.c.width !== pw || L.c.height !== ph) { L.c.width = pw; L.c.height = ph; }
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.globalCompositeOperation = 'source-over';
+  c.globalAlpha = 1;
+  c.clearRect(0, 0, pw, ph);
+  const u = s * DPR;
+  c.setTransform(u * ch.face, 0, 0, -u, -BOX.x0 * u, BOX.y1 * u);
+  const R = rig(ch, st.t, st.o, st.s);
+  const out = DRAW[ch.name](painter(c, ch.pal, st.d), R, ch);
+  ch.anchor = out; ch.R = R;
+  // shading: dark feet to light chest, key light from the front left
+  c.setTransform(u, 0, 0, -u, -BOX.x0 * u, BOX.y1 * u);
+  c.globalCompositeOperation = 'source-atop';
+  let gr = c.createLinearGradient(0, 0, 0, R.shY + .3);
+  gr.addColorStop(0, 'rgba(4,5,10,.78)');
+  gr.addColorStop(.35, 'rgba(4,5,10,.42)');
+  gr.addColorStop(.78, 'rgba(4,5,10,.12)');
+  gr.addColorStop(1, 'rgba(4,5,10,.22)');
+  c.fillStyle = gr; c.fillRect(BOX.x0, BOX.y0, BOX.x1 - BOX.x0, BOX.y1 - BOX.y0);
+  gr = c.createLinearGradient(-.6, 0, .5, 0);
+  gr.addColorStop(0, 'rgba(255,226,196,.12)');
+  gr.addColorStop(.5, 'rgba(20,24,40,.05)');
+  gr.addColorStop(1, 'rgba(10,12,24,.3)');
+  c.fillStyle = gr; c.fillRect(BOX.x0, BOX.y0, BOX.x1 - BOX.x0, BOX.y1 - BOX.y0);
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  // black fill
+  if (st.black) { c.fillStyle = '#050507'; c.fillRect(0, 0, pw, ph); }
+  // rim: the mask minus shifted copies of itself leaves a band along the top and sides
+  const rim = st.r;
+  if (rim > .005) {
+    // erode: keep only pixels that stay inside under every shift, then subtract that from the mask
+    const R2 = rimL, E = eroL;
+    for (const X of [R2, E]) if (X.c.width < pw || X.c.height < ph) { X.c.width = Math.max(X.c.width, pw); X.c.height = Math.max(X.c.height, ph); }
+    const d = Math.max(1.2, s * DPR * .02);
+    const ec = E.x;
+    ec.setTransform(1, 0, 0, 1, 0, 0);
+    ec.globalCompositeOperation = 'source-over';
+    ec.clearRect(0, 0, E.c.width, E.c.height);
+    const shifts = [[0, d], [.5 * d, .55 * d], [-.5 * d, .55 * d], [.4 * d, .1 * d], [-.4 * d, .1 * d]];
+    ec.drawImage(L.c, shifts[0][0], shifts[0][1]);
+    ec.globalCompositeOperation = 'destination-in';
+    for (let j = 1; j < shifts.length; j++) ec.drawImage(L.c, shifts[j][0], shifts[j][1]);
+    const rc = R2.x;
+    rc.setTransform(1, 0, 0, 1, 0, 0);
+    rc.globalCompositeOperation = 'source-over';
+    rc.clearRect(0, 0, R2.c.width, R2.c.height);
+    rc.drawImage(L.c, 0, 0);
+    rc.globalCompositeOperation = 'source-in';
+    rc.fillStyle = rgb(mix(RIMC, RIM, .55)); rc.fillRect(0, 0, pw, ph);
+    rc.globalCompositeOperation = 'destination-out';
+    rc.drawImage(E.c, 0, 0);
+    // light from behind and above: strongest on the head and shoulders, fading to the feet
+    const fade = rc.createLinearGradient(0, 0, 0, ph);
+    fade.addColorStop(0, 'rgba(0,0,0,1)');
+    fade.addColorStop(.55, 'rgba(0,0,0,.75)');
+    fade.addColorStop(1, 'rgba(0,0,0,.12)');
+    rc.globalCompositeOperation = 'destination-in';
+    rc.fillStyle = fade; rc.fillRect(0, 0, pw, ph);
+    c.globalCompositeOperation = 'source-atop';
+    c.globalAlpha = Math.min(1, rim * 1.1);
+    c.drawImage(R2.c, 0, 0, pw, ph, 0, 0, pw, ph);
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = 'source-over';
+  }
+}
+
+// ---------------------------------------------------------------- stage
+const MOTES = Array.from({ length: 64 }, (_, i) => {
+  const r = n => { const x = Math.sin(i * 127.1 + n * 311.7) * 43758.5453; return x - Math.floor(x); };
+  return { x: r(1), y: r(2), k: 1 + (r(3) > .6 ? 1 : 0), ph: r(4), sz: .5 + r(5) * 1.3, tw: r(6) * TAU, near: r(7) > .85 };
+});
+let HZ = 0, FEET = 0;
+function layout() {
+  HZ = H * .72;
+  FEET = H * .9;
+}
+function feetY(size) { return HZ + (FEET - HZ) * (.25 + .75 * size / 100); }
+function centreX(i, st) { return W / 2 + CAST[i].x * st.S; }
+
+function drawStage(c, st) {
+  const b = st.b, t = st.t, bb = Math.pow(b, 1.15);
+  const breathe = 1 + .04 * Math.sin(TAU * t / 6);
+  const hz = HZ / H;
+  // a dusk wall: near black at the top, a bright band at the horizon behind the cast
+  let g = c.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#030409');
+  g.addColorStop(hz * .45, rgb(mix([5, 6, 10], [22, 26, 44], bb)));
+  g.addColorStop(hz * .8, rgb(mix([7, 8, 12], [78, 88, 124], bb)));
+  g.addColorStop(hz, rgb(mix([8, 9, 13], [166, 176, 210], bb)));
+  g.addColorStop(hz + .004, rgb(mix([6, 7, 10], [44, 48, 64], bb)));
+  g.addColorStop(Math.min(1, hz + .12), rgb(mix([4, 4, 6], [14, 15, 22], bb)));
+  g.addColorStop(1, '#020203');
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  c.globalCompositeOperation = 'lighter';
+  // the backlight itself, low and wide behind the cast, warm at the core
+  const bx = W * (.5 + .012 * Math.sin(TAU * t / 6 + 1)), by = HZ;
+  c.save(); c.translate(bx, by); c.scale(1, .55);
+  const R = W * .62;
+  g = c.createRadialGradient(0, 0, 0, 0, 0, R);
+  g.addColorStop(0, rgb([255, 224, 196], .34 * b * breathe));
+  g.addColorStop(.25, rgb([190, 200, 240], .18 * b * breathe));
+  g.addColorStop(.6, rgb([90, 104, 160], .06 * b));
+  g.addColorStop(1, rgb([60, 70, 120], 0));
+  c.fillStyle = g; c.fillRect(-R, -R, 2 * R, 2 * R);
+  c.restore();
+  // a cold fill from the upper left, for depth
+  g = c.createRadialGradient(W * .08, H * .05, 0, W * .08, H * .05, W * .5);
+  g.addColorStop(0, rgb([60, 128, 150], .06 + .04 * b));
+  g.addColorStop(1, rgb([60, 128, 150], 0));
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  // the horizon mirrored in the glossy floor
+  g = c.createLinearGradient(0, HZ, 0, HZ + H * .1);
+  g.addColorStop(0, rgb([200, 208, 240], .2 * bb));
+  g.addColorStop(1, rgb([200, 208, 240], 0));
+  c.fillStyle = g; c.fillRect(0, HZ, W, H * .1);
+  c.globalCompositeOperation = 'source-over';
+}
+
+function drawMotes(c, st, near) {
+  const t = st.t, b = st.b;
+  const bx = W * .5, by = HZ;
+  c.globalCompositeOperation = 'lighter';
+  for (const m of MOTES) {
+    if (m.near !== near) continue;
+    const fr = ((t / 6) * m.k + m.ph) % 1;
+    const x = m.x * W + Math.sin(TAU * (t / 6 + m.ph)) * W * .02;
+    const y = H * (.1 + m.y * .75) - fr * H * .14;
+    const fall = Math.exp(-(Math.hypot((x - bx) / (W * .45), (y - by) / (H * .45)) ** 2) * 1.2);
+    const a = Math.sin(Math.PI * fr) * (.15 + .85 * b) * (.25 + .75 * fall) * (.65 + .35 * Math.sin(TAU * t / 2 * m.k + m.tw));
+    const r = m.sz * (near ? 2.6 : 1) * Math.min(1.4, Math.max(.7, W / 900));
+    const g = c.createRadialGradient(x, y, 0, x, y, r * 3);
+    g.addColorStop(0, rgb([220, 228, 255], .55 * a * (near ? .35 : 1)));
+    g.addColorStop(1, rgb([220, 228, 255], 0));
+    c.fillStyle = g; c.fillRect(x - r * 3, y - r * 3, r * 6, r * 6);
+  }
+  c.globalCompositeOperation = 'source-over';
+}
+function render(st) {
+  const c = sctx;
+  c.setTransform(DPR, 0, 0, DPR, 0, 0);
+  drawStage(c, st);
+  drawMotes(c, st, false);
+  const fy = st.fy;
+  for (let i = 0; i < CAST.length; i++) renderChar(i, st);
+  const bw = (BOX.x1 - BOX.x0) * st.S, bh = (BOX.y1 - BOX.y0) * st.S;
+  // reflections on the floor, faded toward the viewer
+  c.save();
+  c.globalAlpha = .2 + .1 * st.b;
+  for (let i = 0; i < CAST.length; i++) {
+    const x = centreX(i, st);
+    c.save(); c.translate(x, fy); c.scale(1, -1);
+    c.drawImage(layers[i].c, BOX.x0 * st.S, -BOX.y1 * st.S, bw, bh);
+    c.restore();
+  }
+  c.restore();
+  let g = c.createLinearGradient(0, fy, 0, Math.min(H, fy + st.S * .9));
+  g.addColorStop(0, 'rgba(3,3,5,.15)');
+  g.addColorStop(1, 'rgba(3,3,5,.96)');
+  c.fillStyle = g; c.fillRect(0, fy, W, H - fy + 1);
+  // lantern light on the backdrop and floor
+  const lamp = CAST[0].anchor?.lantern;
+  if (lamp && lamp.A > .05) {
+    const x = centreX(0, st) + lamp.x * CAST[0].face * st.S, y = fy - lamp.y * st.S;
+    const fl = .88 + .08 * Math.sin(TAU * st.t * 3 + 1) + .04 * Math.sin(TAU * st.t * 5);
+    const a = lamp.A * fl * (1 - .45 * st.black);
+    c.globalCompositeOperation = 'lighter';
+    const rr = st.S * .55;
+    g = c.createRadialGradient(x, y, 0, x, y, rr);
+    g.addColorStop(0, rgb([255, 200, 120], .42 * a));
+    g.addColorStop(.3, rgb([255, 160, 80], .12 * a));
+    g.addColorStop(1, rgb([255, 140, 60], 0));
+    c.fillStyle = g; c.fillRect(x - rr, y - rr, rr * 2, rr * 2);
+    c.save(); c.translate(x, fy); c.scale(1, .2);
+    g = c.createRadialGradient(0, 0, 0, 0, 0, st.S * .35);
+    g.addColorStop(0, rgb([255, 180, 100], .16 * a));
+    g.addColorStop(1, rgb([255, 180, 100], 0));
+    c.fillStyle = g; c.fillRect(-st.S * .35, -st.S * .35, st.S * .7, st.S * .7);
+    c.restore();
+    c.globalCompositeOperation = 'source-over';
+  }
+  // contact shadows, then the figures with a soft backlit halo
+  for (let i = 0; i < CAST.length; i++) {
+    const x = centreX(i, st), w = (CAST[i].R.B.waW + .3) * st.S;
+    c.save(); c.translate(x, fy); c.scale(1, .14);
+    g = c.createRadialGradient(0, 0, 0, 0, 0, w);
+    g.addColorStop(0, 'rgba(0,0,0,.65)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g; c.fillRect(-w, -w, w * 2, w * 2);
+    c.restore();
+  }
+  for (let i = 0; i < CAST.length; i++) {
+    const x = centreX(i, st), rim = st.r;
+    c.save();
+    if (rim > .01) {
+      c.shadowColor = rgb(RIMC, .5 * rim * (.5 + .5 * st.b));
+      c.shadowBlur = st.S * (.025 + .05 * rim) * DPR;
+    }
+    c.drawImage(layers[i].c, x + BOX.x0 * st.S, fy - BOX.y1 * st.S, bw, bh);
+    c.restore();
+  }
+  drawMotes(c, st, true);
+}
+
+let last = 0, raf = 0;
+function frame(now) {
+  if (last) clock += Math.min(50, Math.max(0, now - last));
+  last = now;
+  draw();
+  if (!reduced.matches) raf = requestAnimationFrame(frame);
+}
+function refresh() {
+  cancelAnimationFrame(raf);
+  last = 0;
+  resize();
+  frame(performance.now());
+}
+addEventListener('resize', refresh);
+reduced.onchange = refresh;
+refresh();
+<\/script>
+  </script>
+
   <script>
   /* <!--
     Reference: the black-fill model sheets and rim-lit characters described in Valve's TF2 paper and GDC talk (see Sources).
@@ -188,6 +759,7 @@
         does: 'How big the cast is drawn, as if it stood further away.', cause: 'Detail inside goes below a pixel first. The outline lasts longest.' },
     ];
     const P = {};
+    window.fxTakeVars = () => ({ black: fill, lighting: fill ? 'Black silhouettes' : 'Lit figures' });
     const root = document.documentElement;
     const embed = root.classList.contains('fx-embed');
     const shot = embed && new URLSearchParams(location.search).has('shot');

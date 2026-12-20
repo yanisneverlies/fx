@@ -164,6 +164,451 @@
     </section>
   </main>
 
+  <script type="text/plain" id="fx-take" data-file="value-hierarchy.html" data-note="One file, WebGL2. Drag across the snow to compare colour and lightness.">
+<!doctype html>
+<!-- Value hierarchy · fx.yanisneverlies.com/value-hierarchy · MIT
+     Window contrast {{focal}} ΔL*, background range {{range}}%, moon {{moon}} L*,
+     hue turn {{hue}}°, window chroma {{chroma}} C*. {{tones}}, {{view}}, {{focus}}. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Value hierarchy</title>
+<style>
+body { margin: 0; background: #05080c; color: #def; font: 14px system-ui; text-align: center; }
+button { color: inherit; background: #17202e; border: 1px solid #49607a; padding: .6em 1em; border-radius: 2em; margin: .6em; cursor: pointer; }
+canvas { display: block; width: min(100%, 132vh); aspect-ratio: 1.6; margin: auto; }
+canvas { touch-action: none; cursor: ew-resize; }
+</style>
+<canvas aria-label="A cabin in the snow"></canvas>
+<button id="colour">Values only</button><button id="blur">Squint</button>
+<script>
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const canvas = document.querySelector('canvas');
+const gl = canvas.getContext('webgl2', { antialias: false });
+if (!gl) throw new Error('This scene needs WebGL2.');
+const S = { focal: {{focal}}, range: {{range}}, moon: {{moon}}, hue: {{hue}}, chroma: {{chroma}} };
+const steps = {{steps}}; // 6 keeps continuous tones
+let sq = {{blur}}, split = {{split}}, clock = 0;
+
+const VS = `#version 300 es
+in vec2 a; out vec2 v;
+void main(){ v = a*.5+.5; gl_Position = vec4(a,0.,1.); }`;
+
+const COMMON = `#version 300 es
+precision highp float;
+in vec2 v; out vec4 o;
+const vec3 WHITE = vec3(0.95047, 1.0, 1.08883);
+float finv(float t){ const float d = 6./29.; return t > d ? t*t*t : 3.*d*d*(t - 4./29.); }
+float fwd(float t){ const float d = 6./29.; return t > d*d*d ? pow(t, 1./3.) : t/(3.*d*d) + 4./29.; }
+const mat3 XYZ2RGB = mat3(3.2404542, -0.9692660, 0.0556434, -1.5371385, 1.8760108, -0.2040259, -0.4985314, 0.0415560, 1.0572252);
+const mat3 RGB2XYZ = mat3(0.4124564, 0.2126729, 0.0193339, 0.3575761, 0.7151522, 0.1191920, 0.1804375, 0.0721750, 0.9503041);
+vec3 lab2lin(vec3 lab){
+  float fy = (lab.x + 16.)/116.;
+  return XYZ2RGB * (WHITE * vec3(finv(fy + lab.y/500.), finv(fy), finv(fy - lab.z/200.)));
+}
+vec3 lin2lab(vec3 c){
+  vec3 x = (RGB2XYZ * c) / WHITE;
+  vec3 f = vec3(fwd(x.x), fwd(x.y), fwd(x.z));
+  return vec3(116.*f.y - 16., 500.*(f.x - f.y), 200.*(f.y - f.z));
+}
+vec3 enc(vec3 c){ return mix(c*12.92, 1.055*pow(c, vec3(1./2.4)) - .055, step(.0031308, c)); }
+vec3 dec(vec3 c){ return mix(c/12.92, pow((c + .055)/1.055, vec3(2.4)), step(.04045, c)); }
+bool outside(vec3 c){ return any(lessThan(c, vec3(-1e-4))) || any(greaterThan(c, vec3(1.0001))); }
+// Lab to sRGB, reducing chroma (never lightness) until the colour fits.
+vec3 lab2srgb(vec3 lab){
+  lab.x = clamp(lab.x, 0., 100.);
+  vec3 c = lab2lin(lab);
+  if (outside(c)) {
+    float lo = 0., hi = 1.;
+    for (int i = 0; i < 11; i++) { float m = (lo + hi)*.5; if (outside(lab2lin(vec3(lab.x, lab.yz*m)))) hi = m; else lo = m; }
+    c = lab2lin(vec3(lab.x, lab.yz*lo));
+  }
+  return enc(clamp(c, 0., 1.));
+}
+`;
+
+const SCENE = COMMON + `
+uniform vec4 uMap;      // design = frag*uMap.xy + uMap.zw
+uniform float uT;       // seconds
+uniform float uF, uR, uM, uH, uC, uSteps;
+const float TAU = 6.2831853, LOOP = 6.;
+float h1(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x*p.y); }
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f*f*(3. - 2.*f);
+  return mix(mix(h1(i), h1(i + vec2(1,0)), u.x), mix(h1(i + vec2(0,1)), h1(i + vec2(1,1)), u.x), u.y); }
+float fbm(vec2 p){ float a = .5, s = 0.; for (int i = 0; i < 5; i++){ s += a*vn(p); p = p*2.03 + 17.1; a *= .5; } return s; }
+float fbm3(vec2 p){ float a = .5, s = 0.; for (int i = 0; i < 3; i++){ s += a*vn(p); p = p*2.03 + 17.1; a *= .5; } return s; }
+// noise that drifts with velocity w and repeats every LOOP seconds
+float loopNoise(vec2 p, vec2 w){
+  float tau = mod(uT, LOOP), k = tau/LOOP;
+  return mix(fbm3(p - w*tau), fbm3(p - w*(tau - LOOP)), k);
+}
+vec3 lch(float L, float C, float h){ float r = radians(h); return vec3(L, C*cos(r), C*sin(r)); }
+float bg(float L){ return 30. + uR*(L - 30.); }
+float snowTop(float x){ return .325 + .03*sin(x*2.3 + .4) + .035*smoothstep(.75, 1.25, x) + .03*(fbm3(vec2(x*3., 1.7)) - .5); }
+float post(float L, float n){
+  if (n < 1.5) return L;
+  float q = min(n - 1., floor(n*L/100.));
+  return 100.*q/(n - 1.);
+}
+// a pine: stacked tiers, half-width shrinking to the top
+float pine(vec2 p, vec2 base, float h, float w, float s){
+  vec2 q = p - base;
+  if (q.y < 0. || q.y > h) return 0.;
+  float u = q.y/h;
+  float tiers = 5. + floor(h*14.);
+  float saw = fract(u*tiers + s);
+  float hw = w*(1. - u)*(.55 + .45*saw) + .002;
+  hw *= .9 + .2*vn(vec2(q.y*90., s*9.));
+  return smoothstep(hw + .0025, hw - .0025, abs(q.x));
+}
+float box(vec2 p, vec2 a, vec2 b, float e){ vec2 d = max(a - p, p - b); return smoothstep(e, -e, max(d.x, d.y)); }
+void main(){
+  vec2 p = gl_FragCoord.xy*uMap.xy + uMap.zw;
+  float px = uMap.x;
+  float ph = TAU*mod(uT, LOOP)/LOOP;
+
+  // ---- sky (designed values, then compressed)
+  float sy = smoothstep(.36, 1., p.y);
+  float Ls = mix(31., 8., pow(sy, .75));
+  Ls += 4.*exp(-pow((p.x - .55)/.5, 2.))*(1. - smoothstep(.36, .62, p.y));
+  vec3 sky = mix(lch(Ls, 22., 58.), lch(Ls, 16., 272.), smoothstep(.38, .8, p.y));
+  sky.yz += lch(0., 7., 320.).yz*exp(-pow((p.y - .6)/.12, 2.));
+  // stars
+  vec2 sc = p*vec2(46., 46.); vec2 si = floor(sc); vec2 sf = fract(sc) - .5;
+  float sr = h1(si);
+  vec2 so = vec2(h1(si + 3.1), h1(si + 7.7)) - .5;
+  float star = step(.86, sr)*smoothstep(.09, 0., length(sf - so*.7))*smoothstep(.55, .85, p.y);
+  star *= .55 + .45*sin(ph*floor(1. + sr*4.) + sr*40.);
+  sky.x += 18.*star;
+  // clouds, lit near the moon
+  vec2 mo = vec2(.4, .79);
+  float md = length(p - mo);
+  float mk = smoothstep(40., 100., uM);
+  float cl = smoothstep(.52, .78, loopNoise(vec2(p.x*2.2, p.y*11.), vec2(.05, 0.)))*smoothstep(.55, .7, p.y)*(1. - smoothstep(.9, 1., p.y));
+  vec3 cloud = vec3(sky.x + 5. + 30.*mk*exp(-md/.09), sky.yz*.6);
+  sky.x = bg(sky.x); cloud.x = bg(cloud.x);
+  vec3 col = mix(sky, cloud, cl*.55);
+  // moon halo and disc (the competitor; not compressed)
+  float halo = mk*(.55*exp(-md/.035) + .25*exp(-md/.12));
+  col.x = mix(col.x, uM, clamp(halo, 0., 1.)*(1. - cl*.4));
+  float disc = smoothstep(.024 + px, .024 - px, md);
+  float mare = smoothstep(.45, .7, fbm3((p - mo)*70. + 4.))*.07*uM;
+  col = mix(col, lch(uM - mare, 6., 85.), disc*(1. - cl*.5));
+
+  // ---- far hills, lighter toward their foot (mist)
+  float ridge = .46 + .1*fbm(vec2(p.x*1.7 + 3., 2.)) - .05*smoothstep(.6, 1.5, p.x) + .03*exp(-pow((p.x - .25)/.18, 2.));
+  if (p.y < ridge + px) {
+    float a = smoothstep(ridge + px, ridge - px, p.y);
+    float Lh = 22. + 6.*(1. - smoothstep(.33, ridge, p.y));
+    col = mix(col, vec3(bg(Lh), lch(0., 9., 250.).yz), a);
+  }
+  // ---- far tree line
+  float tl = .405 + .02*fbm3(vec2(p.x*5., 9.)) + .028*pow(abs(fract(p.x*55. + vn(vec2(p.x*9., 2.))*.8) - .5)*2., 2.) ;
+  if (p.y < tl + px) col = mix(col, vec3(bg(12.), lch(0., 8., 230.).yz), smoothstep(tl + px, tl - px, p.y));
+
+  // ---- snow ground
+  float gt = snowTop(p.x);
+  // cabin
+  float cx = 1.1, y0 = snowTop(1.1) - .012;
+  const float KC = 1.22;   // cabin scale
+  float Lwall = 52. - uF*.5, Lwin = 52. + uF*.5;
+  // firelight flicker (focal group)
+  float fl = 1. + .035*sin(ph*3. + 1.) + .025*sin(ph*7. + 2.) + .02*sin(ph*13. + .3);
+  vec2 wc = vec2(1.052, y0 + .05);
+  if (p.y < gt + px) {
+    float a = smoothstep(gt + px, gt - px, p.y);
+    float depth = clamp((gt - p.y)/gt, 0., 1.);
+    float Lg = mix(84., 75., depth) + 5.*(fbm(vec2(p.x*7., p.y*26.)) - .5);
+    // wind-cut drifts, a little darker on their lee side
+    float dr = fbm3(vec2(p.x*3. - p.y*4., p.y*18.));
+    Lg -= 5.*smoothstep(.45, .7, dr)*smoothstep(.0, .25, depth);
+    // trodden path to the door, widening toward you
+    float s0 = gt - p.y;
+    float pathX = 1.17 - s0*1.6 + .05*sin(s0*11.);
+    float path = smoothstep(.012 + s0*.1, .0, abs(p.x - pathX))*smoothstep(.0, .02, s0);
+    Lg -= 3.*path;
+    // footprints, alternating left and right, bigger toward you
+    float fi0 = floor(s0/.016);
+    float fs = (fi0 + .5)*.016;
+    float side = mod(fi0, 2.)*2. - 1.;
+    vec2 fp = vec2(1.17 - fs*1.6 + .05*sin(fs*11.) + side*(.004 + fs*.03), gt - fs);
+    vec2 fd = (p - fp)/vec2(.003 + fs*.022, .0025 + fs*.009);
+    float print = smoothstep(1., .5, length(fd))*step(.01, s0);
+    Lg -= 7.*print;
+    Lg += 3.*smoothstep(1.3, .9, length(fd - vec2(0., .7)))*(1. - print)*step(.01, s0);
+    vec3 snow = vec3(bg(Lg), lch(0., 9. + 3.*print, 252.).yz);
+    // warm spill from the window and the door onto the snow (focal group)
+    float sp = exp(-pow((p.x - 1.04)/.11, 2.) - pow((p.y - (y0 - .035))/.035, 2.));
+    sp += .8*exp(-pow((p.x - 1.165)/.05, 2.) - pow((p.y - (y0 - .02))/.03, 2.));
+    sp *= fl*smoothstep(52., 92., Lwin + uC*.35);
+    snow.x = mix(snow.x, Lwin, .07*clamp(sp, 0., 1.)*clamp(uF/80., 0., 1.));
+    snow.yz = mix(snow.yz, lch(0., uC*.75, 62.).yz, clamp(sp, 0., 1.)*.8);
+    // frost glints in the window light
+    vec2 gq = p*vec2(220., 520.); vec2 gi = floor(gq);
+    float gr = h1(gi + 11.);
+    float glint = step(.965, gr)*smoothstep(.35, .0, length(fract(gq) - .5))*max(0., sin(ph*floor(2. + gr*3.) + gr*60.));
+    snow.x += glint*clamp(sp, 0., 1.)*(Lwin - snow.x)*.6;
+    col = mix(col, snow, a);
+  }
+
+  // ---- pines behind the cabin and on the left
+  float tr = 0.;
+  tr = max(tr, pine(p, vec2(.93, snowTop(.93) - .01), .16, .045, .1));
+  tr = max(tr, pine(p, vec2(.985, snowTop(.985) - .01), .21, .05, .4));
+  tr = max(tr, pine(p, vec2(1.255, snowTop(1.255) - .01), .23, .055, .7));
+  tr = max(tr, pine(p, vec2(1.33, snowTop(1.33) - .01), .17, .045, .2));
+  tr = max(tr, pine(p, vec2(1.41, snowTop(1.41) - .01), .26, .06, .9));
+  tr = max(tr, pine(p, vec2(1.5, snowTop(1.5) - .01), .2, .05, .5));
+  tr = max(tr, pine(p, vec2(1.575, snowTop(1.575) - .01), .29, .065, .3));
+  tr = max(tr, pine(p, vec2(.3, snowTop(.3) - .01), .19, .05, .6));
+  tr = max(tr, pine(p, vec2(.37, snowTop(.37) - .01), .13, .04, .15));
+  tr = max(tr, pine(p, vec2(.6, snowTop(.6) - .01), .1, .03, .8));
+  // big near pine at the left edge
+  float big = pine(p, vec2(.1, -.08), 1.02, .19, .35);
+  float near = max(big, pine(p, vec2(.2, .02), .5, .09, .65));
+  // a few snow-lit branch tips
+  float tip = step(.93, vn(p*vec2(260., 120.)))*.5;
+  col = mix(col, vec3(bg(4. + 16.*tip), lch(0., 6., 215.).yz), tr);
+  col = mix(col, vec3(bg(2. + 14.*tip), lch(0., 5., 215.).yz), near);
+
+  // ---- cabin
+  vec2 pc = vec2(cx, y0) + (p - vec2(cx, y0))/KC; float pxc = px/KC;
+  vec2 b0 = vec2(cx - .1, y0), b1 = vec2(cx + .1, y0 + .095);
+  float body = box(pc, b0, b1, pxc);
+  float ry = y0 + .095, apex = y0 + .175;
+  float roofH = apex - ry + .01;
+  float rq = (pc.y - (ry - .006))/roofH;
+  float roof = step(0., rq)*step(rq, 1.)*smoothstep(pxc, -pxc, abs(pc.x - cx) - (.125*(1. - rq)));
+  float rsn = roof*smoothstep(-pxc, pxc, abs(pc.x - cx) - (.125*(1. - rq)) + .011);  // snow on the roof edge
+  float chim = box(pc, vec2(cx + .05, ry + .03), vec2(cx + .068, apex + .012), pxc);
+  vec3 wall = vec3(Lwall, lch(0., uC*.45, 255.).yz);
+  wall.x -= 1.5*step(.5, fract((pc.y - y0)*95.))*body;            // log courses
+  col = mix(col, wall, body);
+  col = mix(col, vec3(Lwall*.85, wall.yz), max(roof, chim));
+  col = mix(col, vec3(bg(80.), lch(0., 8., 252.).yz), rsn*(1. - chim));
+  // door, ajar: a thin warm line
+  float door = box(pc, vec2(cx + .042, y0), vec2(cx + .075, y0 + .066), pxc);
+  col = mix(col, vec3(Lwall*.7, wall.yz), door);
+  float crack = box(pc, vec2(cx + .07, y0 + .002), vec2(cx + .0745, y0 + .064), pxc*.6);
+  // window: glass, mullions, bloom
+  vec2 wq = abs(pc - wc);
+  float win = box(pc, wc - vec2(.029, .024), wc + vec2(.029, .024), pxc);
+  float mull = step(wq.x, .0018) + step(wq.y, .0018);
+  float glass = win*(1. - clamp(mull, 0., 1.));
+  float Lg2 = Lwin*(.97 + .03*fl) - 3.*smoothstep(-.024, .024, pc.y - wc.y);
+  vec3 lit = vec3(Lg2, lch(0., uC, 68. - 10.*(pc.y - wc.y)/.024).yz);
+  col = mix(col, lit, max(glass, crack*.9));
+  float wd = length(max(wq - vec2(.029, .024), 0.));
+  float bloom = (.55*exp(-wd/.008) + .07*exp(-wd/.045))*(1. - win)*fl;
+  col.x = mix(col.x, Lwin, clamp(bloom, 0., 1.)*clamp(uF/60., 0., 1.)*.8);
+  col.yz = mix(col.yz, lit.yz, clamp((.55*exp(-wd/.008) + .35*exp(-wd/.05))*(1. - win)*fl*1.2, 0., 1.));
+
+  // ---- smoke from the chimney
+  vec2 sm = p - vec2(cx + .059*KC, y0 + (apex + .012 - y0)*KC);
+  if (sm.y > 0.) {
+    float drift = sm.y*sm.y*1.6 + sm.y*.2;
+    float wdt = .009 + sm.y*.16;
+    float n = loopNoise(vec2((sm.x - drift)*16., sm.y*10.), vec2(0., .8));
+    float s = smoothstep(wdt, wdt*.2, abs(sm.x - drift + (n - .5)*.05*smoothstep(0., .08, sm.y)))*(.35 + .65*smoothstep(.25, .7, n))*exp(-sm.y/.2)*smoothstep(0., .01, sm.y);
+    s = max(s, smoothstep(wdt, wdt*.3, abs(sm.x - drift))*exp(-sm.y/.04)*.8);
+    col = mix(col, vec3(col.x + 16.*uR, col.yz*.45), clamp(s*1.4, 0., .85));
+  }
+
+  // ---- snowfall, three depths
+  for (int i = 0; i < 3; i++) {
+    float fi = float(i);
+    float cs = .045 - fi*.011;                    // cell size: near layer biggest
+    float M = 40. - fi*2.;                        // cells fallen per loop; the field repeats every M cells
+    vec2 q = p/cs; q.y += mod(uT, LOOP)/LOOP*M; q.x += .4*sin(q.y*TAU/M*3. + fi);
+    vec2 ci = floor(q), cf = fract(q) - .5;
+    ci.y = mod(ci.y, M);
+    float r = h1(ci + fi*13.);
+    if (r > .78 + fi*.05) {
+      vec2 off = vec2(h1(ci + 2.3), h1(ci + 5.9)) - .5;
+      off.x += .25*sin(ph + r*TAU);
+      float rad = (.07 + .05*r)*(1. - fi*.18);
+      float soft = rad*(1.2 - fi*.35);
+      float f = smoothstep(rad + soft, rad - soft*.3, length(cf - off*.6));
+      col.x = mix(col.x, bg(70.), f*(.3 - fi*.06));
+      col.yz *= 1. - f*.3;
+    }
+  }
+
+  // ---- the knobs that act on the whole frame
+  float hr = radians(uH);
+  col.yz = mat2(cos(hr), sin(hr), -sin(hr), cos(hr))*col.yz;
+  col.x = clamp(col.x, 0., 100.);
+  col.x = post(col.x, uSteps);
+  o = vec4(lab2srgb(col), 1.);
+}`;
+
+const DOWN = COMMON + `
+uniform sampler2D uTex; uniform vec2 uTexel;
+void main(){
+  vec2 d = uTexel*.75;
+  o = .25*(texture(uTex, v + vec2(-d.x, -d.y)) + texture(uTex, v + vec2(d.x, -d.y)) + texture(uTex, v + vec2(-d.x, d.y)) + texture(uTex, v + vec2(d.x, d.y)));
+}`;
+const BLUR = COMMON + `
+uniform sampler2D uTex; uniform vec2 uDir;
+void main(){
+  vec4 s = vec4(0.); float w = 0.;
+  for (int i = -7; i <= 7; i++) { float fi = float(i); float k = exp(-fi*fi/(2.*2.5*2.5)); s += k*texture(uTex, v + uDir*fi); w += k; }
+  o = s/w;
+}`;
+const FINAL = COMMON + `
+uniform sampler2D uSharp, uBlur;
+uniform float uSquint, uSplit, uDiv;
+void main(){
+  vec3 a = texture(uSharp, v).rgb, b = texture(uBlur, v).rgb;
+  vec3 c = mix(a, b, uSquint);
+  vec3 lab = lin2lab(dec(c));
+  float grey = max(uSquint*.92, step(uSplit, v.x));
+  lab.yz *= 1. - grey;
+  vec3 rgb = lab2srgb(lab);
+  // divider
+  float px = 1./uDiv;
+  float line = smoothstep(1.2*px, 0., abs(v.x - uSplit))*smoothstep(.0, .02, uSplit)*smoothstep(1., .98, uSplit);
+  rgb = mix(rgb, vec3(1.), line*.55);
+  // a hair of noise against banding
+  rgb += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)))*43758.5453) - .5)/255.;
+  o = vec4(rgb, 1.);
+}`;
+
+function prog(fs) {
+  const p = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fs]]) {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    gl.attachShader(p, s);
+  }
+  gl.bindAttribLocation(p, 0, 'a');
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const u = {};
+  const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) { const name = gl.getActiveUniform(p, i).name; u[name] = gl.getUniformLocation(p, name); }
+  return { p, u };
+}
+const progScene = prog(SCENE), progDown = prog(DOWN), progBlur = prog(BLUR), progFinal = prog(FINAL);
+const buf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0);
+gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+function target(w, h) {
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const fb = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  return { tex, fb, w, h };
+}
+let T = null;
+
+// ---------------------------------------------------------------- size
+let W = 0, H = 0, DPR = 1, BW = 0, BH = 0, MAP = [0, 0, 0, 0];
+function resize() {
+  const r = canvas.getBoundingClientRect();
+  if (!r.width || !r.height) return false;
+  const dpr = Math.min(1.75, devicePixelRatio || 1);
+  if (r.width === W && r.height === H && dpr === DPR) return false;
+  W = r.width; H = r.height; DPR = dpr;
+  BW = Math.max(1, Math.round(W * DPR)); BH = Math.max(1, Math.round(H * DPR));
+  canvas.width = BW; canvas.height = BH;
+  if (T) for (const t of Object.values(T)) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fb); }
+  const qw = Math.max(8, Math.round(BW / 4)), qh = Math.max(8, Math.round(BH / 4));
+  T = { sharp: target(BW, BH), down: target(qw, qh), b1: target(qw, qh), b2: target(qw, qh) };
+  // Cover the 1.6 × 1 design; when cropping sides, keep the cabin in.
+  const asp = BW / BH;
+  if (asp >= 1.6) { const s = 1.6 / BW; MAP = [s, s, 0, .5 - BH * s / 2]; }
+  else { const s = 1 / BH; const vis = BW * s; MAP = [s, s, Math.min(1.6 - vis, Math.max(0, 1.0 - vis * .62)), 0]; }
+}
+
+function draw() {
+  if (!T) return;
+  // scene
+  gl.useProgram(progScene.p);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, T.sharp.fb);
+  gl.viewport(0, 0, BW, BH);
+  const u = progScene.u;
+  gl.uniform4f(u.uMap, ...MAP);
+  gl.uniform1f(u.uT, clock / 1000);
+  gl.uniform1f(u.uF, S.focal);
+  gl.uniform1f(u.uR, S.range / 100);
+  gl.uniform1f(u.uM, S.moon);
+  gl.uniform1f(u.uH, S.hue);
+  gl.uniform1f(u.uC, S.chroma);
+  gl.uniform1f(u.uSteps, steps >= 6 ? 0 : steps);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  // quarter-size copy, then blur it both ways
+  gl.useProgram(progDown.p);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, T.down.fb);
+  gl.viewport(0, 0, T.down.w, T.down.h);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.sharp.tex);
+  gl.uniform1i(progDown.u.uTex, 0);
+  gl.uniform2f(progDown.u.uTexel, 1 / BW, 1 / BH);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  if (sq > .001) {
+    gl.useProgram(progBlur.p);
+    gl.uniform1i(progBlur.u.uTex, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, T.b1.fb);
+    gl.bindTexture(gl.TEXTURE_2D, T.down.tex);
+    // sigma = 1.2% of the frame width, whatever the resolution (2.5 taps per sigma)
+    gl.uniform2f(progBlur.u.uDir, .012 / 2.5, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, T.b2.fb);
+    gl.bindTexture(gl.TEXTURE_2D, T.b1.tex);
+    gl.uniform2f(progBlur.u.uDir, 0, .012 / 2.5 * BW / BH);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  // to screen
+  gl.useProgram(progFinal.p);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0, 0, BW, BH);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.sharp.tex);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T.b2.tex);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.uniform1i(progFinal.u.uSharp, 0); gl.uniform1i(progFinal.u.uBlur, 1);
+  gl.uniform1f(progFinal.u.uSquint, sq);
+  gl.uniform1f(progFinal.u.uSplit, split);
+  gl.uniform1f(progFinal.u.uDiv, BW);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+
+document.querySelector('#colour').onclick = () => { split = split === 0 ? 1 : 0; draw(); };
+document.querySelector('#blur').onclick = () => { sq = 1 - sq; draw(); };
+canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); wipe(e); };
+canvas.onpointermove = e => { if (canvas.hasPointerCapture(e.pointerId)) wipe(e); };
+function wipe(e) {
+  const r = canvas.getBoundingClientRect();
+  split = Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)));
+  draw();
+}
+
+let last = 0, raf = 0;
+function frame(now) {
+  if (last) clock += Math.min(50, Math.max(0, now - last));
+  last = now;
+  draw();
+  if (!reduced.matches) raf = requestAnimationFrame(frame);
+}
+function refresh() {
+  cancelAnimationFrame(raf);
+  last = 0;
+  resize();
+  frame(performance.now());
+}
+addEventListener('resize', refresh);
+reduced.onchange = refresh;
+refresh();
+<\/script>
+  </script>
+
   <script>
   /* <!--
     Reference: no clip was given (agent build). The brief's own description stands in: a dusk scene whose focus is one lit window.
@@ -193,6 +638,12 @@
         does: 'How saturated the window light is. The wall gets a bit under half of it.', cause: 'Strong colour pulls the eye too, but greyscale and the squint don’t see it.' },
     ];
     const P = {};
+    window.fxTakeVars = v => ({
+      tones: +v.steps >= 6 ? 'Continuous tones' : v.steps + ' values',
+      split: values ? splitAt : 1, blur: Number(squint),
+      view: !values || splitAt === 1 ? 'colour' : splitAt === 0 ? 'greyscale' : 'split view',
+      focus: squint ? 'soft focus' : 'sharp'
+    });
     const root = document.documentElement;
     const embed = root.classList.contains('fx-embed');
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
