@@ -138,6 +138,284 @@
     </section>
   </main>
 
+  <script type="text/plain" id="fx-take" data-file="frame-dragging.html" data-note="One file, Canvas 2D, no libraries. Follow light falling towards a spinning black hole.">
+<!doctype html>
+<!-- Frame dragging · fx.yanisneverlies.com/frame-dragging · MIT
+     Spin {{spin}}, release radius {{start}} Rₛ, {{count}} threads, trails {{trail}}%.{{extras}} -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frame dragging</title>
+<style>html, body { margin: 0; height: 100%; background: #020408; } canvas { display: block; width: 100%; height: 100%; }</style>
+<canvas></canvas>
+<script>
+const canvas = document.querySelector('canvas');
+const ctx = canvas.getContext('2d', { alpha: false });
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const P = { spin: {{spin}}, start: {{start}}, trail: {{trail}}, count: {{count}} };
+const probeOn = {{probeOn}}, orbitsOn = {{orbitsOn}};
+const TAU = Math.PI * 2, PERIOD = 8;
+const clamp = x => Math.max(0, Math.min(1, x));
+const smooth = x => clamp(x) ** 2 * (3 - 2 * clamp(x));
+const frac = x => x - Math.floor(x);
+const gap = 0.01;
+const horizon = spin => (1 + Math.sqrt(1 - spin * spin)) / 2;
+function orbits(spin) {
+  const s = Math.abs(spin);
+  const z1 = 1 + Math.cbrt(1 - s*s) * (Math.cbrt(1 + s) + Math.cbrt(1 - s));
+  const z2 = Math.sqrt(3*s*s + z1*z1);
+  const d = Math.sqrt(Math.max(0, (3 - z1) * (3 + z1 + 2*z2)));
+  return [(3 + z2 - d) / 2, (3 + z2 + d) / 2];
+}
+
+// Distances in Schwarzschild radii. Expand the last part of the plunge.
+function size(r, h) {
+  const d = Math.max(0, r - h);
+  return 125*h + 109*(Math.sqrt(d+.004) - Math.sqrt(.004)) + 12*d;
+}
+function trace(spin, start, ray) {
+  const h = horizon(spin), a = spin / 2, n = 1024;
+  const logRange = Math.log((start - h) / gap);
+  const radii = [size(start, h)], angles = [0], distance = [0];
+  let r = start, phi = 0, length = 0;
+  // Simpson integration in r, with much shorter intervals close to the horizon.
+  function slope(x) {
+    const delta = (x - h)*(x + h - 1), b = x*x + a*a;
+    return a*x / (delta * Math.sqrt(ray ? b*b - a*a*delta : x*b));
+  }
+  for (let i = 1; i <= n; i++) {
+    const next = h + gap * Math.exp(logRange * (1 - i/n));
+    const turn = (r - next) * (slope(r) + 4*slope((r + next)/2) + slope(next)) / 6;
+    phi += turn;
+    const s = size(next, h);
+    length += Math.hypot(s - radii[i-1], turn * (s + radii[i-1]) / 2);
+    distance.push(length);
+    angles.push(phi);
+    radii.push(s);
+    r = next;
+  }
+  // Sample at equal drawing distances so the turn is visible even in the last few pixels.
+  // Cap the visible length of light only. The full probe always reaches h + gap.
+  const visible = ray ? Math.min(length, size(start,h) - size(h,h) + 286) : length;
+  const count = Math.ceil(visible / 2);
+  const x = [], y = [], radius = [];
+  for (let i = 0, j = 1; i <= count; i++) {
+    const u = visible * i / count;
+    while (j < n && distance[j] < u) j++;
+    const k = (u - distance[j-1]) / (distance[j] - distance[j-1]);
+    const s = radii[j-1] + (radii[j] - radii[j-1]) * k;
+    const p = angles[j-1] + (angles[j] - angles[j-1]) * k;
+    x.push(s*Math.cos(p));
+    y.push(-s*Math.sin(p));
+    radius.push(s);
+  }
+  return { x, y, radius, count, phi };
+}
+
+const tilt = -0.17, squash = 0.69;
+let W = 0, H = 0, DPR = 1, clock = 0, probeAge = reduced.matches ? 3.25 : 0;
+let paths;
+function getPaths(spin) {
+  if (!paths || paths.spin !== spin || paths.start !== P.start) {
+    paths = { spin, start: P.start, h: horizon(spin), stable: orbits(spin),
+      ray: trace(spin, P.start, true), body: trace(spin, P.start, false) };
+  }
+  return paths;
+}
+// Build the light around the horizon once per viewpoint. Tabulate the radial
+// falloff, then sample the table in the equatorial plane of each pixel.
+const co = Math.cos(tilt), si = Math.sin(tilt);
+let scene, rings, pixels, base, scale, w, hPx, distances, weights;
+function background(geometry) {
+  w = canvas.width;
+  hPx = canvas.height;
+  scale = Math.min(hPx / 500, w / 800);
+  if (!pixels || pixels.width !== w || pixels.height !== hPx) {
+    pixels = ctx.createImageData(w,hPx);
+    base = new Uint8ClampedArray(w*hPx*4);
+    distances = new Uint16Array(w*hPx);
+    weights = new Float32Array(w*hPx);
+    for (let row=0, j=0; row<hPx; row++) {
+      const y = (row+.5-hPx/2)/scale;
+      for (let col=0; col<w; col++,j++) {
+        const x = (col+.5-w/2)/scale;
+        const u = x*co+y*si, v = (y*co-x*si)/squash;
+        const r = Math.sqrt(u*u+v*v);
+        distances[j] = Math.min(3999,Math.round(r*8));
+        const side = .5+.35*(v-u)/(r+.001);
+        weights[j] = side*side*side*side*side*side;
+      }
+    }
+  }
+  const {h,stable} = geometry;
+  const rim = size(h,h), outer = size(1,h);
+  const pro = size(stable[0],h), retro = size(stable[1],h);
+  const radial = [];
+  const line = d => smooth(1-Math.abs(d)*scale*.55);
+  for (let j=0;j<4000;j++) {
+    const r = j/8, d = Math.max(0,r-rim);
+    const light = 161/(1+d*.24) + 30*Math.exp(-d/75);
+    const edge = line(r-outer)*44;
+    const a = orbitsOn ? 181*line(r-pro) : 0;
+    const b = orbitsOn && pro !== retro ? 154*line(r-retro) : 0;
+    const amber = 155*Math.exp(-d/32);
+    const mask = smooth(.5+(r-rim)*scale*.7);
+    radial.push([mask*(5+light*.67 + edge*.67+a + b*.62),
+                 mask*(5+light*.57 + edge*.62+a*.64 + b*.65),
+                 mask*(11+light + edge+a*.24 + b),mask*amber]);
+  }
+  for (let j=0, k=0; j<distances.length; j++) {
+    const t = radial[distances[j]];
+    const gold = t[3]*weights[j];
+    base[k++] = t[0]+gold;
+    base[k++] = t[1]+gold*.34;
+    base[k++] = t[2]-gold*.21;
+    base[k++] = 255;
+  }
+  rings = orbitsOn;
+  scene = geometry;
+}
+function stamp(x,y,r,red,green,blue) {
+  const data = pixels.data, f = 1/(r*r);
+  const left = Math.max(0,Math.ceil(x-r)), right = Math.min(w-1,Math.floor(x+r));
+  const bottom = Math.min(hPx-1,Math.floor(y+r));
+  for (let j=Math.max(0,Math.ceil(y-r)); j<=bottom; j++) {
+    const v = 1-(j-y)*(j-y)*f;
+    for (let i=left,k=(j*w+left)*4;i<=right;i++,k+=4) {
+      const a = v - (i-x)*(i-x)*f;
+      if (a<=0) continue;
+      const m = a*a*a;
+      data[k] += red*m;
+      data[k+1] += green*m;
+      data[k+2] += blue*m;
+    }
+  }
+}
+function thread(path, angle, progress, tail, power, width, probe) {
+  const {count, x, y, radius} = path;
+  const head = progress * count;
+  const end = Math.min(count, head), from = Math.max(0, head - tail);
+  if (end <= from || power <= 0) return;
+  const c = Math.cos(angle), s = Math.sin(angle);
+  const xx = scale*(co*c-si*s*squash), xy = scale*(-co*s-si*c*squash);
+  const yx = scale*(si*c+co*s*squash), yy = scale*(-si*s+co*c*squash);
+  const rim = size(paths.h,paths.h);
+  const step = .48/scale;
+
+  const brightness = power*width*.39*Math.sqrt(scale);
+  // Anchor samples to the path. Moving the grid with the head makes the tail shimmer.
+  const last = Math.floor(end/step);
+  for (let n = last; n*step>=from; n--) {
+    const t = n*step;
+    const i = Math.min(count-1,Math.floor(t)), k = t-i;
+    const u = x[i]+(x[i+1]-x[i])*k, v = y[i]+(y[i+1]-y[i])*k;
+    const px = w*.5+xx*u+xy*v, py = hPx*.5+yx*u+yy*v;
+    const d = radius[i] + k*(radius[i+1]-radius[i]) - rim;
+    const age = (head-t) / tail;
+    const hot = smooth((36-d)/29);
+    const sharp = (1-age)**2;
+    const fade = .48 + .52*smooth((d-4)/46);
+    const near = 1 + .18*(s*u+c*v)/radius[i];
+    const intensity = probe ? .88 : fade*smooth(t/count*5)*(.14+.86*sharp)*smooth(6*(1-age));
+    if (n===last && head<=count) {
+      const a = power * near * (probe ? 1 : fade) * smooth(progress*8) * smooth((1-progress)*16);
+      const warm = probe || hot>.5;
+      const j = Math.min(count-1, Math.floor(end));
+      const aX = x[j]+(x[j+1]-x[j])*(end-j), aY = y[j]+(y[j+1]-y[j])*(end-j);
+      const hx = w*.5+xx*aX+xy*aY, hy = hPx*.5+yx*aX+yy*aY;
+      stamp(hx,hy,scale*16,a*(warm?74:33),a*27,a*(warm?9:86));
+      stamp(hx,hy,scale*(probe?9:4.6),a*255,a*239,a*255);
+    }
+    const l = brightness * intensity * near * Math.min(1,(head-t)/step);
+    if (l < .003) continue;
+    const f = sharp*sharp;
+    const red = probe ? 255 : 140 + 103*f + hot*(113-103*f);
+    const green = probe ? 175 : 135 + 102*f - hot*(29+43*f);
+    const blue = probe ? 75 : 255 - hot*(178-54*f);
+    if (px<0 || px>=w-1 || py<0 || py>=hPx-1) continue;
+    // Share each sample between its four nearest pixels to keep thin lines steady.
+    const ix = px|0, iy = py|0;
+    const dx = px-ix, dy = py-iy;
+    const data = pixels.data;
+    const j = (ix+iy*w)*4;
+    const lr = l*red, lg = l*green, lb = l*blue;
+    let m = (1-dx)*(1-dy);
+    data[j]+=lr*m; data[j+1]+=lg*m; data[j+2]+=lb*m;
+    m = dx*(1-dy);
+    data[j+4]+=lr*m; data[j+5]+=lg*m; data[j+6]+=lb*m;
+    const row = j+w*4;
+    m = (1-dx)*dy;
+    data[row]+=lr*m; data[row+1]+=lg*m; data[row+2]+=lb*m;
+    m = dx*dy;
+    data[row+4]+=lr*m; data[row+5]+=lg*m; data[row+6]+=lb*m;
+    if (n%4===0) stamp(px,py,4.9,lr*.42,lg*.39,lb*.59);
+  }
+}
+function draw() {
+  if (!W || !H) return;
+  const spin = P.spin;
+  const {ray,body} = getPaths(spin);
+  if (scene!==paths || rings!==orbitsOn || w!==canvas.width || hPx!==canvas.height) background(paths);
+  pixels.data.set(base);
+  const phase = (clock % PERIOD) / PERIOD;
+  const dim = probeOn ? .25 : orbitsOn ? .45 : 1;
+  const density = Math.min(1, 130/P.count);
+  for (let i = 0; i < P.count; i++) {
+    const seed = frac(Math.sin((i+1)*137.7)*4383.923);
+    const bright = frac(Math.sin((i+4)*74.3)*7247.21);
+    const cycles = 2 + Math.floor(3*seed);
+    // Each release keeps one direction. Change it only after the light has faded.
+    const birth = phase*cycles + i*.173341 + seed*.87;
+    const u = frac(birth);
+    const pass = Math.floor(birth) % cycles;
+    const angle = TAU * frac(i*.381966 + seed*.013 + .023*Math.sin(21*i+pass*7));
+    const tail = P.trail * .01 * ray.count * (.75+.48*bright);
+    const head = u*(1 + .52*tail/ray.count);
+    const power = dim * density * (.19 + .88*bright*bright) * (1-smooth((u-.82)/.18));
+    thread(ray,angle,head,tail,power,1.01+1.18*bright,false);
+  }
+  if (probeOn) {
+    const t = frac(probeAge / 4);
+    thread(body,3.28,Math.min(1,t/.8),body.count,1-smooth((t-.89)/.11),3.3,true);
+  }
+  ctx.putImageData(pixels,0,0);
+}
+const ratio = () => Math.min(2, window.devicePixelRatio || 1);
+function resize() {
+  const r = canvas.getBoundingClientRect();
+  W = r.width; H = r.height;
+  if (!W || !H) return;
+  DPR = ratio();
+  // Keep the cost of updating the light buffer bounded on large screens.
+  const density = Math.min(DPR, 640/H, 1024/W);
+  const width = Math.max(1, Math.round(W*density)), height = Math.max(1, Math.round(H*density));
+  if (canvas.width === width && canvas.height === height && pixels) return;
+  canvas.width = width;
+  canvas.height = height;
+  draw();
+}
+function frame(now) {
+  const dt = Math.min(.05, Math.max(0,(now-last)/1000));
+  last = now;
+  clock = (clock+dt) % PERIOD;
+  if (probeOn) probeAge = (probeAge+dt) % 4;
+  if (DPR !== ratio()) resize();
+  else draw();
+  raf = requestAnimationFrame(frame);
+}
+
+let raf = 0, last = 0;
+function sync() {
+  cancelAnimationFrame(raf);
+  last = performance.now();
+  if (!reduced.matches) raf = requestAnimationFrame(frame);
+}
+addEventListener('resize', resize);
+reduced.addEventListener('change', sync);
+resize();
+sync();
+<\/script>
+  </script>
+
   <script>
   /* <!--
     Anticipation: absent on purpose, free fall has no windup.
@@ -176,6 +454,11 @@
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const P = {};
     let playing = !reduced.matches, enabled = true, probeOn = false, orbitsOn = false;
+    window.fxTakeVars = v => ({
+      spin: enabled ? v.spin : 0, probeOn, orbitsOn,
+      extras: (probeOn ? ' Gold marks one falling body.' : '') +
+        (orbitsOn ? ' Rings mark the innermost stable orbits.' : ''),
+    });
     let preset = null, waiting = null;
     const K = Object.fromEntries(KNOBS.map(k => [k.id,k]));
     for (const k of KNOBS) {

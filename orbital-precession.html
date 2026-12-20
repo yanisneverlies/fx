@@ -142,6 +142,325 @@
     </section>
   </main>
 
+  <script type="text/plain" id="fx-take" data-file="orbital-precession.html" data-note="One file, Canvas 2D, no libraries. Trace the orbit from a closed ellipse to a plunge.">
+<!doctype html>
+<!-- Orbital precession · fx.yanisneverlies.com/orbital-precession · MIT
+     Size {{p}} Rₛ, stretch {{e}}, relativity {{f}}, exposure {{life}} laps.
+     {{overlay}} -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbital precession</title>
+<style>
+  body { margin: 0; background: #05070c; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+<canvas id="cv" aria-label="Orbital precession"></canvas>
+<script type="module">
+const P = { p: {{p}}, e: {{e}}, f: {{f}}, life: {{life}} };
+const canvas = document.getElementById('cv');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const compare = {{compare}};
+const TAU = 2 * Math.PI;
+const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+// Lengths in Rs. C = GM Rs / h². Start at apocentre with zero radial speed.
+function solve(p, e, f) {
+  const edge = f * (3 + e), far = p / (1 - e);
+  const C = (Math.max(p, edge) - f * (3 + e*e) / 2) / (p*p);
+  const mode = p > edge + 1e-10 ? 'bound' : p < edge - 1e-10 ? 'plunge' : 'limit';
+  const path = [{ a: 0, r: far, t: 0 }];
+  let time = 0;
+  function append(a, r) {
+    const prev = path[path.length-1];
+    time += (a - prev.a) * (r*r + prev.r*prev.r) / 2;
+    path.push({ a, r, t: time });
+  }
+  if (mode === 'bound') {
+    // Integrate the first integral in radial phase. Cluster samples near
+    // the inner turning point, then reflect to retrace the radial motion.
+    const N = 512;
+    let a = 0, x = 0;
+    const slope = phase => 1 / Math.sqrt(1 - f*(3 - e*Math.cos(phase))/p);
+    for (let i = 1; i <= N; i++) {
+      const y = Math.PI * (1 - (1 - i/N)**2);
+      a += (y - x) * (slope(x) + 4*slope((x+y)/2) + slope(y)) / 6;
+      append(a, p / (1 - e*Math.cos(y)));
+      x = y;
+    }
+    for (let i = N-1; i >= 0; i--) append(2*a - path[i].a, path[i].r);
+  } else if (mode === 'limit') {
+    // Double root: the body approaches the unstable circle asymptotically.
+    const k = Math.sqrt(f * e / (2*p));
+    for (let i = 1; i <= 4096; i++) {
+      const a = i / 40;
+      append(a, p / (1 + e - 2*e / Math.cosh(k*a)**2));
+    }
+  } else {
+    // No return point. Integrate u'' directly by fourth-order Runge-Kutta.
+    let u = 1 / far, v = 0;
+    const accel = u => C - u + 1.5*f*u*u;
+    const d = 0.01;
+    for (let i = 1; i <= 16000; i++) {
+      const b1 = accel(u), v2 = v + d*b1/2;
+      const b2 = accel(u + d*v/2), v3 = v + d*b2/2;
+      const b3 = accel(u + d*v2/2), v4 = v + d*b3;
+      const b4 = accel(u + d*v3);
+      const du = d*(v + 2*v2 + 2*v3 + v4)/6;
+      if (u + du >= 1) { append(d*(i-1 + (1-u)/du), 1); break; }
+      u += du;
+      v += d*(b1 + 2*b2 + 2*b3 + b4)/6;
+      append(i*d, 1/u);
+    }
+  }
+  const angle = path[path.length-1].a;
+  const near = p / (1 + e);
+  // Set a display time scale once per launch, never within a lap.
+  const seconds = mode === 'plunge' ? 2.6 : 1.65*time / (TAU*p*p / (1-e*e)**1.5);
+  return { path, angle, time, far, near, C, mode, seconds };
+}
+
+const orbit = solve(P.p, P.e, P.f);
+let elapsed = orbit.seconds * (orbit.mode === 'bound' ? 0.18 : reduced.matches ? 0.66 : 0);
+
+// Locate the point using accumulated proper time, with linear interpolation
+// inside a table cell. Negative laps supply an already exposed first frame.
+function sample(lap) {
+  const { path, time, mode, angle } = orbit;
+  const n = mode === 'bound' ? Math.floor(lap) : 0;
+  const t = (lap - n)*time;
+  if (t >= time && mode === 'limit') {
+    return { a: angle + (t-time)/orbit.near**2, r: orbit.near };
+  }
+  let lo = 0, hi = path.length - 1;
+  while (hi - lo > 1) {
+    const mid = (hi + lo) >> 1;
+    if (path[mid].t > t) hi = mid;
+    else lo = mid;
+  }
+  const s = path[lo], b = path[hi], w = (t - s.t)/(b.t - s.t);
+  return { a: n*angle + s.a + w*(b.a - s.a), r: s.r + w*(b.r - s.r) };
+}
+// Canvas 2D keeps the orbit a sharp stroke. Small copies of that same
+// exposure supply the soft light without a per-pixel shader.
+const ctx = canvas.getContext('2d', { alpha: false });
+const bloom = Array.from({length: 5}, () => document.createElement('canvas'));
+let W = 0, H = 0, DPR = 1, size = 0;
+const ratio = () => Math.min(2, window.devicePixelRatio || 1);
+function resize() {
+  const rect = canvas.getBoundingClientRect();
+  W = rect.width; H = rect.height;
+  if (!W || !H) return;
+  DPR = ratio();
+  canvas.width = Math.round(W * DPR);
+  canvas.height = Math.round(H * DPR);
+  size = Math.min(W / 370, H / 230);
+  let w = canvas.width, h = canvas.height;
+  for (const layer of bloom) {
+    layer.width = w = Math.max(1, Math.round(w/2));
+    layer.height = h = Math.max(1, Math.round(h/2));
+  }
+  draw();
+}
+function scatter() {
+  let source = canvas;
+  for (const layer of bloom) {
+    const c = layer.getContext('2d');
+    c.globalCompositeOperation = 'source-over';
+    c.drawImage(source, 0, 0, layer.width, layer.height);
+    source = layer;
+  }
+  // Combine the soft layers at quarter resolution. Only one enlargement
+  // touches the full drawing buffer, even on a high-density screen.
+  for (let i = bloom.length-2; i >= 1; i--) {
+    const layer = bloom[i], c = layer.getContext('2d');
+    c.globalCompositeOperation = 'lighter';
+    c.drawImage(bloom[i+1], 0, 0, layer.width, layer.height);
+  }
+  const layer = bloom[1], c = layer.getContext('2d');
+  const w = layer.width, h = layer.height;
+  c.globalCompositeOperation = 'source-over';
+  for (const g of [c.createLinearGradient(0,0,0,h), c.createLinearGradient(0,0,w,0)]) {
+    g.addColorStop(0.01,'black'); g.addColorStop(0.075,'transparent');
+    g.addColorStop(0.925,'transparent'); g.addColorStop(0.99,'black');
+    c.fillStyle = g;
+    c.fillRect(0,0,w,h);
+  }
+  c.globalCompositeOperation = 'lighter';
+  c.fillStyle = '#07060f';
+  c.fillRect(0,0,w,h);
+  ctx.save();
+  ctx.resetTransform();
+  ctx.globalAlpha = 0.86;
+  ctx.drawImage(layer, 0, 0, canvas.width, canvas.height);
+  ctx.restore();
+}
+function haze(x, y, radius, rgb, opacity) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, radius);
+  for (const u of [0, 0.12, 0.25, 0.45, 0.7, 0.9, 1]) {
+    g.addColorStop(u, `rgba(${rgb},${opacity*(1-u*u)**3/(1+12*u*u)})`);
+  }
+  ctx.fillStyle = g;
+  ctx.fillRect(x-radius, y-radius, radius*2, radius*2);
+}
+function heart(r, body, light) {
+  const phi = Math.atan2(body.y, body.x);
+  haze(0, 0, Math.min(105,r*4.6), '138,67,177', 0.32);
+  haze(Math.cos(phi)*r, Math.sin(phi)*r, Math.min(105-r,r*3.1), '255,126,59', light*0.68);
+  ctx.save();
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.rotate(phi);
+  const g = ctx.createRadialGradient(-0.09*r, 0, 0, 0, 0, 2*r);
+  g.addColorStop(0, '#000003');
+  g.addColorStop(0.42, '#020106');
+  g.addColorStop(0.48, '#110918');
+  g.addColorStop(0.51, '#844462');
+  g.addColorStop(0.545, 'rgba(213,100,77,0.35)');
+  g.addColorStop(0.65, 'rgba(161,44,106,0.11)');
+  g.addColorStop(1, 'rgba(97,33,103,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(-2*r,-2*r,4*r,4*r);
+  ctx.globalCompositeOperation = 'lighter';
+  const edge = ctx.createLinearGradient(-r, 0, r, 0);
+  edge.addColorStop(0, 'rgba(99,70,255,0.25)');
+  edge.addColorStop(0.55, 'rgba(255,96,116,0)');
+  edge.addColorStop(1, `rgba(255,193,110,${light})`);
+  ctx.beginPath();
+  ctx.arc(0,0,r*1.015,0,TAU);
+  ctx.lineWidth = r*0.09;
+  ctx.strokeStyle = edge;
+  ctx.stroke();
+  ctx.restore();
+}
+// A fixed oblique view. Positive z faces the viewer.
+const tilt = -0.22, cos = Math.cos(tilt), sin = Math.sin(tilt);
+let scale;
+function project(a, r) {
+  a += 0.06;
+  const z = -Math.sin(a)*r*scale;
+  const lens = 1/(1 - 0.12*z);
+  const x = 150*Math.cos(a)*r*scale*lens;
+  const y = 87*z*lens;
+  return { x: x*cos - y*sin, y: x*sin + y*cos, z };
+}
+function newton() {
+  const { C, far } = orbit;
+  ctx.beginPath();
+  for (let i = 0; i <= 256; i++) {
+    const a = i*TAU/256, r = 1/(C + (1/far-C)*Math.cos(a));
+    const q = project(a, r);
+    ctx.lineTo(q.x, q.y);
+  }
+  ctx.lineWidth = 0.84;
+  ctx.strokeStyle = 'rgba(57,159,255,0.87)';
+  ctx.stroke();
+}
+const colours = [
+  [0, 255,248,206], [0.075,255,181,93], [0.19,240,100,91],
+  [0.4,144,52,96], [0.68,59,34,125], [0.88,26,18,68], [1,0,0,0]
+];
+function tint(age, intensity) {
+  let i = 1;
+  while (age > colours[i][0] && i < colours.length-1) i++;
+  const l = colours[i-1], h = colours[i], f = (age-l[0])/(h[0]-l[0]);
+  const ch = j => Math.round((l[j] + (h[j]-l[j])*f)*intensity);
+  return `rgb(${ch(1)},${ch(2)},${ch(3)})`;
+}
+// Resample in angle for drawing so even the fastest pass stays smooth.
+function expose(lap, head, life, power) {
+  const { path, time, angle, mode } = orbit;
+  const first = mode === 'bound' ? lap-life : Math.max(0, lap-life);
+  const start = sample(first);
+  const step = angle / (10*Math.ceil(angle/0.34));
+  const from = Math.floor(start.a/step), to = Math.ceil(head.a/step);
+  let q = project(start.a, start.r);
+  let i = 0, prevLap = null, age = (lap-first)/life;
+  ctx.beginPath();
+  ctx.moveTo(q.x,q.y);
+  ctx.lineJoin = 'round';
+  for (let j = from+1; j <= to; j++) {
+    const a = Math.min(head.a, j*step);
+    const n = mode === 'bound' ? Math.floor(a/angle) : 0;
+    const local = a - n*angle;
+    if (n !== prevLap) { i = 0; prevLap = n; }
+    while (i < path.length-2 && path[i+1].a < local) i++;
+    const s = path[i], b = path[i+1];
+    const w = (local-s.a)/(b.a-s.a);
+    const r = local >= angle ? b.r : s.r + (b.r-s.r)*w;
+    const t = local >= angle ? time + (local-angle)*r*r : s.t + (b.t-s.t)*w;
+    const nextAge = clamp((lap-n-t/time)/life, 0, 1);
+    q = project(a, r);
+    ctx.lineTo(q.x,q.y);
+    if (j % 10 === 0 || j === to || (life < 3 && j % 3 === 0)) {
+      const u = (age + nextAge)/2 * (P.f === 0 && life === 1 ? 1/P.life : 1);
+      // As the turn tends to zero, let the newest pass carry the light.
+      const gap = Math.abs(angle - TAU);
+      const weight = P.f > 0 && gap < 0.2 ? Math.exp(-Math.max(0, lap-n-t/time-0.7)*(0.2-gap)/(gap+0.015)) : 1;
+      ctx.strokeStyle = tint(u, power*weight*(0.75 + 0.36*q.z));
+      ctx.lineWidth = (0.81 + 0.19*q.z + 0.44*Math.exp(-u*16)) * Math.max(1, 0.9/size);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(q.x,q.y);
+      age = nextAge;
+    }
+  }
+}
+function draw() {
+  if (!size || !orbit) return;
+  const { far, near, seconds, C, mode, angle } = orbit;
+  const bound = mode === 'bound', plunge = mode === 'plunge';
+  const t = plunge ? elapsed % (seconds + 0.88) : elapsed;
+  const lap = plunge ? Math.min(1, t/seconds) : t/seconds;
+  const head = sample(lap);
+  const reach = compare ? Math.max(far, 1/(2*C-1/far)) : far;
+  const zoom = clamp(0.91 + 0.068*Math.log(P.p/20), 0.75, 0.94);
+  scale = zoom / reach;
+  const q = project(head.a, head.r);
+  const close = clamp((far/head.r-1)/(far/near-1), 0, 1);
+  const fade = plunge ? clamp(1-(t-seconds)/0.88, 0, 1) : 1;
+  const black = Math.max(4, Math.min(11, 51*near*scale), 146*scale*P.f);
+  const ingress = clamp((Math.hypot(q.x,q.y)-black+1)/6, 0, 1);
+  const rise = elapsed < seconds ? 1 : clamp(t/0.24, 0, 1);
+  const bright = plunge ? ingress*rise*clamp((head.r-1)*4, 0, 1) : 1;
+  const light = (0.32 + 0.66*close)*bright;
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  const unit = canvas.width/W*size;
+  ctx.setTransform(unit,0,0,unit,canvas.width/2,canvas.height/2 - 9*unit);
+  ctx.globalCompositeOperation = 'lighter';
+
+  const life = bound ? Math.min(P.life, P.f === 0 ? 1 : 16*TAU/angle) :
+    mode === 'limit' ? Math.min(1, 2*TAU*near*near/orbit.time) : Math.min(1, P.life);
+  if (compare) { ctx.globalAlpha = 0.44; newton(); ctx.globalAlpha = 1; }
+  expose(lap, head, life, fade*(bound ? Math.min(1,Math.sqrt(1.45*TAU/angle)) : 1));
+  scatter();
+  haze(0,0,102,'101,45,114',0.2);
+  heart(black, q, light);
+  const radius = (3.05 + 0.55*q.z + 0.52*close);
+  const room = Math.max(0, Math.min(W/(2*size)-Math.abs(q.x), H/(2*size)-Math.abs(q.y-9)));
+  haze(q.x,q.y,Math.min(44,room), '255,95,29', bright*0.93);
+  haze(q.x,q.y,Math.min(radius*4.2,room), '255,166,49', bright);
+  haze(q.x,q.y,Math.min(radius*2.1,room), '255,231,130', bright);
+  ctx.fillStyle = `rgba(255,252,231,${bright})`;
+  ctx.beginPath();
+  ctx.arc(q.x,q.y,radius,0,TAU);
+  ctx.fill();
+}
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.max(0, Math.min(50, now-last));
+  last = now;
+  elapsed += dt*.001;
+  draw();
+  if (!reduced.matches) requestAnimationFrame(frame);
+}
+addEventListener('resize', resize);
+resize();
+if (!reduced.matches) requestAnimationFrame(frame);
+<\/script>
+  </script>
+
   <script>
   /* <!--
     Anticipation: absent on purpose, a release starts free fall immediately.
@@ -181,6 +500,10 @@
     const P = {}, K = {};
     let playing = !reduced.matches, compare = false, preset = null, drag = null;
     let waiting = null, suspended = false;
+    window.fxTakeVars = () => ({
+      compare,
+      overlay: compare ? 'Newtonian orbit overlaid.' : 'No Newtonian overlay.',
+    });
     for (const k of KNOBS) {
       const row = document.createElement('label');
       row.className = 'fx-knob';
