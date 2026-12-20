@@ -155,6 +155,281 @@
     </section>
   </main>
 
+  <script type="text/plain" id="fx-take" data-file="squash-and-stretch.html" data-note="One file, Canvas 2D. Drag to lift the ball, then let go or flick to throw.">
+<!doctype html>
+<!-- Squash and stretch · fx.yanisneverlies.com/squash-and-stretch · MIT
+     Gravity {{gravity}} m/s², restitution {{bounce}}, stretch {{stretch}}%, squash {{squash}}%.
+     Stiffness {{stiffness}}, damping ratio {{damping}}. {{shape}} {{lanes}} -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Squash and stretch</title>
+<style>body { margin: 0; background: #07070a; } canvas { display: block; width: 100%; height: 100vh; touch-action: none; }</style>
+<canvas aria-label="Squash and stretch"></canvas>
+<script type="module">
+const canvas = document.querySelector('canvas');
+const ctx = canvas.getContext('2d');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const P = {
+  gravity: {{gravity}}, bounce: {{bounce}}, stretch: {{stretch}}, squash: {{squash}},
+  stiffness: {{stiffness}}, damping: {{damping}}, volume: {{volume}}, compare: {{compare}}
+};
+let acc = 0;
+// Metres above the floor, positive upwards. One state drives both drawings.
+const dt = 1 / 240, top = 3, contact = 18 * dt, attack = 12 * dt;
+const clamp = (x, lo, hi) => Math.max(lo, Math.min(x, hi));
+const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+const ratio = v => Math.min(Math.abs(v) / 10, 1);
+const speedFor = height => Math.sqrt(2 * P.gravity * height);
+const ball = { y: 1.5, v: -speedFor(1.5), phase: 'air', age: 1, q: 0, dq: 0 };
+let hitSpeed = 0, hitAge = 10, incomingDent = 0, dust = [], drag = null;
+
+function land(speed, dent) {
+  hitSpeed = speed; hitAge = 0; incomingDent = dent;
+  Object.assign(ball, { phase: 'contact', age: 0, y: 0, v: 0, q: ratio(speed), dq: 0 });
+  dust = [];
+  for (let i = 0; i < Math.floor(14 * ball.q); i++) {
+    const size = 0.018 + 0.039 * Math.random();
+    const kick = ball.q * (1.3 - 12 * size);
+    dust.push({
+      size, side: i % 2 ? 1 : -1, x: 0.85 + Math.random() * 0.33,
+      vx: (2.3 + Math.random() * 3.1) * kick, vy: (2 + Math.random() * 4) * kick
+    });
+  }
+}
+
+function tick() {
+  const b = ball;
+  hitAge += dt; b.age += dt;
+  if (b.phase === 'held') {
+    // The finger can stop without sending a final pointermove.
+    b.v *= Math.exp(-dt / 0.05);
+    return;
+  }
+  if (b.phase === 'contact') {
+    if (b.age + 1e-9 >= contact) {
+      b.age = 0;
+      b.v = Math.min(P.bounce * hitSpeed, speedFor(top));
+      b.phase = b.v < speedFor(0.13) ? 'rest' : 'air';
+      if (b.phase === 'rest') b.v = 0;
+    }
+    return;
+  }
+
+  const c = 2 * P.damping * Math.sqrt(P.stiffness);
+  b.dq += (-P.stiffness * b.q - c * b.dq) * dt;
+  b.q += b.dq * dt;
+  if (b.phase === 'rest') {
+    if (b.age >= 0.58) {
+      b.phase = 'air'; b.age = 0;
+      b.q += 0.43; // Carry the crouch into the spring at take-off.
+      b.v = speedFor(2.35 + Math.random() * 0.65);
+    }
+    return;
+  }
+
+  // Constant acceleration between collisions. Recompute the impact speed
+  // at y = 0 so stepping a fraction past the floor never adds energy.
+  const y = b.y + b.v * dt - 0.5 * P.gravity * dt * dt;
+  if (y <= 0) {
+    land(Math.sqrt(b.v * b.v + 2 * P.gravity * b.y), b.q);
+  } else {
+    b.y = Math.min(y, top);
+    b.v = y > top ? 0 : b.v - P.gravity * dt;
+  }
+}
+
+function deformation() {
+  const b = ball, S = P.stretch / 100, Q = P.squash / 100;
+  if (b.phase === 'contact') {
+    const t = smooth(b.age / attack);
+    const incoming = clamp(1 + S * ratio(hitSpeed) - Q * incomingDent, 0.48, 1.65);
+    return incoming * (1 - t) + (1 - Q * ratio(hitSpeed)) * t;
+  }
+  const dip = b.phase === 'rest' ? 0.43 * smooth((b.age - 0.42) / 0.16) : 0;
+  const fade = b.phase === 'held' ? 1 : smooth(b.age / 0.09);
+  const room = 1.15 + travel * (1 - b.y / top) / (2 * R);
+  return clamp(1 + fade * S * ratio(b.v) - Q * (b.q + dip), 0.48, Math.min(1.65, room));
+}
+
+let W = 0, H = 0, DPR = 1, R = 0, floor = 0, travel = 0;
+const TAU = Math.PI * 2;
+function oval(g, x, y, rx, ry, fill, angle = 0) {
+  g.beginPath(); g.ellipse(x, y, rx, ry, angle, 0, TAU);
+  g.fillStyle = fill; g.fill();
+}
+function halo(g, x, y, w, h, colour, alpha) {
+  g.save(); g.translate(x, y); g.scale(w, h);
+  const grad = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+  grad.addColorStop(0, colour); grad.addColorStop(1, 'transparent');
+  g.globalAlpha *= alpha; g.fillStyle = grad; g.fillRect(-1, -1, 2, 2);
+  g.restore();
+}
+function ring(x, y, w, h, colour, width) {
+  ctx.beginPath(); ctx.ellipse(x, y, w, h, 0, 0, TAU);
+  ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.stroke();
+}
+
+function drawFloor(x, sx) {
+  const h = ball.y / top, near = (1 - h) ** 2;
+  const strength = ratio(hitSpeed), pulse = strength * Math.exp(-hitAge * 14);
+  const t = Math.min(1, hitAge / 0.42);
+  ctx.save(); ctx.translate(x, floor);
+  // Low elliptical plinth with a light under its lip.
+  const w = R * 2.54;
+  halo(ctx, 0, 0.17 * R, w * 1.32, 0.55 * R, '#000008', 0.9);
+  oval(ctx, 0, 0.1 * R, w, 0.36 * R, '#090911');
+  oval(ctx, 0, 0, w, 0.36 * R, '#333346');
+  ring(0, 0, w, 0.36 * R, '#66647c', 1);
+  ring(0, 0, w * 0.9, 0.32 * R, '#47465c', 1);
+  halo(ctx, 0, 0, w, 0.35 * R, '#ff8541', 0.14 + near * 0.58);
+  halo(ctx, 0, 0, R * (0.97 * sx + 0.85 * h), R * (0.18 + 0.14 * h), '#08040b', 0.32 + 0.67 * near);
+  halo(ctx, 0, 0, R * sx * 0.63, R * 0.075, '#180814', near);
+  if (t < 1) {
+    const radius = R * (0.38 + 2.14 * (1 - (1 - t) ** 3));
+    halo(ctx, 0, 0, w, R * 0.66, '#ffb954', pulse);
+    ctx.globalAlpha = strength * (1 - t) ** 2;
+    ring(0, 0, radius, radius * 0.145, '#ffdd9f', 0.7 + R * 0.025);
+    ctx.globalAlpha = 1;
+    for (const d of dust) {
+      const y = d.vy * hitAge - 15 * hitAge ** 2;
+      if (y <= 0) continue;
+      const r = d.size * R * (1 - 0.75 * t);
+      oval(ctx, d.side * (d.x + d.vx * hitAge) * R, -y * R, r, r, '#ffd390');
+    }
+  }
+  ctx.restore();
+}
+
+// Draw in unit-circle coordinates so the eyes, smile and reflections
+// all follow the same scale as the outline.
+function drawBall(x, y, sx, sy) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(R * sx, R * sy);
+  const shell = ctx.createRadialGradient(-0.29, -0.43, 0.03, 0, 0, 1);
+  shell.addColorStop(0, '#ffdc78'); shell.addColorStop(0.37, '#ff9b34');
+  shell.addColorStop(0.74, '#ff591c'); shell.addColorStop(0.94, '#d82b10');
+  shell.addColorStop(1, '#ff8040');
+  oval(ctx, 0, 0, 1, 1, shell);
+  ctx.clip();
+  halo(ctx, 0.12, 1.06, 1.05, 0.44, '#ffcb53', 0.84);
+  halo(ctx, -0.5, -0.8, 0.69, 0.52, '#fff3ba', 0.55);
+  ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(0, 0, 0.982, 3.1, 5.76);
+  ctx.strokeStyle = '#ffe5aa99'; ctx.lineWidth = 0.033; ctx.stroke();
+  oval(ctx, -0.51, -0.64, 0.205, 0.072, '#fff7dcde', -0.63);
+  oval(ctx, -0.226, -0.765, 0.053, 0.04, '#fff5c9');
+  oval(ctx, 0.823, 0.208, 0.034, 0.13, '#ff9c68', 0.3);
+
+  // The same expression on both sides keeps shape the only variable.
+  const blink = ratio(hitSpeed) * smooth(hitAge / attack) * (1 - smooth((hitAge - contact) / 0.085));
+  const gaze = clamp(-ball.v / 10, -1, 1);
+  const ink = '#301520';
+  ctx.translate(0, 0.035 + 0.083 * gaze);
+  for (const side of [-1, 1]) {
+    const ex = side * 0.237;
+    oval(ctx, side * 0.494, 0.175, 0.13, 0.069, '#ee401d99');
+    const open = 1 - 0.91 * blink;
+    oval(ctx, ex, 0, 0.105, 0.185 * open, ink);
+    if (open > 0.33) oval(ctx, ex - 0.028, -0.066 * open, 0.035, 0.041 * open, '#fffceb');
+  }
+  ctx.beginPath(); ctx.moveTo(-0.092, 0.18);
+  ctx.quadraticCurveTo(0, 0.318 - blink * 0.1, 0.092, 0.18);
+  ctx.lineWidth = 0.045; ctx.strokeStyle = ink; ctx.stroke();
+  ctx.restore();
+}
+
+function lane(x, rigid) {
+  const sy = rigid ? 1 : deformation();
+  const sx = P.volume ? 1 / sy : 1;
+  const base = floor - travel * ball.y / top;
+  drawFloor(x, sx);
+  drawBall(x, base - sy * R, sx, sy);
+}
+function draw() {
+  if (!W || !H) return;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#171825';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (P.compare) {
+    lane(W * 0.25, true); lane(W * 0.75, false);
+  } else {
+    lane(W / 2, false);
+  }
+}
+// ---------------------------------------------------------------- input
+function move(e) {
+  if (drag?.id !== e.pointerId) return;
+  const y = clamp(drag.height + (drag.start - e.clientY) * top / travel, 0, top);
+  const elapsed = Math.max(0.004, (e.timeStamp - drag.last) / 1000);
+  const v = (y - ball.y) / elapsed;
+  ball.v = clamp(ball.v * 0.35 + v * 0.65, -12, 12);
+  ball.y = y; drag.last = e.timeStamp;
+  draw();
+}
+canvas.addEventListener('pointerdown', e => {
+  if (reduced.matches || drag || e.button !== 0) return;
+  canvas.setPointerCapture(e.pointerId);
+  const local = e.clientY - canvas.getBoundingClientRect().top;
+  const offset = floor - local - ball.y * travel / top;
+  const height = offset >= 0 && offset <= 2 * R * Math.max(1, deformation())
+    ? ball.y : clamp((floor - local - R) * top / travel, 0, top);
+  drag = { id: e.pointerId, start: e.clientY, height, last: e.timeStamp };
+  Object.assign(ball, { y: height, v: 0, q: 0, dq: 0, phase: 'held' });
+  hitAge = 10;
+  draw();
+});
+canvas.addEventListener('pointermove', move);
+function release(e) {
+  if (drag?.id !== e.pointerId) return;
+  if (e.type !== 'pointerup' || e.timeStamp - drag.last > 90) ball.v = 0;
+  drag = null;
+  ball.v = Math.min(ball.v, speedFor(top - ball.y));
+  ball.phase = 'air'; ball.age = 1;
+  draw();
+}
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, release);
+
+
+function resize() {
+  W = Math.max(1, canvas.clientWidth);
+  H = Math.max(1, canvas.clientHeight);
+  DPR = Math.min(2, devicePixelRatio || 1);
+  canvas.width = Math.round(W * DPR);
+  canvas.height = Math.round(H * DPR);
+  floor = H * 0.84;
+  R = Math.min(H * 0.155, W * (P.compare ? 0.09 : 0.175));
+  travel = floor - 0.035 * H - 2.3 * R;
+  draw();
+}
+
+let raf, last;
+function frame(now) {
+  const seconds = Math.max(0, Math.min(0.05, (now - last) / 1000));
+  last = now;
+  acc += seconds;
+  while (acc >= dt) { tick(); acc -= dt; }
+  draw();
+  raf = requestAnimationFrame(frame);
+}
+function sync() {
+  cancelAnimationFrame(raf);
+  if (reduced.matches) {
+    drag = null;
+    land(speedFor(top), 0);
+    for (let i = 0; i < 12; i++) tick();
+    draw();
+  } else {
+    last = performance.now();
+    raf = requestAnimationFrame(frame);
+  }
+}
+addEventListener('resize', resize);
+reduced.addEventListener('change', sync);
+resize();
+sync();
+<\/script>
+  </script>
+
   <!--
     1. Anticipation: present. A small crouch precedes a self-powered jump, never a free fall.
     2. Attack and recovery: present. Short compression, then a spring that can overshoot and settle.
@@ -183,6 +458,11 @@
       { id: 'compare',   label: 'Rigid comparison', min: 0,    max: 1,    step: 1,    value: 1,    toggle: true },
     ];
     const P = {};
+    window.fxTakeVars = () => ({
+      volume: !!P.volume, compare: !!P.compare,
+      shape: P.volume ? 'Area stays constant.' : 'Width stays fixed.',
+      lanes: P.compare ? 'Rigid ball on the left.' : 'Single ball.',
+    });
     const knobsEl = document.getElementById('knobs');
     const toggleRow = document.querySelector('.fx-buttons');
     for (const k of KNOBS) {
@@ -203,6 +483,7 @@
       }
       const row = document.createElement('label');
       row.className = 'fx-knob';
+      row.dataset.knob = k.id;
       row.innerHTML = `<span>${k.label}</span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}">`;
       const input = row.querySelector('input'), out = row.querySelector('output');
       const show = () => {
