@@ -5,7 +5,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Interruptible animation – fx – Yanis</title>
-  <meta name="description" content="Close a card while it's still zooming open. See what happens when the code ignores the click, restarts, reverses, or keeps its speed." />
+  <meta name="description" content="Close a card while it's still zooming open. See what happens when the code ignores the tap, restarts, reverses, or keeps its speed." />
   <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
   <link rel="icon" href="favicon.ico" sizes="any" />
@@ -19,140 +19,11 @@
   <script defer src="vendor/katex/katex.min.js"></script>
   <script defer src="fx-page.js?v=9"></script>
   <style>
-    #demo {
-      container-type: size;
-      background: radial-gradient(120% 90% at 50% 0%, #11131b 0%, #08090d 60%, #050508 100%);
-      color: #eceef6;
-      user-select: none;
-      -webkit-user-select: none;
-    }
+    #demo { background: #05060a; }
+    #cv { outline: none; cursor: pointer; }
+    #cv:focus-visible { box-shadow: inset 0 0 0 2px #ffffff60; }
     #showing { left: auto; right: .75rem; }
-
-    /* ------------------------------------------------ the card grid */
-    .home {
-      position: absolute;
-      left: 4cqw; right: 4cqw; top: 4.5cqh; height: 57cqh;
-      --x: 0; --xc: 0; --spd: 0; --hue: 61 214 140;
-    }
-    /* The grid recedes as a card comes forward, like a home screen behind an opening app. */
-    .grid {
-      position: absolute; inset: 0;
-      display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(2, 1fr); gap: 1.6cqw;
-      transform: scale(calc(1 - .07 * var(--xc)));
-      filter: brightness(calc(1 - .55 * var(--xc)));
-    }
-    .tile, .zoom {
-      position: relative; overflow: hidden;
-      border-radius: 1.4cqw;
-      background: #12141c;
-      color: #eceef6;
-      text-align: left;
-      box-shadow: inset 0 0 0 1px #ffffff10, 0 1cqw 2.4cqw #0009;
-    }
-    .tile { appearance: none; border: 0; padding: 0; font: inherit; cursor: pointer; transition: scale 160ms var(--ease); }
-    .tile:hover { scale: 1.015; }
-    .tile:focus-visible { outline: none; box-shadow: inset 0 0 0 1px #ffffff10, 0 0 0 2px #ffffff90; }
-    .tile.is-gone { visibility: hidden; }
-    .art {
-      position: absolute; left: 0; right: 0; top: 0; height: 66%;
-      background:
-        radial-gradient(circle at 50% 54%, #ffffff 0 3.2cqh, rgb(var(--a) / .9) 3.4cqh, transparent 4.2cqh),
-        radial-gradient(70% 90% at 50% 58%, rgb(var(--a) / .75), transparent 70%),
-        linear-gradient(165deg, rgb(var(--b)), #0b0c12 92%);
-    }
-    .art::after {
-      content: ""; position: absolute; left: 50%; top: 54%; width: 13cqh; height: 13cqh; translate: -50% -50%;
-      border-radius: 50%; border: 1px solid #ffffff2a; box-shadow: 0 0 3cqw rgb(var(--a) / .55);
-    }
-    .cap { position: absolute; left: 1.2cqw; right: 1.2cqw; top: calc(66% + 1.4cqh); display: grid; gap: .4cqh; }
-    .cap b { font-size: 1.35cqw; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .cap small { font-size: 1.05cqw; color: #8d90a3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-    /* The zooming copy: one element whose box is interpolated from the tile to the full area. */
-    .zoom { position: absolute; z-index: 3; display: none; will-change: left, top, width, height; }
-    .zoom.is-on { display: block; }
-    .zoom .art { height: calc(66% - 24% * var(--xc)); }
-    .zoom .cap { top: calc(66% - 24% * var(--xc) + 1.4cqh + 1cqh * var(--xc)); left: calc(1.2cqw + 1.2cqw * var(--xc)); }
-    .zoom .cap b { font-size: calc(1.35cqw + 1.15cqw * var(--xc)); }
-    .zoom .cap small { font-size: calc(1.05cqw + .3cqw * var(--xc)); }
-    .zoom .body {
-      position: absolute; left: 2.4cqw; right: 2.4cqw; top: calc(66% - 24% * var(--xc) + 15cqh);
-      max-width: 52cqw;
-      font-size: 1.3cqw; line-height: 1.55; color: #b9bccd;
-      opacity: calc((var(--xc) - .55) * 2.2);
-      translate: 0 calc((1 - var(--xc)) * 4cqh);
-    }
-    .zoom .body p { margin: 0 0 1.6cqh; }
-    .zoom .cta {
-      display: inline-flex; align-items: center; height: 4.4cqh; padding: 0 1.6cqw; border-radius: 99px;
-      background: rgb(var(--a)); color: #0b0c12; font-weight: 600; font-size: 1.2cqw;
-      box-shadow: 0 0 2cqw rgb(var(--a) / .5);
-    }
-    /* Edge light: the card's rim catches light in proportion to its speed, in the strategy's colour. */
-    .zoom::after {
-      content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-      box-shadow: inset 0 0 0 1.5px rgb(var(--hue) / calc(var(--spd) * .95)), 0 0 calc(var(--spd) * 3cqw) rgb(var(--hue) / calc(var(--spd) * .7));
-    }
-    .close {
-      appearance: none; position: absolute; z-index: 1; top: 1.2cqw; right: 1.2cqw;
-      display: grid; place-items: center; width: 3cqw; height: 3cqw; padding: 0; border: 0; border-radius: 50%;
-      background: #0b0c1299; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-      color: #fff; cursor: pointer; box-shadow: inset 0 0 0 1px #ffffff26;
-    }
-    .close svg { width: 1.3cqw; height: 1.3cqw; }
-    .close:is(:hover, :focus-visible) { background: #ffffff2a; outline: none; }
-    .dim { position: absolute; inset: -2cqw; z-index: 2; pointer-events: none; }
-    .dim.is-live { pointer-events: auto; cursor: pointer; }
-
-    /* ------------------------------------------------ ghost cursor */
-    .cursor {
-      position: absolute; z-index: 5; left: 0; top: 0; width: 2.2cqw; height: 2.2cqw;
-      pointer-events: none; opacity: 0; transition: opacity 200ms var(--ease);
-      filter: drop-shadow(0 .2cqw .4cqw #000a);
-    }
-    .cursor.is-on { opacity: 1; }
-    .cursor svg { width: 100%; height: 100%; overflow: visible; }
-    .ping {
-      position: absolute; z-index: 4; width: 4cqw; height: 4cqw; margin: -2cqw 0 0 -2cqw; border-radius: 50%;
-      border: 2px solid #fff; pointer-events: none;
-      animation: ping 520ms var(--ease-out) forwards;
-    }
-    .ping.is-ignored { border-color: #ff6369; }
-    .ping.is-ignored::after {
-      content: "ignored"; position: absolute; left: 50%; top: 115%; translate: -50% 0;
-      color: #ff8a8f; font-size: 1.2cqw; font-weight: 500; white-space: nowrap;
-    }
-    @keyframes ping { from { scale: .3; opacity: 1; } to { scale: 1.4; opacity: 0; } }
-
-    /* ------------------------------------------------ dock: picker + trace */
-    .dock { position: absolute; left: 4cqw; right: 4cqw; top: 65cqh; bottom: 10.5cqh; display: flex; gap: 2cqw; }
-    .pick { flex: none; width: 24cqw; display: grid; grid-template-rows: repeat(4, 1fr); gap: .5cqh; }
-    .pick button {
-      appearance: none; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: .9cqw;
-      align-content: center; align-items: center; text-align: left;
-      padding: 0 1cqw; border: 0; border-radius: .9cqw; background: transparent; color: #8d90a3;
-      font: inherit; cursor: pointer; transition: background-color 160ms var(--ease), color 160ms var(--ease);
-    }
-    .pick button:is(:hover, :focus-visible) { background: #ffffff0a; outline: none; color: #c9cbd8; }
-    .pick button:focus-visible { box-shadow: inset 0 0 0 1px #ffffff60; }
-    .pick button[aria-checked="true"] { background: #ffffff10; color: #fff; }
-    .pick .dot { grid-row: span 2; width: 1.1cqw; height: 1.1cqw; border-radius: 50%; background: rgb(var(--c) / .5); }
-    .pick [aria-checked="true"] .dot { background: rgb(var(--c)); box-shadow: 0 0 1cqw rgb(var(--c) / .9); }
-    .pick b { font-size: 1.3cqw; font-weight: 500; }
-    .pick small { font-size: 1.05cqw; opacity: .7; }
-    .trace-wrap { position: relative; flex: 1; min-width: 0; border-radius: .9cqw; background: #ffffff05; box-shadow: inset 0 0 0 1px #ffffff0a; }
-    #trace { position: absolute; inset: 0; width: 100%; height: 100%; }
-    @container (max-width: 540px) {
-      .pick small, .tile .cap small { display: none; }
-      .pick b { font-size: 1.9cqw; }
-      .pick { width: 21cqw; }
-      .grid { gap: 1.2cqw; }
-      .tile .cap b { font-size: 1.8cqw; }
-      .zoom .body { font-size: 2cqw; max-width: none; }
-      .zoom .cta { font-size: 1.9cqw; }
-      .close { width: 4.6cqw; height: 4.6cqw; } .close svg { width: 2cqw; height: 2cqw; }
-      .fx-demo-note { display: none; }
-    }
+    .fx-buttons .fx-sep { flex: none; width: 1px; margin: .3rem .15rem; background: currentColor; opacity: .18; }
     .fx-try[aria-pressed="true"]::after { content: " ↻"; }
   </style>
 </head>
@@ -167,34 +38,19 @@
 
     <div class="fx-demo" id="demo">
       <p class="fx-showing" id="showing" aria-live="polite"></p>
-      <div class="home" id="home">
-        <div class="grid" id="grid" role="group" aria-label="Apps"></div>
-        <div class="dim" id="dim"></div>
-        <div class="zoom" id="zoom" role="dialog" aria-labelledby="zoom-title">
-          <div class="art"></div>
-          <div class="cap"><b id="zoom-title"></b><small></small></div>
-          <div class="body"><p></p><span class="cta">Get started</span></div>
-          <button class="close" id="close" type="button" aria-label="Close">
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-          </button>
-        </div>
-      </div>
-      <div class="dock">
-        <div class="pick" id="pick" role="radiogroup" aria-label="What the code does with a click mid-animation"></div>
-        <div class="trace-wrap"><canvas id="trace" aria-hidden="true"></canvas></div>
-      </div>
-      <div class="cursor" id="cursor" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M3 2l13 7.2-5.6 1.3-2.6 5.3z" fill="#fff" stroke="#111" stroke-width="1.2" stroke-linejoin="round" /></svg></div>
-      <p class="fx-demo-note" id="note">Open a card, then close it before it finishes.</p>
+      <canvas id="cv" tabindex="0" role="button" aria-label="Tap the card to open it, tap again to close it, even mid-zoom. Escape closes."></canvas>
+      <p class="fx-demo-note" id="note"></p>
     </div>
 
     <div class="fx-buttons">
       <button class="fx-button" type="button" id="play" aria-pressed="true">Pause</button>
-      <button class="fx-button" type="button" id="auto" aria-pressed="true">Auto clicks</button>
+      <span class="fx-sep" aria-hidden="true"></span>
+      <span id="pick" role="group" aria-label="What the code does with a tap mid-animation" style="display:contents"></span>
+      <span class="fx-sep" aria-hidden="true"></span>
       <button class="fx-button" type="button" id="reset">Reset knobs</button>
     </div>
 
     <div class="fx-controls" id="knobs"></div>
-
     <section class="fx-section" id="cooking">
       <h2 class="fx-h">Cooking advice</h2>
       <div class="fx-cook">
@@ -203,15 +59,15 @@
           <ol class="fx-tips">
             <li><p><strong class="lead">Shrink back from where it&nbsp;is.</strong> A&nbsp;plain CSS transition already does this. Remove the open class mid-zoom and the card heads back to its slot from its current size.</p><button class="fx-try" type="button" data-preset="turn">Show me</button></li>
             <li><p><strong class="lead">A&nbsp;short trip back takes less time.</strong> Close a&nbsp;card that’s a&nbsp;third of the way open and it should be home in a&nbsp;third of the full duration, not all of&nbsp;it.</p><button class="fx-try" type="button" data-preset="short">Show me</button></li>
-            <li><p><strong class="lead">Keep the speed through the turn.</strong> A&nbsp;spring brakes, turns and heads home in one curve, like an iPhone app sent home mid-launch. The green line has a&nbsp;rounded top where the blue one has a&nbsp;kink.</p><button class="fx-try" type="button" data-preset="keep">Show me</button></li>
+            <li><p><strong class="lead">Keep the speed through the turn.</strong> A&nbsp;spring brakes, turns and heads home in one curve, like an iPhone app sent home mid-launch. The line under the card gets a&nbsp;rounded top at the turn. Reverses leaves a&nbsp;sharp&nbsp;kink.</p><button class="fx-try" type="button" data-preset="keep">Show me</button></li>
           </ol>
         </div>
         <div class="fx-verdict is-bad">
           <p class="fx-verdict-head"><span class="fx-verdict-mark" aria-hidden="true"></span>Looks bad <span class="fx-verdict-n">3</span></p>
           <ol class="fx-tips">
-            <li><p><strong class="lead">Ignoring the click.</strong> An <code>if (animating) return</code> guard swallows the close. The card fills the screen anyway and you have to find the × and click&nbsp;again.</p><button class="fx-try" type="button" data-preset="locked">Show me</button></li>
-            <li><p><strong class="lead">Starting over from the far end.</strong> The card snaps to full size for a&nbsp;frame, then shrinks from there. Fixed <code>from</code>/<code>to</code> keyframes do it, and so does starting a&nbsp;view transition while another one runs. The amber line has a&nbsp;gap where it&nbsp;teleports.</p><button class="fx-try" type="button" data-preset="restart">Show me</button></li>
-            <li><p><strong class="lead">A&nbsp;card that wobbles.</strong> Too little damping and it grows past the frame, then shrinks back under it. Reads as unsteady, and the text inside wobbles&nbsp;too.</p><button class="fx-try" type="button" data-preset="bounce">Show me</button></li>
+            <li><p><strong class="lead">Ignoring the click.</strong> An <code>if (animating) return</code> guard swallows the close. The card opens all the way anyway and you have to tap&nbsp;again.</p><button class="fx-try" type="button" data-preset="locked">Show me</button></li>
+            <li><p><strong class="lead">Starting over from the far end.</strong> The card snaps to full size for a&nbsp;frame, then shrinks from there. Fixed <code>from</code>/<code>to</code> keyframes do it, and so does starting a&nbsp;view transition while another one runs. The line under the card has a&nbsp;dotted gap where it&nbsp;teleports.</p><button class="fx-try" type="button" data-preset="restart">Show me</button></li>
+            <li><p><strong class="lead">A&nbsp;card that wobbles.</strong> Too little damping and it grows past full size, then shrinks back under it. Reads as unsteady, and the content inside wobbles&nbsp;too.</p><button class="fx-try" type="button" data-preset="bounce">Show me</button></li>
           </ol>
         </div>
       </div>
@@ -222,7 +78,7 @@
       <ol class="fx-steps">
         <li class="fx-step">
           <h3 class="fx-step-h">Simplest version</h3>
-          <p>Think of the card as one number: 0&nbsp;is a&nbsp;tile in the grid, 1&nbsp;fills the frame. A&nbsp;click says where that number should go. The whole question is what happens when a&nbsp;second click arrives before it gets&nbsp;there.</p>
+          <p>Think of the card as one number: 0&nbsp;is the app icon, 1&nbsp;is the open panel. A&nbsp;click says where that number should go. The whole question is what happens when a&nbsp;second click arrives before it gets&nbsp;there.</p>
           <p>This is Apple’s example. In <strong>Designing Fluid Interfaces</strong> at WWDC 2018, the iPhone X team launched the wrong app and sent it home while it was still opening: “I&nbsp;can shoot it back home, while I’m launching it.” Their reason is that “the thought and gesture happen in parallel.” You change your mind faster than any animation finishes. Apple’s design guidelines say the same in one line: <em>let people cancel motion</em>, and don’t make them wait for an animation to complete before they can do anything.</p>
         </li>
         <li class="fx-step">
@@ -267,15 +123,15 @@ detail.style.transform = home;</pre></div>
         </li>
         <li class="fx-step">
           <h3 class="fx-step-h">What the demo actually computes</h3>
-          <p>All four strategies run side by side in JavaScript on one clock and get the same clicks. The card shows the one you picked. The graph plots all four from each opening click, so you can compare after the fact. <span class="tex">E</span> is <code>cubic-bezier(0.4, 0, 0.2, 1)</code>, solved for the given fraction of time. The card’s box is <span class="tex">x</span> of the way from the tile’s slot to the full frame, set directly each frame so the text inside reflows instead of stretching.</p>
+          <p>The demo runs the strategy you picked in JavaScript. The line under the card plots <span class="tex">x</span> for 1.5&nbsp;s from each opening tap, so you can see the turn after the&nbsp;fact. <span class="tex">E</span> is <code>cubic-bezier(0.4, 0, 0.2, 1)</code>, solved for the given fraction of time. The card’s width and height are <span class="tex">x</span> of the way from the icon to the open panel, drawn on a&nbsp;canvas each&nbsp;frame.</p>
           <div class="fx-eqs">
-            <div class="fx-eq"><div class="tex-d">\Delta t=\knob{rate}{r}\,\min(\Delta t_{\rm frame},0.05)</div><p>Cap each frame at 50&nbsp;ms, then apply the playback speed. Auto clicks open a&nbsp;card, click its × <span class="tex">\knob{delay}{T}</span> milliseconds later on this clock, and click once more if the card ignored&nbsp;them.</p></div>
+            <div class="fx-eq"><div class="tex-d">\Delta t=\knob{rate}{r}\,\min(\Delta t_{\rm frame},0.05)</div><p>Cap each frame at 50&nbsp;ms, then apply the playback speed. The auto finger taps the icon open, taps again <span class="tex">\knob{delay}{T}</span> milliseconds later on this clock, and taps once more if the card ignored&nbsp;it.</p></div>
             <div class="fx-eq"><div class="tex-d">v'=v+ah,\qquad x'=x+v'h</div><p>The spring takes steps of at most 1/240&nbsp;s: velocity first, then position with the new&nbsp;velocity.</p></div>
           </div>
           <dl class="fx-where">
-            <div><dt class="tex">x,v,a</dt><dd>How open the card is, its speed and its acceleration. A&nbsp;spring can go past 1 and briefly overfill the&nbsp;frame.</dd></div>
-            <div><dt class="tex">g</dt><dd>Where the last accepted click sent the card. Locked can disagree with the others here, because it keeps the old&nbsp;one.</dd></div>
-            <div><dt>Knobs</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="rate">r playback</button><button class="fx-var" type="button" data-knob="delay">T second click</button><button class="fx-var" type="button" data-knob="duration">D duration</button><button class="fx-var" type="button" data-knob="stiffness">k stiffness</button><button class="fx-var" type="button" data-knob="damping">ζ damping</button></dd></div>
+            <div><dt class="tex">x,v,a</dt><dd>How open the card is, its speed and its acceleration. A&nbsp;spring can go past 1 and briefly grow past full&nbsp;size.</dd></div>
+            <div><dt class="tex">g</dt><dd>Where the last accepted tap sent the card. Locked keeps the old one until its trip&nbsp;ends.</dd></div>
+            <div><dt>Knobs</dt><dd class="fx-var-row"><button class="fx-var" type="button" data-knob="rate">r playback</button><button class="fx-var" type="button" data-knob="delay">T second tap</button><button class="fx-var" type="button" data-knob="duration">D duration</button><button class="fx-var" type="button" data-knob="stiffness">k stiffness</button><button class="fx-var" type="button" data-knob="damping">ζ damping</button></dd></div>
           </dl>
         </li>
       </ol>
@@ -300,79 +156,45 @@ detail.style.transform = home;</pre></div>
 
   <script>
   /* <!--
-    Anticipation: absent on purpose, a card must answer the click on the same frame.
-    Attack and recovery: present, a click retargets instantly, the spring settles over time.
-    Z axis: present, the grid recedes and darkens as the card comes forward.
-    Material change: present, the card's rim lights up in proportion to speed.
-    Secondary motion: present, the detail text rises in as the card nears full size.
-    Falloff: present, the rim glow spreads wider as the card moves faster.
-    Size: present, the card grows from a tile to the whole frame.
-    Alive: present, the auto clicks loop through different cards, the graph keeps each run.
-    Impact: present, each click leaves a ring; an ignored one leaves a red ring.
+    Anticipation: absent on purpose, the card must answer a tap on the same frame.
+    Attack and recovery: present, a tap retargets at once, the spring settles over time.
+    Z axis: present, the card lifts off a deeper shadow and the room behind it lights up as it opens.
+    Material change: present, the card's rim catches light in proportion to its speed.
+    Secondary motion: present, the content lines rise in as the card nears full size.
+    Falloff: present, the rim glow spreads wider the faster the card moves.
+    Size: present, the card grows from an app icon to a panel.
+    Alive: present, the auto taps loop; the line under the card keeps each run.
+    Impact: present, each tap leaves a ring; an ignored one leaves a red ring.
   --> */
   (() => {
     const KNOBS = [
       { id: 'rate', sym: 'r', label: 'Playback speed', min: 0.1, max: 1, step: 0.05, value: 1, unit: '×',
-        does: 'Slows the card, the cursor and the graph together.', cause: 'At 1× you get the timing a real visitor gets.' },
-      { id: 'delay', sym: 'T', label: 'Second click', min: 60, max: 600, step: 10, value: 170, unit: ' ms',
-        does: 'How long after opening the auto cursor clicks × to close it.', cause: 'Early catches the card at full speed. Later than the duration and nothing is interrupted.' },
+        does: 'Slows the card, the finger and the line together.', cause: 'At 1× you get the timing a real visitor gets.' },
+      { id: 'delay', sym: 'T', label: 'Second tap', min: 60, max: 600, step: 10, value: 240, unit: ' ms',
+        does: 'How long after opening the auto finger taps again to close.', cause: 'Early catches the card at full speed. Later than the duration and nothing is interrupted.' },
       { id: 'duration', sym: 'D', label: 'Duration', min: 200, max: 900, step: 10, value: 450, unit: ' ms',
         does: 'A full open or close for the three eased strategies.', cause: 'Longer trips leave more room to change your mind and more time to be stuck.' },
       { id: 'stiffness', sym: 'k', label: 'Spring stiffness', min: 60, max: 500, step: 10, value: 190, unit: '',
         does: 'How hard the spring pulls over the same distance.', cause: 'Raise it for a quicker card without changing how much it bounces.' },
       { id: 'damping', sym: 'ζ', label: 'Damping ratio', min: 0.4, max: 1.4, step: 0.05, value: 0.9, unit: '',
-        does: 'How quickly the spring loses speed.', cause: 'Below 1 it grows past the frame and pulls back. Around 0.9 to 1 it lands once.' },
+        does: 'How quickly the spring loses speed.', cause: 'Below 1 it grows past full size and pulls back. Around 0.9 to 1 it lands once.' },
     ];
     const STRATS = [
-      { id: 'locked', name: 'Locked', sub: 'ignores the click', c: '255 99 105' },
-      { id: 'restart', name: 'Restarts', sub: 'jumps to the far end', c: '255 179 71' },
-      { id: 'reverse', name: 'Reverses', sub: 'turns, stops dead', c: '106 168 255' },
-      { id: 'spring', name: 'Spring', sub: 'turns, keeps speed', c: '61 214 140' },
+      { id: 'locked', name: 'Locked', sub: 'ignores the tap', c: [255, 99, 105] },
+      { id: 'restart', name: 'Restarts', sub: 'jumps to the far end', c: [255, 179, 71] },
+      { id: 'reverse', name: 'Reverses', sub: 'turns, stops dead', c: [106, 168, 255] },
+      { id: 'spring', name: 'Spring', sub: 'turns, keeps its speed', c: [61, 214, 140] },
     ];
+    const ACC = [132, 150, 255];
+    const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
     const P = {};
     const demo = document.getElementById('demo');
-    const home = document.getElementById('home');
-    const grid = document.getElementById('grid');
-    const zoom = document.getElementById('zoom');
-    const dim = document.getElementById('dim');
-    const closeBtn = document.getElementById('close');
-    // a = accent, b = art background. Glossd is the pink record.
-    const APPS = [
-      { name: 'Glossd', sub: 'Korean, one record a day', a: '255 0 80', b: '92 10 40', body: 'Today: 12 words from a café conversation in Seongsu. Listen once, then say each line back before the timer runs out.' },
-      { name: 'Weather', sub: 'Bangkok, 31° and clear', a: '255 196 92', b: '120 70 20', body: 'Hot and dry until Thursday. Rain moves in from the south on Friday evening, about 8 mm by midnight.' },
-      { name: 'Music', sub: 'Late night mix', a: '186 120 255', b: '50 24 96', body: 'Forty minutes of slow electronic tracks, picked from what you played after 11 pm this month.' },
-      { name: 'Maps', sub: 'Seoul, 14 saved places', a: '80 200 255', b: '14 60 96', body: 'Your saved places cluster around Seongsu and Euljiro. The nearest one is a 9 minute walk from the hotel.' },
-      { name: 'Photos', sub: 'Saturday, 48 photos', a: '255 128 92', b: '100 34 24', body: 'A day in 48 photos. The best six are already picked, the rest are one swipe away.' },
-      { name: 'Fitness', sub: '6,200 steps so far', a: '61 214 140', b: '12 72 48', body: 'Two thirds of today’s goal. A 25 minute walk this evening closes the ring.' },
-      { name: 'Notes', sub: '12 drafts', a: '255 228 120', b: '90 78 20', body: 'The newest draft is about interruptible motion: a card you can close while it is still opening.' },
-      { name: 'Mail', sub: '3 unread', a: '106 168 255', b: '20 40 96', body: 'Mina sent the final plan for Seoul. Vercel says your preview is ready. Joon asked a question about springs.' },
-    ];
-    const tiles = APPS.map((ap, i) => {
-      const t = document.createElement('button');
-      t.type = 'button'; t.className = 'tile';
-      t.style.setProperty('--a', ap.a); t.style.setProperty('--b', ap.b);
-      t.setAttribute('aria-label', `Open ${ap.name}`);
-      t.innerHTML = `<div class="art"></div><div class="cap"><b>${ap.name}</b><small>${ap.sub}</small></div>`;
-      t.addEventListener('click', () => pickTile(i));
-      grid.append(t);
-      return t;
-    });
-    let ci = 0;
-    function setCard(i) {
-      ci = i;
-      const ap = APPS[i];
-      zoom.style.setProperty('--a', ap.a); zoom.style.setProperty('--b', ap.b);
-      zoom.querySelector('b').textContent = ap.name;
-      zoom.querySelector('small').textContent = ap.sub;
-      zoom.querySelector('p').textContent = ap.body;
-    }
-    setCard(0);
-    const cursorEl = document.getElementById('cursor');
-    const pickEl = document.getElementById('pick');
+    const canvas = document.getElementById('cv');
+    const ctx = canvas.getContext('2d');
     const embed = document.documentElement.classList.contains('fx-embed');
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const playBtn = document.getElementById('play');
-    const autoBtn = document.getElementById('auto');
+    const pickEl = document.getElementById('pick');
     const showing = document.getElementById('showing');
     const knobsEl = document.getElementById('knobs');
     const note = document.getElementById('note');
@@ -402,47 +224,31 @@ detail.style.transform = home;</pre></div>
     for (const s of STRATS) {
       const b = document.createElement('button');
       b.type = 'button';
-      b.setAttribute('role', 'radio');
-      b.dataset.s = s.id;
-      b.style.setProperty('--c', s.c);
-      b.innerHTML = `<i class="dot"></i><b>${s.name}</b><small>${s.sub}</small>`;
-      b.addEventListener('click', () => { clearPreset(); choose(s.id); if (auto) restart(); controls(); });
+      b.className = 'fx-button';
+      b.textContent = s.name;
+      b.addEventListener('click', () => { clearPreset(); choose(s.id); auto = true; restart(); controls(); });
       s.btn = b;
       pickEl.append(b);
     }
-    pickEl.addEventListener('keydown', e => {
-      const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
-      if (!d) return;
-      e.preventDefault();
-      const i = (STRATS.findIndex(s => s.id === sel) + d + 4) % 4;
-      clearPreset(); choose(STRATS[i].id); STRATS[i].btn.focus();
-      if (auto) restart();
-      controls();
-    });
+    const S = id => STRATS.find(s => s.id === id);
     function choose(id) {
       sel = id;
-      const s = STRATS.find(s => s.id === id);
-      for (const t of STRATS) {
-        t.btn.setAttribute('aria-checked', String(t.id === id));
-        t.btn.tabIndex = t.id === id ? 0 : -1;
-      }
-      home.style.setProperty('--hue', s.c);
+      for (const t of STRATS) t.btn.setAttribute('aria-pressed', String(t.id === id));
     }
 
     const PRESETS = {
       turn:    { good: true, label: 'Reverses from where it is', s: 'reverse', knobs: {} },
       short:   { good: true, label: 'Shorter trip back', s: 'reverse', knobs: { duration: 700, delay: 150, rate: 0.5 } },
       keep:    { good: true, label: 'Spring keeps its speed', s: 'spring', knobs: { rate: 0.4, delay: 150 } },
-      locked:  { good: false, label: 'Click ignored', s: 'locked', knobs: {} },
+      locked:  { good: false, label: 'Tap ignored', s: 'locked', knobs: {} },
       restart: { good: false, label: 'Restarts from the far end', s: 'restart', knobs: { rate: 0.4 } },
       bounce:  { good: false, label: 'Wobbly card', s: 'spring', knobs: { damping: 0.45, stiffness: 260, rate: 0.6, delay: 320 } },
     };
     function controls() {
       playBtn.textContent = playing ? 'Pause' : 'Play';
       playBtn.setAttribute('aria-pressed', String(playing));
-      autoBtn.setAttribute('aria-pressed', String(auto));
-      note.textContent = !playing ? 'Paused. Press Play to watch.' :
-        auto ? 'Open a card, then close it before it finishes.' : 'Click a card to open it. The × or Escape closes it.';
+      const s = S(sel);
+      note.textContent = !playing ? 'Paused. Press Play to watch.' : `${s.name}: ${s.sub}. Tap the card twice, fast.`;
     }
     function clearPreset() {
       preset = null;
@@ -474,10 +280,9 @@ detail.style.transform = home;</pre></div>
       window.fxReveal && window.fxReveal(demo);
     }));
     document.getElementById('reset').onclick = () => { resetKnobs(); restart(); controls(); };
-    autoBtn.onclick = () => { clearPreset(); auto = !auto; if (auto) restart(); else cursorOff(); controls(); };
 
     // ---------------------------------------------------------------- model
-    // Four strategies, one clock, the same clicks. Times in seconds.
+    // One card, one number: 0 is the icon, 1 is the open panel. Times in seconds.
     const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
     function bezier(x1, y1, x2, y2) {
       const f = (u, a, b) => 3 * a * u * (1 - u) ** 2 + 3 * b * u * u * (1 - u) + u ** 3;
@@ -489,38 +294,25 @@ detail.style.transform = home;</pre></div>
       };
     }
     const ease = bezier(0.4, 0, 0.2, 1);
-    const M = {};
-    let time = 0;
-    function rest() {
-      for (const s of STRATS) M[s.id] = { x: 0, v: 0, g: 0, from: 0, t0: 0, span: 0 };
-    }
+    let time = 0, m;
+    const rest = () => { m = { x: 0, v: 0, g: 0, from: 0, t0: 0, span: 0 }; };
     rest();
-    const moving = m => time - m.t0 < m.span;
-    const settled = () => STRATS.every(({ id }) => {
-      const m = M[id];
-      return !moving(m) && Math.abs(m.x - m.g) < 1e-3 && Math.abs(m.v) < 0.02;
-    });
+    const moving = () => time - m.t0 < m.span;
+    const settled = () => !moving() && Math.abs(m.x - m.g) < 1e-3 && Math.abs(m.v) < 0.02;
 
-    // Trace: one run per opening click from rest. Keeps the last run on screen.
+    // The line under the card: one run per opening tap from rest.
     const WIN = 1.5;
     let run = null;
     function intent(g) {
-      const fresh = g === 1 && (!run || time - run.t0 > WIN || settled());
-      if (fresh) {
-        // Each run is its own experiment: everything starts shut, like the card you see.
-        if (Math.abs(M[sel].x) < 1e-3 && M[sel].g === 0) rest();
-        run = { t0: time, pts: [], marks: [] };
-      }
-      const ignored = [];
-      for (const { id } of STRATS) {
-        const m = M[id];
-        if (id === 'spring') { m.g = g; continue; }
-        if (id === 'locked' && moving(m) && m.g !== g) { ignored.push(id); continue; }
-        if (m.g === g) continue;
-        m.from = id === 'restart' ? 1 - g : m.x;
-        if (id === 'restart') m.x = m.from;
+      if (g === 1 && (!run || time - run.t0 > WIN || settled())) run = { t0: time, pts: [], marks: [] };
+      let ignored = false;
+      if (sel === 'spring') m.g = g;
+      else if (sel === 'locked' && moving() && m.g !== g) ignored = true;
+      else if (m.g !== g) {
+        m.from = sel === 'restart' ? 1 - g : m.x;
+        if (sel === 'restart') m.x = m.from;
         m.g = g;
-        m.span = (id === 'reverse' ? Math.abs(g - m.from) : 1) * P.duration / 1000;
+        m.span = (sel === 'reverse' ? Math.abs(g - m.from) : 1) * P.duration / 1000;
         m.t0 = time;
       }
       if (run && time - run.t0 <= WIN) run.marks.push({ t: time - run.t0, g, ignored });
@@ -528,207 +320,224 @@ detail.style.transform = home;</pre></div>
     }
     function step(h) {
       time += h;
-      for (const { id } of STRATS) {
-        const m = M[id];
-        if (id === 'spring') {
-          const a = P.stiffness * (m.g - m.x) - 2 * P.damping * Math.sqrt(P.stiffness) * m.v;
-          m.v += a * h; m.x += m.v * h;
-          continue;
-        }
-        const prev = m.x;
-        const t = time - m.t0;
+      if (sel === 'spring') {
+        const a = P.stiffness * (m.g - m.x) - 2 * P.damping * Math.sqrt(P.stiffness) * m.v;
+        m.v += a * h; m.x += m.v * h;
+      } else {
+        const prev = m.x, t = time - m.t0;
         m.x = m.span <= 0 || t >= m.span ? m.g : m.from + (m.g - m.from) * ease(t / m.span);
         m.v = (m.x - prev) / h;
       }
       if (run) {
         const t = time - run.t0;
-        if (t <= WIN && t - (run.pts.at(-1)?.t ?? -1) >= 1 / 240 - 1e-9) run.pts.push({ t, x: STRATS.map(s => M[s.id].x) });
+        if (t <= WIN && t - (run.pts.at(-1)?.t ?? -1) >= 1 / 240 - 1e-9) run.pts.push({ t, x: m.x });
       }
     }
 
-    // ---------------------------------------------------------------- auto cursor
-    // A script of moves and clicks in sim time, so slow motion slows the cursor too.
-    let script = [], cur = { x: 0, y: 0 }, glide = null, waitRest = false, embedTurn = 0;
-    const EMBED_ORDER = ['restart', 'locked', 'reverse', 'spring'];
-    const AUTO_CARDS = [1, 6, 3, 4, 0, 5, 2, 7];
-    let autoCard = 0;
-    function centre(el, fx = 0.5, fy = 0.5) {
-      const d = demo.getBoundingClientRect(), r = el.getBoundingClientRect();
-      return { x: r.left - d.left + r.width * fx, y: r.top - d.top + r.height * fy };
-    }
-    function where(name) {
-      if (name === 'tile') return centre(tiles[ci], 0.5, 0.42);
-      return centre(closeBtn, 0.55, 0.6);
-    }
+    // ---------------------------------------------------------------- auto finger
+    // A script of taps in sim time, so slow motion slows the finger too.
+    let script = [], waitRest = false, finger = { a: 0, to: 0, press: 0 }, embedTurn = 0, idle = 0;
+    const EMBED_ORDER = ['locked', 'restart', 'reverse', 'spring'];
+    let pings = [];
     function plan(at) {
       const T = P.delay / 1000, D = P.duration / 1000;
-      if (M[sel].x < 1e-3 && M[sel].g === 0) setCard(AUTO_CARDS[autoCard++ % AUTO_CARDS.length]);
       script = [
-        { at, do: 'move', to: 'tile', dur: 0.42 },
-        { at: at + 0.5, do: 'click', g: 1 },
-        { at: at + 0.5 + Math.min(0.03, T * 0.2), do: 'move', to: 'close', dur: Math.max(0.05, T * 0.8) },
-        { at: at + 0.5 + T, do: 'click', g: 0 },
+        { at, do: 'show' },
+        { at: at + 0.45, do: 'tap', g: 1 },
+        { at: at + 0.45 + T, do: 'tap', g: 0 },
       ];
-      if (sel === 'locked') script.push(
-        { at: at + 0.5 + Math.max(T, D) + 0.1, do: 'move', to: 'close', dur: 0.12 },
-        { at: at + 0.5 + Math.max(T, D) + 0.38, do: 'click', g: 0 });
-      script.push({ at: at + 0.5 + T + 0.05, do: 'rest' });
+      if (sel === 'locked') script.push({ at: at + 0.45 + Math.max(T, D) + 0.3, do: 'tap', g: 0 });
+      script.push({ at: script.at(-1).at + 0.05, do: 'rest' });
     }
-    function ping(p, ignored) {
-      const el = document.createElement('i');
-      el.className = 'ping' + (ignored ? ' is-ignored' : '');
-      el.style.left = p.x + 'px'; el.style.top = p.y + 'px';
-      el.addEventListener('animationend', () => el.remove());
-      demo.append(el);
+    function tap(g, p) {
+      const ign = intent(g);
+      pings.push({ t: time, x: p.x, y: p.y, bad: ign });
+      finger.press = time;
+      return ign;
     }
-    function cursorOff() { cursorEl.classList.remove('is-on'); script = []; glide = null; waitRest = false; }
     function runScript() {
       while (script.length && time >= script[0].at) {
         const e = script.shift();
-        if (e.do === 'move') glide = { from: { ...cur }, to: e.to, t0: e.at, dur: e.dur };
+        if (e.do === 'show') finger.to = 1;
         else if (e.do === 'rest') waitRest = true;
-        else {
-          const ign = intent(e.g);
-          ping(cur, ign.includes(sel));
-        }
-      }
-      if (glide) {
-        const p = clamp((time - glide.t0) / glide.dur, 0, 1), q = ease(p), to = where(glide.to);
-        cur = { x: glide.from.x + (to.x - glide.from.x) * q, y: glide.from.y + (to.y - glide.from.y) * q };
-        if (p >= 1) glide = null;
+        else tap(e.g, fingerAt());
       }
       if (waitRest && !script.length && settled()) {
         waitRest = false;
-        if (embed) choose(EMBED_ORDER[++embedTurn % 4]);
-        plan(time + 0.9);
+        finger.to = 0;
+        if (embed) { choose(EMBED_ORDER[++embedTurn % 4]); run = null; }
+        plan(time + 1.0);
       }
     }
     function restart() {
-      time = 0; rest(); run = null;
-      document.querySelectorAll('.ping').forEach(p => p.remove());
-      if (!auto) { cursorOff(); return; }
-      const d = demo.getBoundingClientRect();
-      cur = { x: d.width * 0.5, y: d.height * 0.52 };
-      cursorEl.classList.add('is-on');
-      glide = null; waitRest = false;
-      plan(0.15);
+      time = 0; rest(); run = null; pings = [];
+      finger = { a: 0, to: 0, press: -9 };
+      script = []; waitRest = false; idle = 0;
+      if (auto) plan(0.2);
     }
-
     function advance(dt) {
       const end = time + dt;
       while (time < end - 1e-9) {
         if (auto) runScript();
         let until = end;
         if (auto && script.length) until = Math.min(until, Math.max(script[0].at, time + 1e-6));
-        step(Math.min(1 / 240, until - time));
+        const h = Math.min(1 / 240, until - time);
+        step(h);
+        finger.a += (finger.to - finger.a) * Math.min(1, h * 9);
       }
     }
 
     // ---------------------------------------------------------------- render
-    const canvas = document.getElementById('trace');
-    const ctx = canvas.getContext('2d');
     let W = 0, H = 0, DPR = 1;
-    function render() {
-      const m = M[sel], x = m.x, xc = clamp(x, 0, 1);
-      const spd = clamp(Math.abs(m.v) / 6, 0, 1);
-      home.style.setProperty('--x', x.toFixed(4));
-      home.style.setProperty('--xc', xc.toFixed(4));
-      home.style.setProperty('--spd', spd.toFixed(3));
-      const on = x > 1e-3 || m.g === 1;
-      tiles.forEach((t, i) => t.classList.toggle('is-gone', on && i === ci));
-      zoom.classList.toggle('is-on', on);
-      dim.classList.toggle('is-live', on);
-      if (on) {
-        // Box from the tile's slot (as the receding grid draws it) to the whole area.
-        const h = home.getBoundingClientRect(), r = tiles[ci].getBoundingClientRect();
-        const sx = r.left - h.left, sy = r.top - h.top;
-        zoom.style.left = sx * (1 - x) + 'px';
-        zoom.style.top = sy * (1 - x) + 'px';
-        zoom.style.width = r.width + (h.width - r.width) * x + 'px';
-        zoom.style.height = r.height + (h.height - r.height) * x + 'px';
-      }
-      tiles[ci].setAttribute('aria-expanded', String(m.g === 1));
-      cursorEl.style.transform = `translate(${cur.x - 3}px, ${cur.y - 2}px)`;
-      drawTrace();
+    function geo(x) {
+      const cx = W / 2, cy = H * 0.42;
+      const s0 = H * 0.15, w1 = Math.min(W * 0.56, H * 0.96), h1 = H * 0.56;
+      const w = Math.max(s0 * 0.5, s0 + (w1 - s0) * x), h = Math.max(s0 * 0.5, s0 + (h1 - s0) * x);
+      const xc = clamp(x, 0, 1);
+      return { cx, cy, s0, w1, h1, w, h, l: cx - w / 2, t: cy - h / 2, r: s0 * 0.26 + (H * 0.04 - s0 * 0.26) * xc, xc };
     }
-    function drawTrace() {
+    const fingerAt = () => { const g = geo(0); return { x: g.cx + g.s0 * 0.3, y: g.cy + g.s0 * 0.32 }; };
+    function render() {
       if (!W || !H) return;
       ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-      ctx.clearRect(0, 0, W, H);
-      const font = Math.max(8, Math.min(12, H * 0.085, W * 0.026));
-      const padL = Math.max(34, W * 0.08), padR = 12, padT = Math.max(H * 0.2, font * 2.2), padB = Math.max(H * 0.2, font * 2.4);
-      const X = t => padL + (t / WIN) * (W - padL - padR);
-      const Y = x => H - padB - x * (H - padT - padB);
-      ctx.font = `500 ${font}px Inter, system-ui, sans-serif`;
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = 'rgba(200,204,222,.42)';
-      ctx.textAlign = 'right';
-      ctx.fillText('open', padL - 8, Y(1));
-      ctx.fillText('shut', padL - 8, Y(0));
-      ctx.strokeStyle = 'rgba(255,255,255,.07)'; ctx.lineWidth = 1;
-      ctx.setLineDash([2, 4]);
-      for (const v of [0, 1]) { ctx.beginPath(); ctx.moveTo(padL, Y(v)); ctx.lineTo(W - padR, Y(v)); ctx.stroke(); }
-      ctx.setLineDash([]);
-      for (let t = 0.1; t < WIN; t += 0.1) {
-        ctx.fillStyle = `rgba(255,255,255,${Math.round(t * 10) % 5 === 0 ? 0.14 : 0.06})`;
-        ctx.fillRect(X(t), H - padB + 4, 1, 4);
+      const s = S(sel), x = m.x, G = geo(x), xc = G.xc;
+      const spd = clamp(Math.abs(m.v) / 6, 0, 1);
+      // room
+      const bg = ctx.createRadialGradient(G.cx, G.cy, 0, G.cx, G.cy, Math.max(W, H) * 0.75);
+      bg.addColorStop(0, '#0e1019'); bg.addColorStop(0.55, '#07080d'); bg.addColorStop(1, '#040406');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+      const glow = ctx.createRadialGradient(G.cx, G.cy, 0, G.cx, G.cy, Math.max(G.w, G.h) * 1.1 + H * 0.1);
+      glow.addColorStop(0, rgba(ACC, 0.10 + 0.12 * xc)); glow.addColorStop(1, rgba(ACC, 0));
+      ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+
+      // card
+      ctx.save();
+      ctx.beginPath(); ctx.roundRect(G.l, G.t, G.w, G.h, G.r);
+      ctx.shadowColor = 'rgba(0,0,0,.75)'; ctx.shadowBlur = H * (0.04 + 0.06 * xc); ctx.shadowOffsetY = H * (0.01 + 0.025 * xc);
+      const body = ctx.createLinearGradient(0, G.t, 0, G.t + G.h);
+      ctx.fillStyle = '#0c0d15'; ctx.fill();
+      ctx.shadowColor = 'transparent';
+      const ta = 0.30 - 0.12 * xc;
+      body.addColorStop(0, rgba(ACC, ta)); body.addColorStop(0.35, rgba(ACC, ta * 0.55)); body.addColorStop(0.7, rgba(ACC, ta * 0.15)); body.addColorStop(1, rgba(ACC, 0));
+      ctx.fillStyle = body; ctx.fill();
+      ctx.restore();
+      ctx.save();
+      ctx.beginPath(); ctx.roundRect(G.l, G.t, G.w, G.h, G.r); ctx.clip();
+      // orb: centred in the icon, rises to the top of the open panel
+      const oy = G.cy + (G.t + G.h * 0.3 - G.cy) * xc;
+      const or = G.s0 * 0.2 + (H * 0.045 - G.s0 * 0.2) * xc;
+      const halo = ctx.createRadialGradient(G.cx, oy, 0, G.cx, oy, or * 4.5);
+      halo.addColorStop(0, rgba(ACC, 0.55)); halo.addColorStop(1, rgba(ACC, 0));
+      ctx.fillStyle = halo; ctx.fillRect(G.l, G.t, G.w, G.h);
+      ctx.fillStyle = '#fff';
+      ctx.shadowColor = rgba(ACC, 1); ctx.shadowBlur = or * 1.6;
+      ctx.beginPath(); ctx.arc(G.cx, oy, or, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+      // content lines rise in near the end
+      const ca = clamp((xc - 0.55) * 2.2, 0, 1);
+      if (ca > 0) {
+        const lh = Math.max(3, H * 0.012), y0 = G.t + G.h * 0.55 + (1 - xc) * H * 0.04;
+        [[0.46, 0.2], [0.6, 0.12], [0.36, 0.12]].forEach(([fw, a], i) => {
+          ctx.fillStyle = `rgba(255,255,255,${a * ca})`;
+          ctx.beginPath(); ctx.roundRect(G.cx - G.w * fw / 2, y0 + i * lh * 2.6, G.w * fw, lh, lh / 2); ctx.fill();
+        });
       }
-      ctx.textAlign = 'left';
-      ctx.fillStyle = 'rgba(200,204,222,.3)';
-      ctx.fillText('500 ms', X(0.5) + 4, H - padB + 6 + font * 0.5);
-      if (!run) return;
-      // click markers
-      let lastLabel = -1e9;
-      for (const mk of run.marks) {
-        const x = X(mk.t);
-        ctx.fillStyle = 'rgba(255,255,255,.1)';
-        ctx.fillRect(x, padT * 0.6, 1, H - padT * 0.6 - padB);
-        ctx.fillStyle = 'rgba(220,224,240,.55)';
-        ctx.textAlign = 'center';
-        const label = mk.g ? 'open' : 'close', lw = ctx.measureText(label).width;
-        const lx = Math.max(x, lastLabel + lw * 0.5 + 6);
-        ctx.fillText(label, lx, padT * 0.35);
-        lastLabel = lx + lw * 0.5;
-      }
-      const order = STRATS.map((s, i) => i).filter(i => STRATS[i].id !== sel).concat(STRATS.findIndex(s => s.id === sel));
-      for (const i of order) {
-        const s = STRATS[i], on = s.id === sel;
-        ctx.save();
-        ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-        ctx.strokeStyle = `rgb(${s.c.replaceAll(' ', ',')},${on ? 1 : 0.34})`;
-        ctx.lineWidth = on ? 2.2 : 1.3;
-        if (on) { ctx.shadowColor = `rgb(${s.c.replaceAll(' ', ',')})`; ctx.shadowBlur = 10; }
-        ctx.beginPath();
-        let prev = null;
-        const jumps = [];
-        for (const p of run.pts) {
-          const x = X(p.t), y = Y(clamp(p.x[i], -0.15, 1.15));
-          if (!prev || Math.abs(p.x[i] - prev.v) > 0.2) { if (prev) jumps.push([prev, { x, y }]); ctx.moveTo(x, y); }
-          else ctx.lineTo(x, y);
-          prev = { x, y, v: p.x[i] };
-        }
+      ctx.restore();
+      // glass edge, and a rim that lights up with speed in the strategy's colour
+      ctx.save();
+      ctx.beginPath(); ctx.roundRect(G.l + 0.5, G.t + 0.5, G.w - 1, G.h - 1, G.r);
+      ctx.strokeStyle = 'rgba(255,255,255,.14)'; ctx.lineWidth = 1; ctx.stroke();
+      if (spd > 0.01) {
+        ctx.strokeStyle = rgba(s.c, spd * 0.95); ctx.lineWidth = 1.6;
+        ctx.shadowColor = rgba(s.c, spd * 0.8); ctx.shadowBlur = spd * H * 0.05;
         ctx.stroke();
-        // A teleport has no frames in between: draw it as a dotted gap.
-        ctx.shadowBlur = 0; ctx.setLineDash([1.5, 3.5]); ctx.lineWidth = 1.2;
-        for (const [a, b] of jumps) { ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
-        ctx.setLineDash([]);
-        if (prev && on) {
-          ctx.fillStyle = '#fff'; ctx.shadowBlur = 12;
-          ctx.beginPath(); ctx.arc(prev.x, prev.y, 2.6, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+
+      // taps
+      const fp = fingerAt();
+      pings = pings.filter(p => time - p.t < 0.6);
+      for (const p of pings) {
+        const k = (time - p.t) / 0.6, e = 1 - (1 - k) ** 3;
+        ctx.strokeStyle = p.bad ? `rgba(255,99,105,${1 - k})` : `rgba(255,255,255,${0.8 * (1 - k)})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(p.x, p.y, H * (0.015 + 0.05 * e), 0, Math.PI * 2); ctx.stroke();
+        if (p.bad) {
+          ctx.fillStyle = `rgba(255,138,143,${1 - k})`;
+          ctx.font = `500 ${Math.max(10, H * 0.026)}px Inter, system-ui, sans-serif`;
+          ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+          ctx.fillText('ignored', p.x, p.y + H * 0.075);
         }
+      }
+      // finger
+      if (finger.a > 0.01 && auto) {
+        const pk = clamp((time - finger.press) / 0.18, 0, 1), press = 1 - 0.3 * Math.sin(Math.PI * pk);
+        const fr = H * 0.016 * press;
+        ctx.save();
+        ctx.globalAlpha = finger.a;
+        const fh = ctx.createRadialGradient(fp.x, fp.y, 0, fp.x, fp.y, fr * 3.2);
+        fh.addColorStop(0, 'rgba(255,255,255,.35)'); fh.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = fh; ctx.beginPath(); ctx.arc(fp.x, fp.y, fr * 3.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(fp.x, fp.y, fr, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
       }
-      // ignored clicks sit on the locked line
-      const li = STRATS.findIndex(s => s.id === 'locked');
+
+      drawTrace(G, s);
+      if (embed) {
+        ctx.font = `500 ${Math.max(10, H * 0.03)}px Inter, system-ui, sans-serif`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = rgba(s.c, 0.95);
+        ctx.fillText(s.name, W / 2 - ctx.measureText(' · ' + s.sub).width / 2, H * 0.94);
+        const nw = ctx.measureText(s.name).width;
+        ctx.fillStyle = 'rgba(200,204,222,.55)';
+        ctx.fillText(' · ' + s.sub, W / 2 + nw / 2, H * 0.94);
+      }
+    }
+    // One line, the strategy you picked: how open the card is over the last run.
+    function drawTrace(G, s) {
+      const x0 = G.cx - G.w1 / 2, x1 = G.cx + G.w1 / 2;
+      const yOpen = H * 0.79, yShut = H * 0.875;
+      const X = t => x0 + (t / WIN) * (x1 - x0);
+      const Y = v => yShut + (yOpen - yShut) * clamp(v, -0.2, 1.2);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,255,255,.06)'; ctx.lineWidth = 1; ctx.setLineDash([2, 4]);
+      for (const v of [0, 1]) { ctx.beginPath(); ctx.moveTo(x0, Y(v)); ctx.lineTo(x1, Y(v)); ctx.stroke(); }
+      ctx.setLineDash([]);
+      if (!run) { ctx.restore(); return; }
       for (const mk of run.marks) {
-        if (!mk.ignored.includes('locked')) continue;
+        if (mk.g !== 0) continue;
+        ctx.fillStyle = 'rgba(255,255,255,.12)';
+        ctx.fillRect(X(mk.t), yOpen - H * 0.015, 1, yShut - yOpen + H * 0.03);
+      }
+      ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      ctx.strokeStyle = rgba(s.c, 1); ctx.lineWidth = 2;
+      ctx.shadowColor = rgba(s.c, 0.9); ctx.shadowBlur = 8;
+      ctx.beginPath();
+      let prev = null; const jumps = [];
+      for (const p of run.pts) {
+        const px = X(p.t), py = Y(p.x);
+        if (!prev || Math.abs(p.x - prev.v) > 0.2) { if (prev) jumps.push([prev, { x: px, y: py }]); ctx.moveTo(px, py); }
+        else ctx.lineTo(px, py);
+        prev = { x: px, y: py, v: p.x };
+      }
+      ctx.stroke();
+      // A teleport has no frames in between: draw it as a dotted gap.
+      ctx.shadowBlur = 0; ctx.setLineDash([1.5, 3.5]); ctx.lineWidth = 1.2;
+      for (const [a, b] of jumps) { ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+      ctx.setLineDash([]);
+      for (const mk of run.marks) {
+        if (!mk.ignored) continue;
         const near = run.pts.reduce((a, p) => Math.abs(p.t - mk.t) < Math.abs(a.t - mk.t) ? p : a, run.pts[0]);
         if (!near) continue;
-        const x = X(mk.t), y = Y(near.x[li]), on = sel === 'locked';
-        ctx.strokeStyle = `rgba(255,99,105,${on ? 1 : 0.5})`; ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(x - 2.4, y - 2.4); ctx.lineTo(x + 2.4, y + 2.4); ctx.moveTo(x + 2.4, y - 2.4); ctx.lineTo(x - 2.4, y + 2.4); ctx.stroke();
+        const px = X(mk.t), py = Y(near.x), q = 2.6;
+        ctx.strokeStyle = '#ff6369'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(px - q, py - q); ctx.lineTo(px + q, py + q); ctx.moveTo(px + q, py - q); ctx.lineTo(px - q, py + q); ctx.stroke();
       }
+      if (prev) {
+        ctx.fillStyle = '#fff'; ctx.shadowColor = rgba(s.c, 1); ctx.shadowBlur = 10;
+        ctx.beginPath(); ctx.arc(prev.x, prev.y, 2.4, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
     }
     function resize() {
       const r = canvas.getBoundingClientRect();
@@ -739,35 +548,30 @@ detail.style.transform = home;</pre></div>
     }
 
     // ---------------------------------------------------------------- input
-    let idle = 0;
-    function manual(g) {
+    function manual(g, p) {
       clearPreset();
-      if (auto) { auto = false; cursorOff(); }
+      auto = false; script = []; waitRest = false; finger.to = 0;
       idle = 0;
-      const ign = intent(g);
-      if (ign.includes(sel)) {
-        ping(g ? centre(tiles[ci]) : centre(closeBtn), true);
-      }
+      if (g === 1 && m.g === 1) return;
+      tap(g, p);
       controls();
       render();
     }
-    function pickTile(i) {
-      const m = M[sel];
-      if (i !== ci) {
-        if (m.x > 1e-3 || m.g === 1) return;
-        setCard(i);
-      }
-      manual(1);
-    }
-    closeBtn.addEventListener('click', () => manual(0));
-    dim.addEventListener('click', () => manual(0));
-    demo.addEventListener('keydown', e => { if (e.key === 'Escape') manual(0); });
+    canvas.addEventListener('pointerdown', e => {
+      const r = canvas.getBoundingClientRect();
+      manual(m.g === 1 ? 0 : 1, { x: e.clientX - r.left, y: e.clientY - r.top });
+    });
+    canvas.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { e.preventDefault(); manual(0, fingerAt()); }
+      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); manual(m.g === 1 ? 0 : 1, fingerAt()); }
+    });
 
     let raf = 0, last = 0;
     function frame(now) {
       const dt = clamp((now - last) / 1000, 0, 0.05);
       last = now;
-      if (embed && !auto && (idle += dt) > 3) { auto = true; restart(); }
+      // Hands off for a few seconds and the auto taps come back.
+      if (!auto && settled() && (idle += dt) > 4) { auto = true; plan(time + 0.3); }
       advance(dt * P.rate);
       if (DPR !== Math.min(2, window.devicePixelRatio || 1)) resize();
       else render();
@@ -796,7 +600,7 @@ detail.style.transform = home;</pre></div>
     new ResizeObserver(resize).observe(canvas);
     resize();
     restart();
-    // Paused start (reduced motion): show one finished run instead of an empty graph.
+    // Paused start (reduced motion): show one finished run instead of an empty frame.
     if (!playing) { advance(2.4); render(); }
     sync();
   })();
