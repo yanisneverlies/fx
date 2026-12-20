@@ -182,6 +182,264 @@ v += pull(x) * h/2</pre></div>
     </section>
   </main>
 
+  <script type="text/plain" id="fx-take" data-file="gravity-assist.html" data-note="One file, Canvas 2D, no libraries. Watch a spacecraft swing past a planet. Warmer light means higher speed.">
+<!doctype html>
+<!-- Gravity assist · fx.yanisneverlies.com/gravity-assist · MIT
+     Planet speed {{speed}} R/s, arrival speed {{arrival}} R/s, closest approach {{distance}} planet radii.
+     Pass {{route}}, seen from the {{observer}}. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gravity assist</title>
+<style>html, body { margin: 0; height: 100%; background: #020408; } canvas { display: block; width: 100%; height: 100%; }</style>
+<canvas></canvas>
+<script>
+const canvas = document.querySelector('canvas');
+const ctx = canvas.getContext('2d', { alpha: false });
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const P = { speed: {{speed}}, arrival: {{arrival}}, distance: {{distance}} };
+const side = {{side}}, view = {{view}}; // view 0 follows the Sun, 1 rides with the planet
+const clamp = x => Math.max(0, Math.min(1, x));
+const smooth = x => { x = clamp(x); return x*x*(3-2*x); };
+const tau = 2*Math.PI, mu = 5, period = 9.9, pass = period/2;
+let W = 0, H = 0, DPR = 1, clock = pass/2 + (reduced.matches ? 0.48 : -0.86);
+// Exact two-body state, before the view transform. Side +1 puts periapsis at negative x.
+function orbit(t, side, v = P.arrival, r = P.distance) {
+  const a = mu/(v*v), e = 1 + r/a, b = Math.sqrt(e*e-1);
+  let h = Math.asinh(t*v/r);
+  for (let i=0; i<7; i++) h -= (e*Math.sinh(h)-h-t*v/a)/(e*Math.cosh(h)-1);
+  const c = Math.cosh(h), s = Math.sinh(h), f = v/(e*c-1);
+  return { x: side*a*(c-e), y: -a*b*s, vx: side*f*s, vy: -b*f*c };
+}
+// A stable noise field for the atmosphere and stars.
+let seed = 57;
+function random() {
+  seed = Math.imul(seed,1664525) + 1013904223 | 0;
+  return (seed >>> 0) / 4294967296;
+}
+const values = Float32Array.from({length:4096}, () => random()-0.5);
+function noise(x,y) {
+  const i = Math.floor(x), j = Math.floor(y), k = i + 64*j;
+  const f = smooth(x-i), g = smooth(y-j);
+  return (values[k&4095]*(1-f)+values[(k+1)&4095]*f)*(1-g) +
+    (values[(k+64)&4095]*(1-f)+values[(k+65)&4095]*f)*g;
+}
+function sphere(n) {
+  const tile = document.createElement('canvas');
+  tile.width = tile.height = n;
+  const g = tile.getContext('2d'), im = g.createImageData(n,n), data = im.data;
+  const R = n/2.4;
+  for (let j=0; j<n; j++) for (let i=0; i<n; i++) {
+    const x = (i+0.5-n/2)/R, y = (j+0.5-n/2)/R, r = Math.sqrt(x*x+y*y);
+    if (r >= 1.19) continue;
+    const z = Math.sqrt(Math.max(0,1-r*r));
+    const sun = 0.52*x-0.85*y;
+    const grazing = clamp(0.53+0.47*sun);
+    const light = smooth((sun-0.69*z+0.28)/1.18);
+    let cloud = 0;
+    if (r<1) {
+      // Latitude on the tilted sphere. Shear the cloud field along the prevailing wind.
+      const u = 0.94*x-0.34*y, v = 0.31*x+0.87*y+0.38*z;
+      const curl = noise(5*u,8*v) + 0.36*noise(13*u,19*v);
+      const lat = v+0.065*curl+0.018*noise(37*u,36*v);
+      cloud = 0.46*noise(2*u,14*lat) + 0.35*noise(7*u+curl,39*lat)
+        + 0.23*noise(19*u,85*lat) + 0.2*noise(70*u,180*lat) + 0.06*(random()-0.5);
+    }
+    const day = light*(0.88+cloud);
+    const rim = grazing*grazing*Math.exp(-Math.abs(r-1)*86);
+    const air = grazing**3*Math.exp(-Math.abs(r-1)*17);
+    const night = Math.exp(-Math.abs(r-1)*14);
+    const k = 4*(j*n+i);
+    const body = smooth((1-r)*R+0.5);
+    data[k]   = 3 + 32*day + 49*day**3 + 47*air + 158*rim + 3*night;
+    data[k+1] = 6 + 91*day + 51*day**3 + 98*air + 162*rim + 7*night;
+    data[k+2] = 14 + 164*day + 48*day**3 + 122*air + 152*rim + 20*night;
+    data[k+3] = 255*Math.max(body, (1-smooth((r-1)/0.19))*Math.exp(-Math.max(0,r-1)*18));
+  }
+  g.putImageData(im,0,0);
+  return tile;
+}
+const planet = sphere(512);
+const stars = Array.from({length:235}, () => [random(),random(),random(),tau*random()]);
+const blue = [62,147,255], white = [255,251,240];
+const tint = h => [Math.round(64+191*h), Math.round(162+21*h), Math.round(255-172*h)];
+const colour = (rgb,a) => 'rgba('+rgb+','+clamp(a)+')';
+// Reuse small, transparent falloff kernels for the many overlapping wake samples.
+const lights = Array.from({length:17},(_,i) => {
+  const tile = document.createElement('canvas');
+  tile.width = tile.height = 64;
+  const g = tile.getContext('2d'), ramp = g.createRadialGradient(32,32,0,32,32,31);
+  for (let j=0;j<=16;j++) ramp.addColorStop(j/16,colour(tint(i/16),(1-j/16)**3));
+  g.fillStyle = ramp; g.fillRect(0,0,64,64);
+  return tile;
+});
+function spark(x,y,r,h,power) {
+  const prev = ctx.globalAlpha;
+  ctx.globalAlpha = prev*clamp(power);
+  ctx.drawImage(lights[Math.round(h*16)],x-r,y-r,2*r,2*r);
+  ctx.globalAlpha = prev;
+}
+function glow(x,y,r,c,power) {
+  if (power<0.002) return;
+  const g = ctx.createRadialGradient(x,y,0,x,y,r);
+  for (const f of [0,0.1,0.23,0.4,0.62,0.8,1])
+    g.addColorStop(f,colour(c,power*(1-f)**3));
+  ctx.fillStyle = g; ctx.fillRect(x-r,y-r,2*r,2*r);
+}
+
+// Orthographic projection. The planet travels down and right. Reframe only between shots.
+const C = Math.sqrt(0.75), S = 0.5;
+function project(x,y) { return {x:C*x-S*y*0.75, y:S*x+C*y*0.75}; }
+function sky(angle,scroll) {
+  ctx.fillStyle = '#05070c'; ctx.fillRect(-W/2,-H/2,W,H);
+  const span = H*2.1, wrap = q => q-Math.floor(q)-0.5;
+  for (const [u,v,k,p] of stars) {
+    const x = wrap(u-scroll)*span, y = (v-0.5)*span;
+    const a = C*x-S*y, b = S*x+C*y;
+    if (Math.abs(a)>W/2+4 || Math.abs(b)>H/2+4) continue;
+    const power = (0.12+0.44*k*k)*(0.82+0.18*Math.cos(angle*2+p));
+    const size = Math.max(0.44,H*(0.0009+0.0023*k*k));
+    if (k>0.94) glow(a,b,size*6,blue,power*0.46);
+    ctx.fillStyle = colour([178,208,250],power);
+    ctx.beginPath(); ctx.arc(a,b,size,0,tau); ctx.fill();
+  }
+}
+function paintPlanet(x,y,R,craft,hot,alpha) {
+  ctx.save(); ctx.translate(x,y);
+  glow(0,0,R*3.25,[25,62,140],0.34);
+  glow(R*0.34,-R*0.62,R*2.35,[37,107,234],0.36);
+  glow(R*0.54,-R*0.84,R*0.96,[72,172,255],0.31);
+  ctx.drawImage(planet,-1.2*R,-1.2*R,2.4*R,2.4*R);
+  const dx = craft.x-x, dy = craft.y-y, d = Math.hypot(dx,dy);
+  const power = alpha/(1+15*(d/R-1)**2);
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.rotate(Math.atan2(dy,dx));
+  const reflection = tint(hot);
+  ctx.save(); ctx.scale(0.52,1);
+  glow(R/0.52,0,R*1.18,reflection,power*0.56);
+  ctx.restore();
+  const gradient = ctx.createRadialGradient(R,0,0,R,0,R*0.82);
+  gradient.addColorStop(0,colour(reflection,power));
+  gradient.addColorStop(0.4,colour(reflection,power*0.44));
+  gradient.addColorStop(1,colour(reflection,0));
+  ctx.beginPath(); ctx.arc(0,0,R,0,tau);
+  ctx.lineWidth = R*0.036; ctx.strokeStyle = gradient; ctx.stroke();
+  ctx.restore();
+}
+function guide(at,alpha,R) {
+  ctx.save();
+  ctx.lineWidth = Math.max(0.8,R*0.012);
+  ctx.strokeStyle = colour([161,205,248],alpha*0.32);
+  ctx.beginPath();
+  for (let i=-80;i<=80;i++) {
+    const p = at(i*(0.042+0.00002*i*i));
+    if (i === -80) ctx.moveTo(p.x,p.y);
+    else ctx.lineTo(p.x,p.y);
+  }
+  ctx.stroke(); ctx.restore();
+}
+function fly(at,t,alpha,angle) {
+  if (!alpha) return;
+  const head = at(t), k = head.heat, size = H/230;
+  const life = 0.73 + 0.62*k;
+  const path = Array.from({length:69},(_,i) => at(t-i*life/68));
+  const c = tint(k);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = alpha;
+  // Deposit light by arc length, keeping the brightness independent of sample spacing.
+  for (let i=1;i<path.length;i++) {
+    const p = path[i], q = path[i-1], u = i/68;
+    const weight = (1-u)**1.5 * Math.hypot(p.x-q.x,p.y-q.y)/size;
+    spark(p.x,p.y,(13+12*u)*size,p.heat,weight*0.061);
+    spark(p.x,p.y,(4+3*u)*size,p.heat,weight*0.23);
+  }
+  // A single tapered ribbon avoids seams on the inside of a tight bend.
+  function ribbon(width,power,core) {
+    const tail = path.at(-1);
+    const ramp = ctx.createLinearGradient(head.x,head.y,tail.x,tail.y);
+    const l = [], r = [];
+    for (let i=0;i<path.length;i++) {
+      const p = path[i], q = path[Math.max(i-1,0)], b = path[Math.min(68,i+1)];
+      const dx = q.x-b.x, dy = q.y-b.y, u = i/68;
+      const w = width*size*(1-u)**0.66/Math.max(0.001,Math.hypot(dx,dy));
+      l.push([p.x+w*dy,p.y-w*dx]); r.push([p.x-w*dy,p.y+w*dx]);
+      if (i%4===0) ramp.addColorStop(u,colour(core ? white : tint(p.heat),power*(1-u)));
+    }
+    ctx.fillStyle = ramp; ctx.beginPath();
+    for (const [x,y] of l.concat(r.reverse())) ctx.lineTo(x,y);
+    ctx.closePath(); ctx.fill();
+  }
+  ribbon(1.72,0.91,false);
+  ribbon(0.82,0.96,true);
+  for (let i=0;i<17;i++) {
+    const f = (angle/tau*17 + i*0.618)%1;
+    const p = path[Math.floor(f*52)];
+    const offset = f*size*(5+6*k);
+    spark(p.x+offset*Math.sin(i*21),p.y+offset*Math.cos(i*7),size*1.65,
+      k,(0.22+0.52*k)*Math.sin(Math.PI*f));
+  }
+  const near = 1+0.12*Math.tanh(t);
+  glow(head.x,head.y,34*size,c,0.35+0.26*k);
+  glow(head.x,head.y,14*size,c,0.98);
+  glow(head.x,head.y,7.5*size,white,0.98);
+  ctx.fillStyle = '#fff'; ctx.beginPath();
+  ctx.arc(head.x,head.y,(2.15+k*0.55)*size*near,0,tau); ctx.fill();
+  ctx.restore();
+}
+
+function draw() {
+  if (!W || !H) return;
+  ctx.setTransform(canvas.width/W,0,0,canvas.height/H,canvas.width/2,canvas.height/2);
+  const t = clock%pass - pass/2, angle = tau*clock/period;
+  const u = P.speed, drift = u*(1-view);
+  const zoom = Math.max(1+0.36*clamp(1-drift/0.9),(P.distance+1.85)/3.15, P.arrival/1.5, u/1.15);
+  const R = Math.min(W/7.44,H/4.62)/zoom;
+  // Two halves of ONE smooth pan. Its velocity peaks across the pass boundary.
+  const cut = 2*smooth((Math.abs(t)-1.97)/(pass-3.94));
+  const pan = Math.sign(t)*pass/2*cut;
+  const centre = project(R*drift*(t-pan),0);
+  const alpha = 1-smooth((Math.abs(t)-1.75)/0.25);
+  function at(time) {
+    const p = orbit(time,side);
+    const point = project(R*(p.x+drift*(time-pan)),R*p.y);
+    return {...point, heat: smooth((Math.hypot(p.vx+drift,p.vy)-1.63)/1.05)};
+  }
+  sky(angle, u ? (Math.floor(clock/pass) + (pan+view*(t-pan))/pass)*0.5 : 0);
+  guide(at,1-cut,R);
+  const head = at(t);
+  paintPlanet(centre.x,centre.y,R,head,head.heat,alpha);
+  fly(at,t,alpha,angle);
+}
+function density() { return Math.min(2,window.devicePixelRatio || 1); }
+function resize() {
+  const rect = canvas.getBoundingClientRect();
+  W = rect.width; H = rect.height;
+  if (!W || !H) return;
+  DPR = density();
+  canvas.width = Math.max(1, Math.round(W*DPR)); canvas.height = Math.max(1, Math.round(H*DPR));
+  draw();
+}
+function frame(now) {
+  const dt = Math.max(0,Math.min(0.05,(now-last)/1000));
+  last = now;
+  clock = (clock + dt)%period;
+  if (DPR !== density()) resize();
+  else draw();
+  raf = requestAnimationFrame(frame);
+}
+
+let raf = 0, last = 0;
+function sync() {
+  cancelAnimationFrame(raf);
+  last = performance.now();
+  if (!reduced.matches) raf = requestAnimationFrame(frame);
+}
+addEventListener('resize', resize);
+reduced.addEventListener('change', sync);
+resize();
+sync();
+<\/script>
+  </script>
+
   <script>
   /* <!--
     Anticipation: absent on purpose, there is no thrust before the turn.
@@ -221,6 +479,10 @@ v += pull(x) * h/2</pre></div>
     const tau = 2*Math.PI, mu = 5, period = 9.9, pass = period/2;
     const P = {};
     let playing = !reduced.matches, enabled = true, ride = false, front = false;
+    window.fxTakeVars = v => ({
+      speed: enabled ? v.speed : 0, side: front ? -1 : 1, view: +ride,
+      route: front ? 'in front of the planet' : 'behind the planet', observer: ride ? 'planet' : 'Sun',
+    });
     let W = 0, H = 0, DPR = 1, clock = pass/2 + (playing ? -0.86 : 0.48);
     let view = 0, preset = null, waiting = false, manual = false;
     const planetSpeed = () => enabled ? P.speed : 0;
