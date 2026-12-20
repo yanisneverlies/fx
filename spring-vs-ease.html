@@ -15,9 +15,9 @@
   <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="vendor/katex/katex.min.css" />
-  <link rel="stylesheet" href="fx.css?v=9" />
+  <link rel="stylesheet" href="fx.css?v=11" />
   <script defer src="vendor/katex/katex.min.js"></script>
-  <script defer src="fx-page.js?v=9"></script>
+  <script defer src="fx-page.js?v=11"></script>
 </head>
 
 <body>
@@ -139,6 +139,73 @@
     </section>
   </main>
 
+  <script type="text/plain" id="fx-take" data-file="spring.js" data-note="No libraries. Interruptible JS spring, plus the same spring as a CSS easing.">
+/* Spring · fx.yanisneverlies.com/spring-vs-ease · MIT
+   Stiffness {{k}}, damping {{c}}, mass {{m}}: ζ = {{zeta}}, {{kind}}. */
+
+// 1. Interruptible. Call to() again mid-flight and it keeps the speed it has.
+export function spring(el, { stiffness = {{k}}, damping = {{c}}, mass = {{m}} } = {}) {
+  const STEP = 1 / 240; // fixed step: the same feel at 60 Hz and 120 Hz
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  let x = 0, v = 0, target = 0, raf = 0, last = 0, acc = 0;
+  const paint = () => { el.style.transform = `translateX(${x}px)`; };
+
+  function frame(now) {
+    acc += Math.min(0.1, (now - last) / 1000);
+    last = now;
+    for (; acc >= STEP; acc -= STEP) {
+      const a = (-stiffness * (x - target) - damping * v) / mass;
+      v += a * STEP; // speed first,
+      x += v * STEP; // then position with the new speed
+    }
+    if (Math.abs(x - target) < 0.05 && Math.abs(v) < 0.5) { x = target; v = 0; raf = 0; }
+    else raf = requestAnimationFrame(frame);
+    paint();
+  }
+
+  return {
+    to(next) {
+      target = next;
+      if (still.matches) { x = target; v = 0; raf = 0; paint(); return; }
+      if (!raf) { last = performance.now(); acc = 0; raf = requestAnimationFrame(frame); }
+    },
+    get position() { return x; },
+    get velocity() { return v; },
+    set velocity(s) { v = s; }, // start from a flick: set it before to()
+  };
+}
+
+// const card = spring(document.querySelector('.card'));
+// addEventListener('click', (e) => card.to(e.clientX));
+
+// 2. Fire and forget. The same spring from 0 to 1, baked into a CSS easing.
+// It can't take a new target smoothly, so use it for things that play once:
+//   .card { transition: transform var(--spring-ms) var(--spring); }
+export const SPRING_MS = {{ms}};
+export const SPRING = 'linear({{linear}})';
+  </script>
+  <script>
+    // Derived values for the "Use it" code.
+    window.fxTakeVars = (v) => {
+      const k = +v.k, c = +v.c, m = +v.m, z = c / (2 * Math.sqrt(m * k));
+      const H = 1 / 240, pts = [];
+      let x = 0, s = 0, t = 0;
+      while (t < 4) {
+        if (Math.round(t * 240) % 4 === 0) pts.push(x);
+        const a = (-k * (x - 1) - c * s) / m;
+        s += a * H; x += s * H; t += H;
+        if (Math.abs(x - 1) < 1e-3 && Math.abs(s) < 1e-2) break;
+      }
+      pts.push(1);
+      return {
+        zeta: z.toFixed(2),
+        kind: z < 0.995 ? 'bouncy (underdamped)' : z <= 1.005 ? 'no bounce (critically damped)' : 'slow, no bounce (overdamped)',
+        ms: Math.round(t * 1000),
+        linear: pts.map((p) => +p.toFixed(3)).join(', '),
+      };
+    };
+  </script>
+
   <script>
   (() => {
     // ---------------------------------------------------------------- knobs
@@ -167,6 +234,7 @@
       P[k.id] = k.value;
       const row = document.createElement('label');
       row.className = 'fx-knob';
+      row.dataset.knob = k.id;
       row.innerHTML = `<span>${k.label}</span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}">`;
       const input = row.querySelector('input'), out = row.querySelector('output');
       const show = () => { P[k.id] = +input.value; refreshOutputs(); };

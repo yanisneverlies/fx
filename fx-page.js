@@ -371,7 +371,7 @@
     tabs.setAttribute('role', 'tablist');
     nav.setAttribute('aria-label', 'On this page');
     head.append(...[...shell.children].filter((n) => n !== st.aside && !n.matches('.fx-section')));
-    const LABEL = { cooking: 'Cooking', how: 'How it works', sources: 'Sources' };
+    const LABEL = { cooking: 'Cooking', how: 'How it works', code: 'Code', sources: 'Sources' };
     const contents = rail(nav, body, () => bar.offsetHeight);
     const show = (id, byHand) => {
       for (const s of secs) s.hidden = s.id !== id;
@@ -423,8 +423,121 @@
     addEventListener('hashchange', () => follow(true));
   }
 
+  // Copy prompt: a prompt for a coding agent with the reader's slider values,
+  // built from the page itself, so every entry gets one. A page can add
+  // reference code to it with a template:
+  //   <script type="text/plain" id="fx-take" data-file="spring.js">…{{k}}…</script>
+  // {{id}} is a knob's current value, {{id:f}} the same with a decimal point
+  // (for GLSL). window.fxTakeVars(values) may add derived values.
+  function take() {
+    const shell = $('main.fx-page');
+    if (!shell || document.documentElement.classList.contains('fx-embed')) return;
+    const tpl = $('#fx-take');
+    const clean = (s) => s.replace(/\s+/g, ' ').trim();
+    const title = clean($('.fx-title')?.textContent || document.title);
+    const slug = location.pathname.split('/').pop().replace(/\.html$/, '') || 'fx';
+    const url = 'https://fx.yanisneverlies.com/' + slug;
+    const rows = () => $$('.fx-knob', shell).map((r) => ({
+      id: r.dataset.knob,
+      label: clean(r.querySelector('span')?.textContent || ''),
+      value: r.querySelector('input')?.value,
+      shown: clean(r.querySelector('output')?.textContent || ''),
+    }));
+    const values = () => {
+      const v = {};
+      for (const r of rows()) if (r.id) v[r.id] = r.value;
+      return Object.assign(v, window.fxTakeVars ? window.fxTakeVars({ ...v }) : {});
+    };
+    // A template can't hold a closing script tag, so pages write it as <\/script>.
+    const code = () => tpl && tpl.textContent.replace(/^\n+|\s+$/g, '').replace(/<\\\/script>/g, '</' + 'script>').replace(/\{\{(\w+)(:f)?\}\}/g, (m, id, f) => {
+      const v = values()[id];
+      if (v == null) return m;
+      return f && /^-?\d+$/.test(String(v)) ? v + '.0' : String(v);
+    });
+    const tipsOf = (sel) => $$(sel + ' .fx-tips > li', shell).map((li) => '- ' + clean(li.textContent)).join('\n');
+    const prompt = () => {
+      const knobs = rows().filter((r) => r.label).map((r) => `- ${r.label}: ${r.shown || r.value}`).join('\n');
+      const good = tipsOf('.fx-verdict.is-good'), bad = tipsOf('.fx-verdict.is-bad');
+      return [
+        `Add this effect to my project: ${title}.`,
+        clean($('.fx-def')?.textContent || ''),
+        knobs && `Start from these settings, tuned by eye on ${url}:\n${knobs}`,
+        good && `Do:\n${good}`,
+        bad && `Avoid:\n${bad}`,
+        `The maths and a live demo are on ${url}.`,
+        'Use what my project already has (framework, styling, animation library). No new dependencies unless they save a lot of code. Honour prefers-reduced-motion.',
+        tpl && `Working reference (${tpl.dataset.file}), with the settings above. Adapt it to my stack rather than starting from zero:\n\n\`\`\`\n${code()}\n\`\`\``,
+      ].filter(Boolean).join('\n\n');
+    };
+
+    // The copy button from labs 002: label and check swap places on one
+    // track, so the button never changes width.
+    const ICON = '<svg class="fx-copy-icon" viewBox="0 0 16 16" fill="none"><rect x="5.25" y="5.25" width="8" height="8" rx="2" stroke="currentColor" stroke-width="1.4"/><path d="M10.5 3.6V3.5a1.25 1.25 0 0 0-1.25-1.25h-5.5A1.25 1.25 0 0 0 2.5 3.5V9a1.25 1.25 0 0 0 1.25 1.25h.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
+    const copyButton = (name, text, cls = '') => {
+      const btn = el('button', ('fx-copy ' + cls).trim());
+      btn.type = 'button';
+      btn.dataset.state = 'idle';
+      btn.innerHTML = `<span class="fx-copy-track" aria-hidden="true">
+        <span class="fx-copy-face" data-face="idle">${ICON}${name}</span>
+        <span class="fx-copy-face" data-face="done"><svg class="fx-copy-check" viewBox="0 0 16 16" fill="none"><path d="M3.5 8.5 6.5 11.5 12.5 5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>Copied</span>
+        <span class="fx-copy-face" data-face="error">Couldn’t copy</span>
+      </span><span class="fx-sr" data-copy-label>${name}</span><span class="fx-sr" role="status"></span>`;
+      const label = $('[data-copy-label]', btn), status = $('[role="status"]', btn);
+      let timer;
+      btn.addEventListener('click', async () => {
+        clearTimeout(timer);
+        let state = 'done';
+        try { await navigator.clipboard.writeText(text()); } catch { state = 'error'; }
+        btn.dataset.state = state;
+        label.textContent = status.textContent = state === 'done' ? 'Copied' : 'Couldn’t copy';
+        timer = setTimeout(() => {
+          btn.dataset.state = 'idle';
+          label.textContent = name;
+          status.textContent = '';
+        }, 1800);
+      });
+      return btn;
+    };
+
+    const btn = copyButton('Copy prompt', prompt);
+    btn.title = 'A prompt for Claude, Cursor or Codex with your slider values' + (tpl ? ' and the code' : '');
+    const row = el('div', 'fx-take');
+    row.append(btn);
+    ($('.fx-def', shell) || $('.fx-title', shell)).after(row);
+
+    // The Code tab: the reference file, with the sliders' values in it.
+    if (!tpl) return;
+    const sec = el('section', 'fx-section fx-code');
+    sec.id = 'code';
+    sec.append(el('h2', 'fx-h', 'Code'));
+    sec.append(el('p', 'fx-code-lede', (tpl.dataset.note || 'One file, no libraries.') + ' The values follow the sliders. MIT.'));
+    const card = el('div', 'fx-code-card'), head = el('div', 'fx-code-head'), acts = el('div', 'fx-code-acts');
+    const dl = el('button', 'fx-code-dl', 'Download');
+    dl.type = 'button';
+    dl.addEventListener('click', () => {
+      const a = el('a');
+      a.href = URL.createObjectURL(new Blob([code()], { type: 'text/plain' }));
+      a.download = tpl.dataset.file;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    });
+    acts.append(dl, copyButton('Copy', code, 'is-small'));
+    head.append(el('p', 'fx-code-name', tpl.dataset.file), acts);
+    const pre = el('pre', 'fx-code-body');
+    card.append(head, pre);
+    sec.append(card);
+    const before = $('#sources', shell);
+    if (before) before.before(sec); else shell.append(sec);
+    let queued = false;
+    const render = () => { queued = false; pre.textContent = code(); };
+    shell.addEventListener('input', () => { if (!queued) { queued = true; requestAnimationFrame(render); } });
+    shell.addEventListener('click', (e) => { if (e.target.closest('button') && !e.target.closest('.fx-copy, .fx-code')) setTimeout(render, 0); });
+    render();
+  }
+
   const start = () => {
     knobNotes(); typeset(); wire();
+    try { take(); } catch (e) { console.error(e); }
     // Whatever happens in bench(), the page must end up visible.
     try { bench(); } finally { document.documentElement.classList.add('fx-ready'); }
   };

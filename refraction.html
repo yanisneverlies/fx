@@ -15,9 +15,9 @@
   <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="vendor/katex/katex.min.css" />
-  <link rel="stylesheet" href="fx.css?v=9" />
+  <link rel="stylesheet" href="fx.css?v=11" />
   <script defer src="vendor/katex/katex.min.js"></script>
-  <script defer src="fx-page.js?v=9"></script>
+  <script defer src="fx-page.js?v=11"></script>
 </head>
 
 <body>
@@ -131,6 +131,161 @@
       </ol>
     </section>
   </main>
+
+  <script type="text/plain" id="fx-take" data-file="glass-lens.html" data-note="One file, WebGL2, no libraries. Open it as is, or point IMAGE at your picture.">
+<!doctype html>
+<!-- Glass lens · fx.yanisneverlies.com/refraction · MIT
+     Index {{ior}}, thickness {{thickness}} × radius, size {{size}} %, dispersion {{dispersion}}.
+     Drag to move the glass. Set IMAGE to put your own picture under it. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glass lens</title>
+<style>html, body { margin: 0; height: 100%; background: #05080c; } canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }</style>
+<canvas id="lens"></canvas>
+<script>
+const IOR = {{ior}};               // how hard light bends: water 1.33, glass 1.52, diamond 2.42
+const THICKNESS = {{thickness}};   // lens depth in radii
+const SIZE = {{size}} / 100;       // lens diameter as a share of the shorter side
+const DISPERSION = {{dispersion}}; // per-colour index spread: rainbow fringes
+const IMAGE = '';                  // e.g. 'photo.jpg' (same origin or CORS). Empty draws a test card.
+
+const canvas = document.getElementById('lens');
+const gl = canvas.getContext('webgl2');
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+const FS = `#version 300 es
+precision highp float;
+uniform sampler2D img;
+uniform vec2 res, centre, fit;
+uniform float radius;
+out vec4 o;
+
+vec3 photo(vec2 px) { return texture(img, (px / res - .5) * fit + .5).rgb; }
+
+// Biconvex lens: an ellipsoid, half as deep as THICKNESS, in units of its
+// radius. Refract in at the front, find the back face, refract out, and see
+// where the ray lands on the picture 1.52 radii behind the glass.
+vec2 through(vec2 q, float n, out float trapped) {
+  float c = .5 * float(${THICKNESS});
+  vec3 A = 1. / vec3(1., 1., c * c);
+  vec3 P = vec3(q, c * sqrt(max(0., 1. - dot(q, q))));
+  vec3 D = refract(vec3(0., 0., -1.), normalize(A * P), 1. / n);
+  float len = -2. * dot(P * A, D) / dot(D * A, D);
+  vec3 Q = P + len * D;
+  vec3 V = refract(D, -normalize(Q * A), n);
+  trapped = dot(V, V) < 1e-6 ? 1. : 0.; // total internal reflection
+  float t = (-1.52 - c - Q.z) / min(V.z, -1e-4);
+  return Q.xy + t * V.xy;
+}
+
+void main() {
+  vec2 px = vec2(gl_FragCoord.x, res.y - gl_FragCoord.y);
+  vec2 q = (px - centre) / radius;
+  float r = length(q), aa = 1.5 / radius;
+  // soft shadow on the picture, a little below the glass
+  vec3 col = photo(px) * (1. - .45 * exp(-3. * max(0., length(q - vec2(0., .12)) - .85)) * step(1., r));
+  if (r < 1. + aa) {
+    vec2 s = r > .995 ? q * (.995 / r) : q;
+    vec3 glass, trapped;
+    for (int i = 0; i < 3; i++) {
+      float n = float(${IOR}) + float(i - 1) * float(${DISPERSION});
+      float tir;
+      vec2 hit = through(s, n, tir);
+      glass[i] = photo(centre + hit * radius)[i];
+      trapped[i] = tir;
+    }
+    vec3 ice = vec3(.63, .87, 1.);
+    glass = mix(glass * 1.06, ice * .18, trapped);
+    float c = .5 * float(${THICKNESS});
+    vec3 N = normalize(vec3(s, c * sqrt(max(0., 1. - dot(s, s)))) / vec3(1., 1., c * c));
+    float f0 = pow((float(${IOR}) - 1.) / (float(${IOR}) + 1.), 2.);
+    float fresnel = f0 + (1. - f0) * pow(1. - N.z, 5.);
+    float key = pow(max(0., dot(reflect(vec3(0., 0., -1.), N), normalize(vec3(-.5, .6, .62)))), 60.);
+    glass = mix(glass, ice * .55, fresnel * .7) + key * .9;
+    col = mix(glass, col, smoothstep(1. - aa, 1. + aa, r));
+  }
+  o = vec4(col, 1.);
+}`;
+const VS = `#version 300 es
+in vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }`;
+
+function shader(type, src) {
+  const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, shader(gl.VERTEX_SHADER, VS));
+gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog); gl.useProgram(prog);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+const U = (n) => gl.getUniformLocation(prog, n);
+
+const tex = gl.createTexture();
+let aspect = 1;
+let W = 1, H = 1, dpr = 1;
+const pos = { x: .5, y: .5 }, goal = { x: .5, y: .5 };
+function upload(source, w, h) {
+  aspect = w / h;
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+  draw();
+}
+function testCard() {
+  const c = document.createElement('canvas'); c.width = 1600; c.height = 1000;
+  const x = c.getContext('2d');
+  x.fillStyle = '#05080c'; x.fillRect(0, 0, 1600, 1000);
+  for (let i = 0; i < 70; i++) {
+    x.strokeStyle = i % 2 ? 'rgba(255,150,70,.85)' : 'rgba(70,150,255,.85)';
+    x.lineWidth = 2;
+    x.beginPath(); x.moveTo(-200 + i * 30, 0); x.lineTo(i * 30 - 600, 1000); x.stroke();
+  }
+  x.fillStyle = '#f5f5f5'; x.font = '600 220px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText('glass', 800, 500);
+  upload(c, c.width, c.height);
+}
+if (IMAGE) {
+  const im = new Image(); im.crossOrigin = 'anonymous';
+  im.onload = () => upload(im, im.naturalWidth, im.naturalHeight);
+  im.onerror = testCard; im.src = IMAGE;
+} else testCard();
+
+function size() {
+  dpr = Math.min(2, devicePixelRatio || 1);
+  W = canvas.width = Math.round(canvas.clientWidth * dpr);
+  H = canvas.height = Math.round(canvas.clientHeight * dpr);
+  gl.viewport(0, 0, W, H);
+  draw();
+}
+function draw() {
+  const view = W / H;
+  gl.uniform2f(U('res'), W, H);
+  gl.uniform2f(U('fit'), view > aspect ? 1 : view / aspect, view > aspect ? aspect / view : 1);
+  gl.uniform2f(U('centre'), pos.x * W, pos.y * H);
+  gl.uniform1f(U('radius'), SIZE * Math.min(W, H) / 2);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+let raf = 0;
+function follow() {
+  const k = still.matches ? 1 : .22;
+  pos.x += (goal.x - pos.x) * k; pos.y += (goal.y - pos.y) * k;
+  draw();
+  raf = Math.abs(goal.x - pos.x) + Math.abs(goal.y - pos.y) > 1e-4 ? requestAnimationFrame(follow) : 0;
+}
+canvas.addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse' && !e.buttons) return;
+  goal.x = e.offsetX / canvas.clientWidth; goal.y = e.offsetY / canvas.clientHeight;
+  if (!raf) raf = requestAnimationFrame(follow);
+});
+addEventListener('resize', size);
+size();
+<\/script>
+  </script>
 
   <script>
   /* <!--
