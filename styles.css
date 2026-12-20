@@ -1,0 +1,1461 @@
+@font-face {
+  font-family: "Inter";
+  src: url("fonts/inter-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "EB Garamond";
+  src: url("fonts/eb-garamond-italic-latin.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+  --bg: #fbfaf9;
+  --text: #121212;
+  --soft: #3f3f3e;
+  --muted: #6e6e6d;
+  --accent: #ff3e00;
+  --line: rgba(18, 18, 18, 0.1);
+  --row-hover: rgba(255, 62, 0, 0.04);
+  --sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --serif: "EB Garamond", ui-serif, Georgia, serif;
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --preview-shadow: 0 18px 48px -28px rgba(18, 18, 18, 0.45);
+  --paper: #fffefc;
+  --paper-2: #fbf9f5;
+  --paper-3: #f7f4ee;
+  --well: #eeebe6;
+  --front: #f4f2ee;
+  --front-hi: rgba(255, 255, 255, 0.9);
+  --metal-1: #ecebe8;
+  --metal-2: #c4c1bb;
+  --label: #fffefa;
+  --print: #ffffff;
+  --shade: rgba(18, 18, 18, 0.32);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #111111;
+    --text: #f5f5f5;
+    --soft: #c9c9c8;
+    --muted: #a3a3a3;
+    --line: rgba(245, 245, 245, 0.14);
+    --row-hover: rgba(255, 62, 0, 0.1);
+    --preview-shadow: 0 22px 56px -24px rgba(0, 0, 0, 0.85);
+    --paper: #1d1d1c;
+    --paper-2: #212120;
+    --paper-3: #252524;
+    --well: #0b0b0b;
+    --front: #1a1a19;
+    --front-hi: rgba(255, 255, 255, 0.06);
+    --metal-1: #3b3b3a;
+    --metal-2: #1f1f1e;
+    --label: #2a2a29;
+    --print: #2a2a29;
+    --shade: rgba(0, 0, 0, 0.8);
+  }
+}
+
+:root[data-theme="light"] {
+  --paper: #fffefc;
+  --paper-2: #fbf9f5;
+  --paper-3: #f7f4ee;
+  --well: #eeebe6;
+  --front: #f4f2ee;
+  --front-hi: rgba(255, 255, 255, 0.9);
+  --metal-1: #ecebe8;
+  --metal-2: #c4c1bb;
+  --label: #fffefa;
+  --print: #ffffff;
+  --shade: rgba(18, 18, 18, 0.32);
+  color-scheme: light;
+  --bg: #fbfaf9;
+  --text: #121212;
+  --soft: #3f3f3e;
+  --muted: #6e6e6d;
+  --line: rgba(18, 18, 18, 0.1);
+  --row-hover: rgba(255, 62, 0, 0.04);
+  --preview-shadow: 0 18px 48px -28px rgba(18, 18, 18, 0.45);
+}
+
+:root[data-theme="dark"] {
+  --paper: #1d1d1c;
+  --paper-2: #212120;
+  --paper-3: #252524;
+  --well: #0b0b0b;
+  --front: #1a1a19;
+  --front-hi: rgba(255, 255, 255, 0.06);
+  --metal-1: #3b3b3a;
+  --metal-2: #1f1f1e;
+  --label: #2a2a29;
+  --print: #2a2a29;
+  --shade: rgba(0, 0, 0, 0.8);
+  color-scheme: dark;
+  --bg: #111111;
+  --text: #f5f5f5;
+  --soft: #c9c9c8;
+  --muted: #a3a3a3;
+  --line: rgba(245, 245, 245, 0.14);
+  --row-hover: rgba(255, 62, 0, 0.1);
+  --preview-shadow: 0 22px 56px -24px rgba(0, 0, 0, 0.85);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body,
+h1,
+h2,
+p,
+ul,
+li {
+  margin: 0;
+  padding: 0;
+}
+
+ul {
+  list-style: none;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 1rem;
+  line-height: 1.6;
+  letter-spacing: -0.005em;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  transition:
+    background-color 160ms var(--ease),
+    color 160ms var(--ease);
+}
+
+::selection {
+  background: rgba(255, 62, 0, 0.18);
+}
+
+:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.theme-toggle {
+  position: fixed;
+  z-index: 1;
+  top: max(1rem, env(safe-area-inset-top));
+  right: max(1rem, env(safe-area-inset-right));
+  display: none;
+  min-width: 3.5rem;
+  padding: 0.375rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 9999px;
+  background: var(--bg);
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.5;
+  cursor: pointer;
+  transition:
+    background-color 160ms var(--ease),
+    border-color 160ms var(--ease),
+    color 160ms var(--ease);
+}
+
+.theme-control-ready .theme-toggle {
+  display: block;
+}
+
+.local-time {
+  position: absolute;
+  top: max(1rem, env(safe-area-inset-top));
+  right: max(1.5rem, env(safe-area-inset-right));
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+  transition: opacity 160ms var(--ease);
+}
+
+/* Small lit icons: the pin before "Seoul", Email, labs. Lit from the top left, with a
+   soft shadow on the ground. Sized in em so they follow the text; the vertical offset puts
+   the icon's middle on the text's middle (between x-height and cap height). */
+.icon-3d {
+  display: inline-block;
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+  margin-inline-end: 0.2em;
+  vertical-align: -0.3em;
+}
+
+.local-time .icon-3d {
+  width: 1.5em;
+  height: 1.5em;
+  margin-inline-end: 0.15em;
+  vertical-align: -0.52em;
+}
+
+.local-time.is-ready {
+  opacity: 1;
+}
+
+.local-time-value {
+  color: var(--soft);
+}
+
+.site-shell {
+  width: min(calc(100% - 3rem), 36rem);
+  margin-inline: auto;
+  padding-top: max(2rem, env(safe-area-inset-top));
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100svh - 1.5rem);
+}
+
+.about {
+  flex: none;
+}
+
+.profile-row {
+  margin-bottom: 1.5rem;
+}
+
+.profile-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.avatar {
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  object-fit: cover;
+  animation: avatar-in 420ms var(--ease) both;
+}
+
+.name {
+  font-size: 1rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.375;
+}
+
+.role {
+  color: var(--muted);
+  font-size: 1rem;
+  font-weight: 450;
+  line-height: 1.375;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.bio {
+  margin-top: 0;
+}
+
+.bio p + p {
+  margin-top: 1rem;
+}
+
+.bio em {
+  font-family: var(--serif);
+  font-size: 1.08em;
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.contact-links {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
+a {
+  font-weight: 500;
+}
+
+.text-link,
+.folder-actions .file-visit {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 60%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  transition:
+    color 160ms var(--ease),
+    text-decoration-color 220ms ease-in-out;
+}
+
+.text-link:is(:hover, :focus-visible),
+.folder-actions .file-visit:is(:hover, :focus-visible) {
+  text-decoration-color: currentColor;
+}
+
+.inline-logo {
+  display: inline;
+  width: 1em;
+  height: 1em;
+  margin-inline-start: 1px;
+  margin-inline-end: 0.25em;
+  vertical-align: -0.15em;
+  border-radius: 2px;
+}
+
+.inline-mark {
+  border-radius: 0;
+}
+
+.link-preview {
+  position: fixed;
+  z-index: 50;
+  top: 0;
+  left: 0;
+  width: min(18rem, calc(100vw - 1.5rem));
+  pointer-events: none;
+  visibility: hidden;
+  transform: translate3d(var(--preview-x, 0px), var(--preview-y, 0px), 0);
+  will-change: transform;
+}
+
+.link-preview.is-open {
+  visibility: visible;
+}
+
+.link-preview-anim {
+  transform-origin: var(--preview-origin, 50% 0%);
+  opacity: 0;
+  transform: scale(0.95) translateY(var(--preview-nudge, -0.75rem));
+  transition:
+    opacity 180ms var(--ease-out),
+    transform 180ms var(--ease-out);
+  will-change: transform, opacity;
+}
+
+.link-preview.is-open .link-preview-anim {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+}
+
+.link-preview-card {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--bg);
+  box-shadow: var(--preview-shadow);
+  color: var(--text);
+}
+
+.link-preview-media {
+  position: relative;
+  aspect-ratio: 1200 / 630;
+  overflow: hidden;
+  background: var(--line);
+}
+
+.link-preview-media[hidden] {
+  display: none;
+}
+
+.link-preview-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transform: scale(1.02);
+  transition:
+    opacity 220ms var(--ease-out),
+    transform 220ms var(--ease-out);
+}
+
+.link-preview-image.is-loaded {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.link-preview-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.85rem 0.9rem 1rem;
+}
+
+.link-preview-host {
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+}
+
+.link-preview-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.link-preview-description {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.link-preview-description:empty {
+  display: none;
+}
+
+/* Lab 004 · original drawer and fixed-size iterations. */
+.drawer {
+  --step: 3.5rem; /* how much of each file shows when closed */
+  --file-h: 21rem;
+  --tab-h: 1.5rem;
+  --face-top: 1.8rem;
+  --rise: 0.5rem; /* an open file lifts */
+  --sink: 8.5rem; /* the files in front of it drop back into the drawer */
+  position: relative;
+  z-index: 1;
+}
+
+.drawer-well {
+  position: relative;
+  height: calc(var(--count) * var(--step) + 1.25rem);
+  padding: 0.75rem 0.75rem 0;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 0.75rem 0.75rem 0 0;
+  background:
+    linear-gradient(to bottom, transparent 55%, rgba(0, 0, 0, 0.05)),
+    var(--well);
+  /* Clip only the bottom edge: files sink out of sight there, photos rise freely above. */
+  clip-path: inset(-60rem -4rem 0 -4rem);
+  transition: height 440ms var(--ease);
+}
+
+/* Opening a file pulls the drawer out a little further, so the files it pushes back stay in reach. */
+.drawer-well:has(.file:is(.is-open, :focus-within)),
+.drawer:not(.has-js) .drawer-well:has(.file:hover) {
+  height: calc(var(--count) * var(--step) + 1.25rem + var(--sink));
+}
+
+.files {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.file {
+  position: relative;
+  height: var(--file-h);
+  pointer-events: none;
+  --paper-face: var(--paper);
+  translate: 0 0;
+  transition: translate 440ms var(--ease);
+  animation: file-in 720ms var(--ease) both;
+  animation-delay: calc(360ms + var(--i) * 70ms);
+}
+
+.file + .file {
+  margin-top: calc(var(--step) - var(--file-h));
+}
+
+.file:nth-child(3n + 2) {
+  --paper-face: var(--paper-2);
+}
+
+.file:nth-child(3n) {
+  --paper-face: var(--paper-3);
+}
+
+.file-back {
+  position: absolute;
+  inset: 0;
+}
+
+.file-tab,
+.file-face {
+  pointer-events: auto;
+}
+
+.file-back::before {
+  position: absolute;
+  inset: var(--tab-h) 0 0;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem 0.5rem 0 0;
+  background: color-mix(in oklab, var(--paper-face), var(--text) 4%);
+  content: "";
+}
+
+.file-tab {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: calc(var(--tab-h) + 1px);
+  padding: 0 0.75rem;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 0.5rem 0.5rem 0 0;
+  background: color-mix(in oklab, var(--paper-face), var(--text) 4%);
+  color: var(--muted);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.file:nth-child(3n + 2) .file-tab {
+  left: calc(50% - 4.25rem);
+}
+
+.file:nth-child(3n) .file-tab {
+  right: 1rem;
+  left: auto;
+}
+
+/* Project status, before the number, drawn in the same lit style as the other icons
+   (symbols in the page's sprite): a glowing green light is live, a glass bead is local for
+   personal use, a striped barrier is under construction. */
+.file-status {
+  display: inline-flex;
+  flex: none;
+  width: 0.8125rem;
+  height: 0.8125rem;
+}
+
+.file-status svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.icon-sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.file-num {
+  font-variant-numeric: tabular-nums;
+  transition: color 200ms var(--ease);
+}
+
+.file-face {
+  position: absolute;
+  z-index: 2;
+  inset: var(--face-top) 0 0;
+  padding: 0.5rem 1rem 1rem;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 0.375rem 0.375rem 0 0;
+  background: var(--paper-face);
+  box-shadow: 0 -10px 20px -18px var(--shade);
+}
+
+.file-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.file-title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.4;
+}
+
+.file-stack {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-summary {
+  max-width: 32rem;
+  margin-top: 0.5rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.file-summary,
+.file-actions {
+  opacity: 0;
+  translate: 0 4px;
+  transition:
+    opacity 200ms var(--ease-out),
+    translate 320ms var(--ease);
+}
+
+.file-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.875rem;
+}
+
+.file-preview,
+.file-visit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.75rem 0.3rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 9999px;
+  background: var(--bg);
+  color: var(--soft);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.5;
+  text-decoration: none;
+  cursor: default;
+}
+
+.file-visit {
+  padding: 0.4rem 0.9rem;
+  cursor: pointer;
+}
+
+/* Preview is hovered, not clicked: a dashed outline says so, and an invisible margin makes it easy to land on. */
+.file-preview {
+  position: relative;
+  padding: 0.4rem 0.95rem 0.4rem 0.8rem;
+  border-style: dashed;
+  border-color: color-mix(in oklab, var(--text) 30%, transparent);
+}
+
+.file-preview::before {
+  position: absolute;
+  inset: -0.6rem -0.75rem;
+  content: "";
+}
+
+.file-preview svg {
+  flex: none;
+  transition: color 160ms var(--ease);
+}
+
+/* Open: the file lifts, everything in front of it drops back. */
+.file:is(.is-open, :focus-within),
+.drawer:not(.has-js) .file:hover {
+  translate: 0 calc(-1 * var(--rise));
+}
+
+.file:is(.is-open, :focus-within) ~ .file,
+.drawer:not(.has-js) .file:hover ~ .file {
+  translate: 0 var(--sink);
+}
+
+.file:is(.is-open, :focus-within) .file-num,
+.drawer:not(.has-js) .file:hover .file-num {
+  color: var(--accent);
+}
+
+.file:is(.is-open, :focus-within) :is(.file-summary, .file-actions),
+.drawer:not(.has-js) .file:hover :is(.file-summary, .file-actions) {
+  opacity: 1;
+  translate: 0 0;
+  transition-delay: 80ms;
+}
+
+/* The screenshot lives between the folder's back and front, and slides up out of it. */
+.file-photo {
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--face-top) + 0.75rem);
+  left: 50%;
+  width: min(30rem, calc(100vw - 2rem));
+  margin: 0;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  translate: -50% 0;
+  rotate: 0deg;
+  transform-origin: 50% 100%;
+  transition:
+    translate 380ms var(--ease),
+    rotate 380ms var(--ease),
+    opacity 160ms var(--ease) 140ms,
+    visibility 0s linear 380ms;
+}
+
+.file:has(.file-preview:is(:hover, :focus-visible, [aria-pressed="true"])) .file-photo {
+  visibility: visible;
+  opacity: 1;
+  translate: -50% calc(-100% + 2.25rem);
+  rotate: -1.5deg;
+  transition:
+    translate 620ms cubic-bezier(0.2, 1.25, 0.35, 1),
+    rotate 720ms cubic-bezier(0.2, 1.25, 0.35, 1),
+    opacity 120ms var(--ease-out),
+    visibility 0s;
+}
+
+.file-photo-float {
+  padding: 5px;
+  border-radius: 10px;
+  background: var(--print);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 2px 6px -2px var(--shade),
+    0 28px 56px -30px var(--shade);
+  animation: photo-float 3.6s ease-in-out infinite alternate paused;
+}
+
+.file:has(.file-preview:is(:hover, :focus-visible, [aria-pressed="true"])) .file-photo-float {
+  animation-play-state: running;
+}
+
+.file-photo img {
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+
+.drawer-front {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  margin: -1px -0.5rem 0;
+  padding: 0.85rem 1rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.3rem 0.3rem 0.75rem 0.75rem;
+  background: linear-gradient(to bottom, var(--front-hi), transparent 2px), var(--front);
+  box-shadow:
+    0 -1px 0 var(--line),
+    0 20px 32px -26px var(--shade);
+}
+
+.drawer-label {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 4px;
+  background: linear-gradient(to bottom, var(--metal-1), var(--metal-2));
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 1px 0 var(--front-hi);
+}
+
+.drawer-label-card {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.25rem 0.9rem;
+  border-radius: 2px;
+  background: var(--label);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.08);
+  color: var(--soft);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.drawer-count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+.drawer-pull {
+  width: 4.5rem;
+  height: 0.55rem;
+  border-radius: 9999px;
+  background: linear-gradient(to bottom, var(--metal-2), var(--metal-1));
+  box-shadow:
+    inset 0 1px 1px rgba(0, 0, 0, 0.18),
+    0 1px 0 var(--front-hi),
+    0 0 0 1px var(--line);
+}
+
+@keyframes file-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--step) * 1.75));
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes photo-float {
+  from {
+    transform: translateY(0) rotate(0deg);
+  }
+
+  to {
+    transform: translateY(-5px) rotate(0.5deg);
+  }
+}
+
+@media (max-width: 30rem) {
+  .drawer {
+    --rise: 0rem;
+    --sink: 12.5rem;
+    --file-h: 29rem;
+  }
+
+  .file-stack {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------ projects drawer, fixed */
+
+/* Lab 004 v2–v4. The same files as .drawer, but
+   the drawer never grows: only the open folder moves. drawer-fixed.js drives
+   it; drawer.js (lab 004 v1) only touches .drawer. */
+.drawer-fixed {
+  --step: 3.5rem;
+  --file-h: 21rem;
+  --tab-h: 1.5rem;
+  --face-top: 1.8rem;
+  --rise: 0.5rem;
+  position: relative;
+  z-index: 1;
+}
+
+@media (max-width: 30rem) {
+  .drawer-fixed {
+    --rise: 0rem;
+    --file-h: 29rem;
+  }
+}
+
+/* The drawer never grows: it is the size of the closed stack. */
+.drawer-fixed .drawer-well,
+.drawer-fixed .drawer-well:has(.file:is(.is-open, :focus-within)) {
+  height: calc(var(--count) * var(--step) + 1.25rem);
+}
+
+/* Only the open folder moves. It rises by --lift (measured per folder) over the
+   ones behind it; the ones in front stay where they are. */
+.drawer-fixed .file:is(.is-open, :focus-within) {
+  translate: 0 calc(-1 * var(--lift, var(--rise)));
+}
+
+.drawer-fixed .file:is(.is-open, :focus-within) ~ .file:not(.is-open) {
+  translate: 0 0;
+}
+
+/* v3 · staggered tabs. Each folder's tab gets its own slot across the width,
+   so no two tabs ever overlap. */
+.drawer-fixed[data-tabs="staggered"] {
+  --slot: calc((100% - 2rem) / var(--count));
+}
+
+.drawer-fixed[data-tabs="staggered"] .file .file-tab {
+  right: auto;
+  left: calc(1rem + var(--i) * var(--slot));
+  width: calc(var(--slot) - 0.375rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 160ms var(--ease);
+}
+
+/* The folders behind the open one tuck in under it, tops level with its top:
+   their bodies hide behind it and their tabs form one row beside its tab. */
+.drawer-fixed .file.is-behind {
+  translate: 0 var(--shift, 0);
+}
+
+@media (hover: hover) {
+  .drawer-fixed[data-tabs="staggered"] .file-tab:hover {
+    color: var(--text);
+  }
+
+  .drawer-fixed[data-tabs="staggered"] .file-tab:hover .file-num {
+    color: var(--accent);
+  }
+}
+
+/* When the slots get too narrow for the labels (many folders, or a phone),
+   drawer-fixed.js sets .tabs-compact and the tabs show only the number. */
+.drawer-fixed.tabs-compact .file .file-tab {
+  justify-content: center;
+  padding: 0;
+  font-size: 0;
+}
+
+.drawer-fixed.tabs-compact .file-num {
+  font-size: 0.6875rem;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.identity,
+.bio,
+.contact-links,
+.projects {
+  animation: content-in 520ms var(--ease) both;
+}
+
+.identity {
+  animation-delay: 60ms;
+}
+
+.bio {
+  animation-delay: 120ms;
+}
+
+.contact-links {
+  animation-delay: 180ms;
+}
+
+.projects {
+  animation-delay: 240ms;
+}
+
+@keyframes avatar-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes content-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Give the project index its full height on short laptop screens. */
+@media (min-width: 38rem) and (max-height: 40rem) {
+  .site-shell { padding-top: 1rem; }
+  .profile-row { margin-bottom: 1rem; }
+  .bio p + p, .contact-links { margin-top: 0.75rem; }
+}
+
+@media (width <= 48rem) {
+  .site-shell {
+    --gutter: max(clamp(1rem, 5vw, 1.5rem), env(safe-area-inset-left), env(safe-area-inset-right));
+    width: min(calc(100% - 2 * var(--gutter)), 36rem);
+    padding-top: max(1.5rem, env(safe-area-inset-top));
+  }
+
+  .profile-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .profile-heading .identity {
+    align-self: baseline;
+  }
+
+  .local-time {
+    position: static;
+    white-space: nowrap;
+  }
+
+  .local-time .icon-pin {
+    vertical-align: middle;
+  }
+
+  .bio p {
+    text-wrap: pretty;
+  }
+
+  .bio .text-link {
+    white-space: nowrap;
+  }
+}
+
+@media (38rem <= width <= 48rem) {
+  .bio p:last-child {
+    text-wrap: balance;
+  }
+}
+
+@media (max-width: 32rem) {
+  .bio {
+    font-size: 0.9375rem;
+    line-height: 1.55;
+  }
+
+  .profile-row { margin-bottom: 1rem; }
+  .contact-links { margin-top: 1rem; }
+  .bio p + p { margin-top: 0.75rem; }
+}
+
+@media (max-width: 22rem) {
+  .profile-heading {
+    gap: 0.5rem;
+  }
+
+  .avatar {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+}
+
+@media (hover: hover) {
+  .file-preview:hover,
+  .file-visit:hover {
+    border-color: var(--accent);
+    color: var(--text);
+  }
+
+  .file-preview:hover svg {
+    color: var(--accent);
+  }
+
+  .theme-toggle:hover {
+    border-color: var(--accent);
+    color: var(--text);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .link-preview {
+    transform: translate3d(var(--preview-x, 0px), var(--preview-y, 0px), 0);
+  }
+
+  .link-preview-anim {
+    --preview-nudge: 0px;
+    opacity: 0;
+    transform: none;
+    transition: opacity 120ms var(--ease-out);
+  }
+
+  .link-preview.is-open .link-preview-anim {
+    opacity: 1;
+    transform: none;
+  }
+
+  .link-preview-image {
+    transform: none;
+  }
+
+  .file-photo-float {
+    animation: none;
+  }
+}
+
+/* ---------------------------------------------------------- black hole (blackhole.js) */
+
+@property --red {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --blue {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+/* Redshift while the clock runs slow, blueshift while it catches up. */
+.local-time {
+  transition:
+    opacity 160ms var(--ease),
+    translate 1600ms var(--ease),
+    --blue 600ms var(--ease);
+}
+
+.local-time-value {
+  color: color-mix(
+    in oklab,
+    color-mix(in oklab, var(--soft), #e8340c calc(var(--red) * 100%)),
+    #3d6dff calc(var(--blue) * 100%)
+  );
+}
+
+.local-time-sec,
+.local-time-rate {
+  display: inline-block;
+  max-width: 0;
+  overflow: hidden;
+  vertical-align: bottom;
+  white-space: nowrap;
+  opacity: 0;
+  transition:
+    max-width 500ms var(--ease),
+    opacity 400ms var(--ease);
+}
+
+.local-time-rate {
+  color: var(--muted);
+}
+
+.local-time.is-dilated .local-time-sec {
+  max-width: 1.5em;
+  opacity: 1;
+}
+
+.local-time.is-dilated .local-time-rate {
+  max-width: 3.5em;
+  padding-left: 0.4em;
+  opacity: 1;
+}
+
+.bh {
+  display: none;
+}
+
+.bh-word,
+.bh-unit,
+[data-fall],
+:where(.role, .name, .contact-links) > [data-heavy],
+.name[data-heavy] {
+  display: inline-block;
+}
+
+:where([data-heavy]) {
+  translate: var(--lean-x, 0) var(--lean-y, 0);
+  transition: translate 1600ms var(--ease);
+}
+
+@media (min-width: 1180px) and (hover: hover) and (pointer: fine) {
+  .bh {
+    position: fixed;
+    z-index: 1;
+    top: calc(var(--bh-y) - var(--bh-size) / 2);
+    left: calc(var(--bh-x) - var(--bh-size) / 2);
+    display: block;
+    width: var(--bh-size);
+    height: var(--bh-size);
+    pointer-events: none;
+  }
+
+  /* Each falling piece stacks on its own against the hole: in front on the near side of
+     its orbit, behind on the far side. The finished entrance animations would trap them in
+     their containers' stacking contexts, so they are dropped while the hole is on. */
+  .bh-fall {
+    position: relative;
+  }
+
+  .bh-on :is(.identity, .bio, .contact-links) {
+    animation: none;
+  }
+
+  .has-bh .local-time {
+    z-index: 4;
+  }
+
+  .bh-on .site-shell {
+    pointer-events: none;
+  }
+}
+
+.bh-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 1200ms var(--ease-out);
+}
+
+/* The gravitational wave a click sends across the page (blackhole.js, wave). */
+@property --r {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --w {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 10px;
+}
+
+.bh-wave {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  /* The lens: what sits under the front is blurred, brightened and saturated, so the wave
+     bends the page instead of being drawn over it. */
+  backdrop-filter: blur(4px) brightness(1.5) saturate(2);
+  -webkit-backdrop-filter: blur(4px) brightness(1.5) saturate(2);
+  mask-image: radial-gradient(
+    circle at var(--cx) var(--cy),
+    transparent calc(var(--r) - var(--w)),
+    #000 calc(var(--r) - 2px),
+    #000 var(--r),
+    transparent calc(var(--r) + 3px)
+  );
+  -webkit-mask-image: radial-gradient(
+    circle at var(--cx) var(--cy),
+    transparent calc(var(--r) - var(--w)),
+    #000 calc(var(--r) - 2px),
+    #000 var(--r),
+    transparent calc(var(--r) + 3px)
+  );
+}
+
+.bh-radiance {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 3;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+
+.bh-sparks {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 3;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+
+/* Once the hole has been used, the entrance animations stay off. Dropped only while it
+   was on, they replayed when it ended, as if the page had reloaded. */
+.bh-used :is(.avatar, .identity, .bio, .contact-links, .projects) {
+  animation: none;
+}
+
+.bh.is-ready .bh-canvas {
+  opacity: 1;
+}
+
+/* Evaporated: hidden at once, then faded back in where it was (blackhole.js, release). */
+.bh.is-ready.is-gone .bh-canvas {
+  opacity: 0;
+  transition-duration: 200ms;
+}
+
+.bh-core {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 34%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  translate: -50% -50%;
+}
+
+.bh-core:focus-visible {
+  outline-offset: 6px;
+}
+
+.bh-core[aria-disabled="true"] {
+  cursor: default;
+}
+
+/* Read out to screen readers only; on screen the hole speaks for itself. */
+.bh-caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Near the core the cursor turns into a pointer: click anywhere there to feed the hole. */
+.bh-near,
+.bh-near * {
+  cursor: pointer;
+}
+
+/* What stays, gathered in the middle: "Yanis. Design Engineer. Email". This line only
+   measures where the page's own name, role and email link land (blackhole.js, gather);
+   its words stay invisible and only its full stops show. */
+.bh-title {
+  position: fixed;
+  z-index: 5;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0 2rem;
+  pointer-events: none;
+}
+
+.bh-title-line {
+  margin: 0;
+  font-size: clamp(2.25rem, 4vw, 3.5rem);
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.bh-slot {
+  display: inline-block;
+  visibility: hidden;
+}
+
+.bh-dot {
+  display: inline-block;
+  opacity: 0;
+}
+
+/* The page's own Email link, now in the middle, stays clickable. */
+.bh-gathered [data-center="email"] {
+  pointer-events: auto;
+}
+
+/* While the page is in the hole there is nothing to scroll to. The gutter stays so the line
+   in the middle doesn't jump where scrollbars take up room. */
+html.bh-locked {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
+/* Email, once it's the last thing left in the middle: on hover the envelope lifts and tilts,
+   the flap folds over in two halves (front face collapses, inner face unfolds, so it can pass
+   behind the letter), then the letter springs out. Leaving plays the opening exactly in
+   reverse: the open runs 670ms, so each close delay = 670 - (open delay + duration), and each
+   easing is the open's curve mirrored, cubic-bezier(1-x2, 1-y2, 1-x1, 1-y1). */
+.icon-mail { overflow: visible; }
+.icon-mail :is(.mail-obj, .mail-shadow, .mail-flap, .mail-flap-in, .mail-letter) {
+  transform-box: view-box;
+}
+.icon-mail .mail-obj {
+  transform-origin: 9px 14.6px;
+  transition: transform 460ms cubic-bezier(0.36, 0, 0.66, -0.56) 210ms;
+}
+.icon-mail .mail-shadow {
+  transform-origin: 9px 15.9px;
+  transition: transform 460ms cubic-bezier(0.36, 0, 0.66, -0.56) 210ms,
+    opacity 300ms cubic-bezier(0.75, 0, 0.75, 0.9) 370ms;
+}
+.icon-mail .mail-flap {
+  transform-origin: 9px 3.9px;
+  transition: transform 130ms cubic-bezier(0, 0.55, 0.45, 1) 500ms, opacity 0ms linear 500ms;
+}
+.icon-mail .mail-flap-in {
+  transform-origin: 9px 4.6px;
+  transform: scaleY(0);
+  transition: transform 220ms cubic-bezier(0.68, 0, 0.77, 0) 280ms;
+}
+.icon-mail .mail-letter {
+  transition: transform 420ms cubic-bezier(0.36, 0, 0.66, -0.56);
+}
+
+.bh-gathered [data-center="email"]:is(:hover, :focus-visible) .icon-mail .mail-obj {
+  transform: translateY(-1.2px) rotate(-6deg);
+  transition: transform 460ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.bh-gathered [data-center="email"]:is(:hover, :focus-visible) .icon-mail .mail-shadow {
+  transform: scale(0.82);
+  opacity: 0.7;
+  transition: transform 460ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 300ms ease;
+}
+.bh-gathered [data-center="email"]:is(:hover, :focus-visible) .icon-mail .mail-flap {
+  transform: scaleY(0);
+  /* Hidden once flat: a flap scaled to zero still paints its edge as a hairline. */
+  opacity: 0;
+  transition: transform 130ms cubic-bezier(0.55, 0, 1, 0.45) 40ms, opacity 0ms linear 170ms;
+}
+.bh-gathered [data-center="email"]:is(:hover, :focus-visible) .icon-mail .mail-flap-in {
+  transform: scaleY(1);
+  transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1) 170ms;
+}
+.bh-gathered [data-center="email"]:is(:hover, :focus-visible) .icon-mail .mail-letter {
+  transform: translateY(-3.6px);
+  transition: transform 420ms cubic-bezier(0.34, 1.56, 0.64, 1) 250ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .icon-mail :is(.mail-obj, .mail-shadow, .mail-flap, .mail-flap-in, .mail-letter) {
+    transition-duration: 0ms !important;
+    transition-delay: 0ms !important;
+  }
+}
