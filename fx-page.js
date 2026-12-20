@@ -293,8 +293,8 @@
     });
   }
 
-  // The contents rail: one stripe per step, formula, tip or source in the open
-  // tab. The stripe for the part at the top of the view is full length; hover
+  // The contents rail: one stripe per step or formula, shown on How it works
+  // only (Cooking and Sources are short lists that need no map). The stripe for the part at the top of the view is full length; hover
   // one to see what it is, click to go there.
   function rail(nav, body, offset) {
     const FALL = [1, 0.78, 0.58, 0.42];
@@ -321,9 +321,7 @@
     const first = (t) => (t.match(/^.*?[.!?](?=\s|$)/) || [t])[0];
     const describe = (n) => {
       if (n.matches('.fx-step')) return [String($$('.fx-step', n.parentElement).indexOf(n) + 1).padStart(2, '0'), $('.fx-step-h', n)?.textContent];
-      if (n.matches('.fx-eq')) return ['Formula', first($('p', n)?.textContent || '')];
-      if (n.matches('.fx-tips li')) return [[...($('.fx-verdict-head', n.closest('.fx-verdict')) || n).childNodes].find((c) => c.nodeType === 3 && c.textContent.trim())?.textContent, $('.lead', n)?.textContent];
-      return [$('.fx-src-host', n)?.textContent, $('a', n)?.textContent];
+      return ['Formula', first($('p', n)?.textContent || '')];
     };
     const go = (node) => {
       const y = body.scrollTop + node.getBoundingClientRect().top - body.getBoundingClientRect().top - offset() - 14;
@@ -332,7 +330,7 @@
     const fill = (sec) => {
       nav.replaceChildren();
       hovered = null; active = 0;
-      items = $$('.fx-step, .fx-eq, .fx-tips li, .fx-refs li', sec).map((node, n) => {
+      items = (sec.id === 'how' ? $$('.fx-step, .fx-eq', sec) : []).map((node, n) => {
         const minor = node.matches('.fx-eq');
         const [tag, text] = describe(node).map((t) => (t || '').trim());
         const a = el('a', minor ? 'is-minor' : 'is-major');
@@ -342,8 +340,6 @@
         tip.setAttribute('role', 'tooltip');
         tip.append(Object.assign(el('b'), { textContent: tag }), text);
         a.append(el('i'), tip);
-        const verdict = node.closest('.fx-verdict');
-        if (verdict) a.classList.add(verdict.classList.contains('is-bad') ? 'is-bad' : 'is-good');
         const over = (v) => () => { hovered = v; paint(); };
         a.addEventListener('pointerenter', over(n));
         a.addEventListener('pointerleave', over(null));
