@@ -151,6 +151,246 @@
     </section>
   </main>
 
+  <script type="text/plain" id="fx-take" data-file="chromatic-aberration.html" data-note="One file, WebGL2, no libraries. Move the optical centre with the pointer. Click for a punch.">
+<!doctype html>
+<!-- Chromatic aberration · fx.yanisneverlies.com/chromatic-aberration · MIT
+     Strength {{k}} px, falloff {{exp}}, {{n}} spectral samples, punch {{punch}} px. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chromatic aberration</title>
+<style>body { margin: 0; background: #080912; } canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }</style>
+<canvas></canvas>
+<script>
+const canvas = document.querySelector('canvas');
+const gl = canvas.getContext('webgl2', { antialias: false, alpha: false });
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+const VS = `#version 300 es
+in vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }`;
+const FS = `#version 300 es
+precision highp float;
+uniform sampler2D uScene;
+uniform vec2 uRes, uC, uShake, uFlashP;
+uniform float uDpr, uK, uExp, uN, uZoom, uFlash;
+out vec4 o;
+vec3 scene(vec2 px){ return texture(uScene, px / uRes).rgb; }
+void main(){
+  vec2 px = gl_FragCoord.xy / uDpr;                 // css px, y up
+  vec2 p = uC + (px - uC) * uZoom + uShake;         // punch zoom + shake
+  vec2 d = p - uC;
+  float r = length(d);
+  vec2 dir = r > 1e-4 ? d / r : vec2(0.0);
+  float R = 0.5 * length(uRes);                      // half diagonal
+  float shift = uK * pow(r / R, uExp);
+  vec3 acc = vec3(0.0), ws = vec3(0.0);
+  for (int i = 0; i < 12; i++) {
+    if (float(i) >= uN) break;
+    float t = float(i) / (uN - 1.0);                  // 0 = blue end, 1 = red end
+    vec3 w = max(vec3(0.0), 1.0 - abs(vec3(t) - vec3(1.0, 0.5, 0.0)) * 2.0);
+    acc += scene(p + dir * shift * (2.0 * t - 1.0)) * w;
+    ws += w;
+  }
+  vec3 col = acc / ws;
+  // flash at the click
+  vec2 fq = px - uFlashP;
+  col += vec3(1.0, 0.96, 0.9) * uFlash * exp(-dot(fq, fq) / 2600.0);
+  o = vec4(col, 1.0);
+}`;
+
+function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(s); return s; }
+const prog = gl.createProgram();
+gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
+gl.useProgram(prog);
+const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+const U = {}; for (const n of ['uScene', 'uRes', 'uC', 'uShake', 'uFlashP', 'uDpr', 'uK', 'uExp', 'uN', 'uZoom', 'uFlash']) U[n] = gl.getUniformLocation(prog, n);
+const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+
+let W = 0, H = 0, DPR = 1;
+const cen = { x: 0, y: 0 }, target = { x: 0, y: 0 };
+function upload() { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, paintScene(W, H, DPR)); }
+// Windup (70 ms, opposite sign), then an instant spike that decays with
+// one overshoot past zero. Shake + flash + slight zoom ride the decay.
+const WIND = 0.07;
+let punchAt = -1e9, flashP = { x: 0, y: 0 }, shakeSeed = 0;
+function env(t) { // t in s since release
+  if (t < -WIND) return 0;
+  if (t < 0) return -0.18 * Math.sin(Math.PI / 2 * (t + WIND) / WIND);
+  if (t > 1.2) return 0;
+  return Math.exp(-7 * t) * Math.cos(2 * Math.PI * 2.2 * t);
+}
+
+let raf, last;
+function resize() {
+  W = Math.max(1, canvas.clientWidth); H = Math.max(1, canvas.clientHeight);
+  DPR = Math.min(2, devicePixelRatio);
+  canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  upload();
+  cen.x = target.x = W / 2; cen.y = target.y = H / 2;
+  punchAt = -1e9;
+  wake();
+}
+function wake() {
+  if (raf) return;
+  last = performance.now();
+  raf = requestAnimationFrame(frame);
+}
+function aim(e) {
+  target.x = e.offsetX; target.y = e.offsetY;
+  wake();
+}
+canvas.onpointermove = aim;
+canvas.onpointerdown = e => {
+  aim(e);
+  if (still.matches) return;
+  punchAt = performance.now() / 1000 + WIND;
+  flashP = { ...target };
+  shakeSeed = Math.random() * 100;
+};
+function frame(ms) {
+  const a = still.matches ? 1 : 1 - Math.exp(-Math.max(0, ms - last) * .01);
+  last = ms;
+  cen.x += (target.x - cen.x) * a; cen.y += (target.y - cen.y) * a;
+  const t = ms / 1000 - punchAt, e = env(t);
+  const motion = !still.matches;
+  const live = t >= 0 && t < 0.6;
+  const sh = motion && live ? 5 * Math.exp(-t * 11) : 0;
+  const sx = sh ? sh * Math.sin(t * 71 + shakeSeed) : 0;
+  const sy = sh ? sh * Math.cos(t * 53 + shakeSeed * 1.7) : 0;
+  const zoom = motion ? 1 - 0.018 * Math.max(0, e) + (t < 0 && t > -WIND ? 0.004 * -e / 0.18 : 0) : 1;
+  const flash = t >= 0 && t < 0.4 ? 0.55 * Math.exp(-t * 16) : 0;
+  gl.uniform1i(U.uScene, 0);
+  gl.uniform2f(U.uRes, W, H); gl.uniform1f(U.uDpr, DPR);
+  gl.uniform2f(U.uC, cen.x, H - cen.y);
+  gl.uniform2f(U.uShake, sx, sy);
+  gl.uniform2f(U.uFlashP, flashP.x, H - flashP.y);
+  gl.uniform1f(U.uK, {{k}} + {{punch}} * e);
+  gl.uniform1f(U.uExp, {{exp}}); gl.uniform1f(U.uN, {{n}});
+  gl.uniform1f(U.uZoom, zoom); gl.uniform1f(U.uFlash, flash);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  const moving = Math.hypot(target.x - cen.x, target.y - cen.y) > .01;
+  raf = moving || t < 1.2 ? requestAnimationFrame(frame) : 0;
+}
+
+// A high-contrast street to show where the colours separate.
+function paintScene(w, h, dpr) {
+  const c = document.createElement('canvas');
+  c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+  const g = c.getContext('2d'); g.scale(dpr, dpr);
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const U = Math.min(w, h) / 460; // scale unit
+
+  // sky: bright overcast dusk, brightest low near the street gap
+  const sky = g.createLinearGradient(0, 0, 0, h * 0.7);
+  sky.addColorStop(0, '#b9c1cc'); sky.addColorStop(0.55, '#e9e4dc'); sky.addColorStop(1, '#fff3df');
+  g.fillStyle = sky; g.fillRect(0, 0, w, h);
+
+  const street = h * 0.74;
+
+  // far buildings (hazy) in the gap
+  for (let x = w * 0.36; x < w * 0.64;) {
+    const bw = w * (0.015 + rnd() * 0.025), bh = h * (0.05 + rnd() * 0.12);
+    g.fillStyle = `hsl(220 10% ${58 + rnd() * 8}%)`;
+    g.fillRect(x, street - h * 0.06 - bh, bw, bh + h * 0.06);
+    x += bw;
+  }
+
+  // near buildings, left and right blocks, in rough perspective
+  function block(x0, x1, top, base, hue, lit) {
+    g.fillStyle = `hsl(${hue} 14% 13%)`;
+    g.fillRect(x0, top, x1 - x0, base - top);
+    // cornice
+    g.fillStyle = `hsl(${hue} 10% 20%)`; g.fillRect(x0, top, x1 - x0, 3 * U);
+    const cols = Math.max(2, Math.floor((x1 - x0) / (16 * U))), rows = Math.floor((base - top - 40 * U) / (20 * U));
+    const cw = (x1 - x0) / cols;
+    for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) {
+      const wx = x0 + q * cw + cw * 0.25, wy = top + 12 * U + r * 20 * U, ww = cw * 0.5, wh = 11 * U;
+      if (rnd() < lit) {
+        const warm = rnd();
+        g.fillStyle = warm > 0.25 ? `hsl(${36 + rnd() * 10} 100% ${78 + rnd() * 18}%)` : `hsl(200 60% ${80 + rnd() * 15}%)`;
+        g.fillRect(wx, wy, ww, wh);
+        g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(wx + ww / 2 - 0.5 * U, wy, 1 * U, wh); // mullion
+      } else {
+        g.fillStyle = `hsl(${hue} 12% 8%)`; g.fillRect(wx, wy, ww, wh);
+      }
+    }
+  }
+  block(0, w * 0.17, h * 0.18, street, 220, 0.5);
+  block(w * 0.17, w * 0.36, h * 0.33, street, 15, 0.45);
+  block(w * 0.64, w * 0.82, h * 0.28, street, 200, 0.5);
+  block(w * 0.82, w, h * 0.12, street, 260, 0.55);
+
+  // street
+  const road = g.createLinearGradient(0, street, 0, h);
+  road.addColorStop(0, '#2a2b30'); road.addColorStop(1, '#0c0c0f');
+  g.fillStyle = road; g.fillRect(0, street, w, h - street);
+
+  // neon: draw a glowing tube text
+  function neon(text, x, y, size, col, vertical) {
+    g.save(); g.font = `600 ${size}px Inter, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const chars = vertical ? text.split('') : [text];
+    const draw = (fn) => chars.forEach((ch, i) => fn(ch, x, y + (vertical ? i * size * 1.05 : 0)));
+    // backing board
+    g.fillStyle = 'rgba(8,8,10,0.9)';
+    if (vertical) g.fillRect(x - size * 0.6, y - size * 0.7, size * 1.2, chars.length * size * 1.05 + size * 0.35);
+    g.shadowColor = col; g.shadowBlur = size * 0.7;
+    g.lineWidth = Math.max(1, size * 0.09); g.strokeStyle = col;
+    draw((ch, X, Y) => g.strokeText(ch, X, Y));
+    g.shadowBlur = 0; g.strokeStyle = '#fff'; g.lineWidth = Math.max(0.6, size * 0.035);
+    draw((ch, X, Y) => g.strokeText(ch, X, Y));
+    g.restore();
+    // reflection on the wet street
+    const rx = x, ry = street + (street - y) * 0.18 + 6 * U;
+    const refl = g.createLinearGradient(0, street, 0, h);
+    refl.addColorStop(0, col); refl.addColorStop(1, 'rgba(0,0,0,0)');
+    g.globalAlpha = 0.28; g.fillStyle = refl;
+    g.fillRect(rx - size * 0.35, Math.max(street, ry - 2), size * 0.7, h - ry);
+    g.globalAlpha = 1;
+  }
+  neon('HOTEL', w * 0.085, h * 0.27, 20 * U, '#ff3b6b', true);
+  neon('NOODLES', w * 0.265, h * 0.62, 17 * U, '#3ef2ff', false);
+  neon('BAR', w * 0.73, h * 0.6, 22 * U, '#ff4fd8', false);
+  neon('OPEN', w * 0.91, h * 0.66, 15 * U, '#7dff6a', false);
+
+  // street lamps with bright heads
+  for (const [lx, side] of [[w * 0.33, 1], [w * 0.68, -1], [w * 0.45, 1], [w * 0.56, -1]]) {
+    const far = lx > w * 0.4 && lx < w * 0.6, s = far ? 0.55 : 1;
+    const top = street - h * 0.42 * s, base = street + (far ? 0 : 10 * U);
+    g.strokeStyle = '#111'; g.lineWidth = 3 * U * s;
+    g.beginPath(); g.moveTo(lx, base); g.lineTo(lx, top); g.lineTo(lx + side * 22 * U * s, top - 4 * U * s); g.stroke();
+    const hx = lx + side * 22 * U * s, hy = top - 1 * U * s;
+    const glow = g.createRadialGradient(hx, hy, 0, hx, hy, 26 * U * s);
+    glow.addColorStop(0, 'rgba(255,240,200,0.9)'); glow.addColorStop(1, 'rgba(255,220,160,0)');
+    g.fillStyle = glow; g.beginPath(); g.arc(hx, hy, 26 * U * s, 0, 7); g.fill();
+    g.fillStyle = '#fff'; g.beginPath(); g.ellipse(hx, hy + 2 * U * s, 6 * U * s, 2.5 * U * s, 0, 0, 7); g.fill();
+    g.globalAlpha = 0.35; g.fillStyle = '#ffe3b0';
+    g.fillRect(hx - 3 * U * s, street + 4 * U, 6 * U * s, (h - street) * 0.9); g.globalAlpha = 1;
+  }
+
+  // kerb lines in perspective
+  g.strokeStyle = 'rgba(230,230,230,0.6)'; g.lineWidth = 1.5 * U;
+  g.beginPath(); g.moveTo(w * 0.47, street); g.lineTo(w * 0.12, h); g.moveTo(w * 0.53, street); g.lineTo(w * 0.88, h); g.stroke();
+
+  // overhead wires across the sky
+  g.strokeStyle = '#141414'; g.lineWidth = 1.1 * U;
+  for (let i = 0; i < 4; i++) {
+    const y0 = h * (0.08 + i * 0.05), y1 = h * (0.14 + i * 0.035), sag = h * 0.05;
+    g.beginPath(); g.moveTo(0, y0); g.quadraticCurveTo(w * 0.5, (y0 + y1) / 2 + sag, w, y1); g.stroke();
+  }
+  return c;
+}
+
+addEventListener('resize', resize);
+still.addEventListener('change', resize);
+resize();
+<\/script>
+  </script>
+
   <script>
   (() => {
     // ---------------------------------------------------------------- knobs
@@ -166,6 +406,7 @@
       P[k.id] = k.value;
       const row = document.createElement('label');
       row.className = 'fx-knob';
+      row.dataset.knob = k.id;
       row.innerHTML = `<span>${k.label}</span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}">`;
       const input = row.querySelector('input'), out = row.querySelector('output');
       const show = () => { P[k.id] = +input.value; out.textContent = (+input.value).toString() + k.unit; };

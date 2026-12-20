@@ -195,6 +195,217 @@
     </section>
   </main>
 
+  <script type="text/plain" id="fx-take" data-file="film-grain.html" data-note="One file, WebGL2, no libraries. Two layers of grain, strongest around the tone you pick.">
+<!doctype html>
+<!-- Film grain · fx.yanisneverlies.com/film-grain · MIT
+     Amount {{amount}}%, size {{size}} px, response {{response}}%, peak {{peak}}%, colour {{colour}}%, {{fps}} fps. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Film grain</title>
+<style>body { margin: 0; background: #080912; } canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }</style>
+<canvas></canvas>
+<script>
+const canvas = document.querySelector('canvas');
+const gl = canvas.getContext('webgl2', { antialias: false, alpha: false });
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+const VS = `#version 300 es
+precision highp float;
+in vec2 p;
+void main() { gl_Position = vec4(p, 0.0, 1.0); }`;
+const FS = `#version 300 es
+precision highp float;
+precision highp int;
+uniform highp sampler2D uScene, uNoise;
+uniform vec4 uOffsets;
+uniform float uSize, uResponse, uPeak, uAmount, uColour;
+out vec4 o;
+
+// Unit variance for an eight-bit uniform variate mapped to [-1,1].
+vec4 field(vec2 q) {
+  vec2 f = fract(q);
+  vec2 v = f*f + (1.0-f)*(1.0-f);
+  vec4 raw = texture(uNoise, (q + 0.5) / 1024.0) * 2.0 - 1.0;
+  return raw * inversesqrt(v.x * v.y) * sqrt(3.0 * 255.0 / 257.0);
+}
+
+void main() {
+  ivec2 pixel = ivec2(gl_FragCoord.xy);
+  vec3 scene = texelFetch(uScene, pixel, 0).rgb;
+  vec2 p = gl_FragCoord.xy / uSize;
+  vec4 a = field(mat2(0.96, 0.28, -0.28, 0.96) * p + uOffsets.xy);
+  vec4 b = field(mat2(0.8, -0.6, 0.6, 0.8) * p * 1.43 + uOffsets.zw);
+  vec4 grain = (a + b) * inversesqrt(2.0);
+  vec3 noise = sqrt(1.0 - uColour) * grain.aaa + sqrt(uColour) * grain.rgb;
+  float y = dot(scene, vec3(0.2126, 0.7152, 0.0722));
+  float x = y * (1.0 - uPeak) / (y * (1.0 - uPeak) + uPeak * (1.0 - y));
+  float weight = mix(1.0, 4.0 * x * (1.0 - x), uResponse);
+  o = vec4(clamp(scene + uAmount * weight * noise, 0.0, 1.0), 1.0);
+}`;
+
+function shader(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, shader(gl.VERTEX_SHADER, VS));
+gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog);
+if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+gl.useProgram(prog);
+const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+const loc = gl.getAttribLocation(prog, 'p');
+gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+const U = {};
+for (const name of ['uScene','uNoise','uOffsets','uSize','uResponse','uPeak','uAmount','uColour']) {
+  U[name] = gl.getUniformLocation(prog, name);
+}
+
+function initNoise() {
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  const data = new Uint32Array(1024 * 1024);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 4294967296;
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1024, 1024, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(data.buffer));
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.uniform1i(U.uNoise, 1);
+}
+initNoise();
+gl.activeTexture(gl.TEXTURE0);
+gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+gl.uniform1i(U.uScene, 0);
+
+
+// Replace this sunset with any canvas of the same pixel dimensions.
+function paintScene(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  const aspect = (h / 750) / (w / 1200);
+  g.scale(w / 1200, h / 750);
+  let seed = 83;
+  const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  function rect(x, y, width, height, fill) {
+    g.fillStyle = fill; g.fillRect(x, y, width, height);
+  }
+  function path(points) {
+    g.beginPath(); g.moveTo(points[0], points[1]);
+    for (let i = 2; i < points.length; i += 2) g.lineTo(points[i], points[i + 1]);
+  }
+  function shape(points, fill) {
+    path(points); g.fillStyle = fill; g.fill();
+  }
+  function ramp(x, y, x2, y2, stops) {
+    const f = g.createLinearGradient(x, y, x2, y2);
+    for (const [at, colour] of stops) f.addColorStop(at, colour);
+    return f;
+  }
+  function glow(x, y, rx, ry, colour) {
+    g.save(); g.translate(x, y); g.scale(rx, ry);
+    const f = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+    f.addColorStop(0, colour); f.addColorStop(1, colour.slice(0, 7) + '00');
+    rect(-1, -1, 2, 2, f); g.restore();
+  }
+
+  const sun = 370, sea = 474;
+  rect(0, 0, 1200, sea + 1, ramp(0, 0, 0, sea, [
+    [0, '#182c4c'], [.31, '#546687'], [.55, '#ae8296'],
+    [.78, '#ef9080'], [.94, '#ffb16e'], [1, '#ffcf94']
+  ]));
+  glow(sun, 399, 620, 360, '#ff784586');
+  glow(sun, 373, 370, 240, '#ffb253ba');
+  glow(sun, 347, 170, 159, '#ffe384ed');
+  g.fillStyle = '#fffde6'; g.beginPath();
+  g.ellipse(sun, 347, 57 * aspect, 57, 0, 0, 2 * Math.PI); g.fill();
+
+  // Wind shears the cloud banks into thin, backlit streaks.
+  for (const [x, y, span, depth] of [[40,230,270,19], [1060,114,350,14], [570,412,430,6], [85,375,305,8], [950,345,216,6]]) {
+    for (let i = 0; i < 55; i++) {
+      const dx = (rand() * 2 - 1) * span;
+      const dy = depth * (rand() - .6) * (1 - Math.abs(dx / span));
+      glow(x + dx, y + dy - dx * .029, (rand() + .18) * span * .42, (rand() + .25) * depth * .44,
+        dy > 0 ? '#ffc29d22' : '#532f5313');
+    }
+  }
+  // Distant ridges lose contrast in the haze.
+  function ridge(points, base, colour) {
+    const edge = [];
+    for (let i = 2; i < points.length; i += 2) {
+      const x = points[i-2], y = points[i-1], dx = points[i] - x;
+      for (let j = 0; j < dx; j += 2) {
+        edge.push(x + j, y + j / dx * (points[i+1] - y) + 1.7 * Math.sin((x+j) / 8) + rand() * 2);
+      }
+    }
+    shape([...edge, points[points.length-2], base, points[0], base], colour);
+  }
+  ridge([0,378, 106,405, 149,427, 212,422, 238,438, 300,452, 346,475], 476, '#9956727a');
+  ridge([464,476, 569,451, 590,456, 666,424, 707,430, 838,406, 998,430, 1200,365], 476, '#91506974');
+
+  rect(0, sea, 1200, 750 - sea, ramp(0, sea, 0, 750, [
+    [0, '#dd8f7f'], [.16, '#826477'], [.45, '#445068'], [1, '#101d31']
+  ]));
+  glow(sun, 475, 365, 189, '#ff9541a0');
+  glow(sun, 479, 84, 303, '#ffb54299');
+  // At grazing angles the short crests merge. Open them up towards the camera.
+  for (let i = 0; i < 2700; i++) {
+    const z = rand() ** 2, x = rand() * 1200, y = sea + z * 276;
+    const length = (4 + rand() * 44) * (.4 + z);
+    const thickness = (.35 + z * 2.5) * rand();
+    shape([x - length, y, x, y - thickness, x + length * .7, y + thickness * .25, x, y + thickness],
+      rand() < .46 ? '#14213c36' : '#ffcab324');
+  }
+  for (let i = 0; i < 640; i++) {
+    const z = rand() ** 2;
+    const dx = (rand() + rand() - 1) * (97 + z * 102);
+    const y = sea + z * 276, x = sun + dx;
+    const len = (2 + rand() * 18) * (.55 + z);
+    g.globalAlpha = (1 - Math.abs(dx) / (97 + z * 102)) ** 2 * (1 - .88 * z);
+    rect(x - len, y, len * 2, .6 + rand() * (1 + z * 3), rand() < .48 ? '#fffac9' : '#ffa553');
+  }
+  g.globalAlpha = 1;
+  ridge([0,407, 44,420, 115,460, 136,454, 192,469, 249,486], 486, '#6b4658');
+  ridge([0,435, 51,462, 74,483, 122,495, 150,512], 513, '#35334a');
+  return c;
+}
+
+let DPR, timer;
+function resize() {
+  DPR = Math.min(2, devicePixelRatio);
+  canvas.width = Math.round(canvas.clientWidth * DPR);
+  canvas.height = Math.round(canvas.clientHeight * DPR);
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, paintScene(canvas.width, canvas.height));
+  clearInterval(timer);
+  draw();
+  if (!still.matches) timer = setInterval(draw, 1000 / {{fps}});
+}
+
+// Shift both noise layers independently for every exposure.
+const offsets = new Float32Array(4);
+function draw() {
+  for (let i = 0; i < offsets.length; i++) offsets[i] = Math.random() * 1024;
+  gl.uniform4fv(U.uOffsets, offsets);
+  gl.uniform1f(U.uSize, {{size}} * DPR);
+  gl.uniform1f(U.uResponse, {{response}} / 100);
+  gl.uniform1f(U.uPeak, {{peak}} / 100);
+  gl.uniform1f(U.uAmount, {{amount}} / 100);
+  gl.uniform1f(U.uColour, {{colour}} / 100);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+
+addEventListener('resize', resize);
+still.addEventListener('change', resize);
+resize();
+<\/script>
+  </script>
+
   <script>
   /* <!--
     1. Anticipation: n/a. Advancing the film reveals a fresh pattern without a windup.
@@ -229,6 +440,7 @@
       if (embed) continue;
       const row = document.createElement('label');
       row.className = 'fx-knob';
+      row.dataset.knob = k.id;
       row.htmlFor = k.id;
       row.innerHTML = `<span>${k.label}</span><output></output><input id="${k.id}" type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}">`;
       const input = row.querySelector('input'), out = row.querySelector('output');

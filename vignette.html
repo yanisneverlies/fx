@@ -163,6 +163,290 @@
     </section>
   </main>
 
+  <script type="text/plain" id="fx-take" data-file="vignette.html" data-note="One file, WebGL2, no libraries. Click to place the centre of the vignette.">
+<!doctype html>
+<!-- Vignette · fx.yanisneverlies.com/vignette · MIT
+     Amount {{amt}}%, midpoint {{mid}}, feather {{feather}}, roundness {{round}}, highlights {{hl}}%, FOV {{fov}}°.
+     {{modes}}. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vignette</title>
+<style>body { margin: 0; background: #080912; } canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }</style>
+<canvas></canvas>
+<script>
+const canvas = document.querySelector('canvas');
+const gl = canvas.getContext('webgl2', { antialias: false, alpha: false });
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+const P = {
+  amt: {{amt}}, mid: {{mid}}, feather: {{feather}}, round: {{round}}, hl: {{hl}}, fov: {{fov}},
+  on: {{on}}, follow: {{follow}}, nat: {{nat}}, lin: {{lin}}, map: {{map}}
+};
+const VS = `#version 300 es
+void main(){ vec2 p = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.); gl_Position = vec4(p, 0., 1.); }`;
+const FS = `#version 300 es
+precision highp float;
+uniform sampler2D uBg, uBoat;
+uniform vec2 uRes, uSun, uBoatP, uBoatS, uC;
+uniform float uDpr, uT, uHz, uTilt, uAmt, uMid, uFeather, uRound, uHl, uFov, uNat, uLin, uMap, uOn;
+out vec4 o;
+float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vn(vec2 x){ vec2 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+vec3 dec(vec3 c){ return pow(c, vec3(2.2)); }
+vec3 enc(vec3 c){ return pow(clamp(c, 0., 1.), vec3(1. / 2.2)); }
+vec4 boat(vec2 px){
+  vec2 l = px - uBoatP; float c = cos(uTilt), s = sin(uTilt);
+  l = vec2(c * l.x + s * l.y, -s * l.x + c * l.y);
+  vec2 uv = l / uBoatS + vec2(.5, .86);
+  if (any(lessThan(uv, vec2(0.))) || any(greaterThan(uv, vec2(1.)))) return vec4(0.);
+  return texture(uBoat, uv);
+}
+vec3 over(vec3 col, vec4 s, float k){ return s.a > .001 ? mix(col, dec(s.rgb / s.a) * k, s.a) : col; }
+void main(){
+  vec2 px = vec2(gl_FragCoord.x, uRes.y * uDpr - gl_FragCoord.y) / uDpr;
+  float hy = uRes.y * uHz, t = uT;
+  float dy = (px.y - hy) / (uRes.y - hy);
+  vec2 sp = px, rip = vec2(0.);
+  if (dy > 0.) {
+    float wy = 1. / (dy + .06);
+    rip = vec2((vn(vec2(px.x * .003 * wy, wy * 9. - t * .9)) - .5) * (2. + 10. * dy),
+               (vn(vec2(px.x * .008 * wy + 7., wy * 21. - t * 1.7)) - .5) * (1. + 4. * dy));
+    sp = vec2(px.x + rip.x, max(px.y + rip.y, hy + .5));
+  }
+  vec3 col = dec(texture(uBg, sp / uRes).rgb);
+  if (dy > 0.) {
+    float wy = 1. / (dy + .06), sc = 1. + dy * 6.;
+    float dx = (px.x - uSun.x) / (uRes.x * (.02 + .2 * dy));
+    float g = vn(vec2(px.x * .25 / sc, wy * 14. - t * 1.3)) * vn(vec2(px.x * .11 / sc + 3.1, wy * 6. + t * .7));
+    col += vec3(3.2, 2.2, 1.2) * smoothstep(.4, .72, g) * exp(-dx * dx) * (1. - .5 * dy);
+    float wl = uBoatP.y;
+    if (px.y > wl) {
+      vec4 r = boat(vec2(px.x + rip.x * 1.6, 2. * wl - px.y + rip.y * 2.));
+      r *= .75 * (1. - smoothstep(0., uBoatS.y * .8, px.y - wl));
+      col = over(col, r, .45);
+    }
+  }
+  col = over(col, boat(px), 1.);
+
+  // ---- vignette
+  float Y = dot(col, vec3(.2126, .7152, .0722));
+  vec2 hf = uRes * .5;
+  vec2 s = uRound > 0. ? mix(hf, vec2(hf.y), uRound) : hf;
+  float n = 2. + max(-uRound, 0.) * 6.;
+  vec2 q = abs(px - uC) / s;
+  float d = pow(pow(q.x, n) + pow(q.y, n), 1. / n);
+  float w = .015 + .6 * uFeather, R = .2 + uMid;
+  float m = smoothstep(R - w, R + w, d);
+  float prot = uHl * smoothstep(.55, 1., Y);
+  float tn = length((px - hf) / length(hf)) * tan(uFov * .5);
+  float c2 = 1. / (1. + tn * tn);
+  float gN = mix(1., c2 * c2, uNat);
+  float gT = mix(1., (1. - uAmt * m * (1. - prot)) * gN, uOn);
+  float gC = mix(1., (1. - uAmt * m) * gN, uOn);       // without protection, for the contour lines
+  vec3 outc = uLin > .5 ? enc(col * gT) : enc(col) * gT;
+
+  if (uMap > .5) {
+    float Yo = dot(outc, vec3(.2126, .7152, .0722));
+    float band = floor(Yo * 7.) / 6.;
+    vec3 heat = mix(vec3(.05, .06, .12), vec3(1., .82, .5), band);
+    float g10 = gC * 10.;
+    float fw = fwidth(g10);
+    float line = (1. - smoothstep(0., 1.2, abs(fract(g10 + .5) - .5) / max(fw, 1e-4))) * step(1e-4, fw);
+    outc = mix(outc * .2 + heat * .8, vec3(.45, .82, 1.), line * .9 * step(gC, .999));
+  }
+  o = vec4(outc, 1.);
+}`;
+function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+const prog = gl.createProgram();
+gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
+if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+gl.useProgram(prog);
+gl.bindVertexArray(gl.createVertexArray());
+const U = {};
+for (const n of ['uBg', 'uBoat', 'uRes', 'uSun', 'uBoatP', 'uBoatS', 'uC', 'uDpr', 'uT', 'uHz', 'uTilt', 'uAmt', 'uMid', 'uFeather', 'uRound', 'uHl', 'uFov', 'uNat', 'uLin', 'uMap', 'uOn']) U[n] = gl.getUniformLocation(prog, n);
+gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+const texs = ['uBg', 'uBoat'].map((name, i) => {
+  const tx = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tx);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.uniform1i(U[name], i);
+  return tx;
+});
+const upload = (i, c) => { gl.activeTexture(gl.TEXTURE0 + i); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); };
+
+// ---------------------------------------------------------------- state
+let W = 0, H = 0, DPR = 1, BW = 0, BH = 0, t = 0;
+const C = { x: 0, y: 0, vx: 0, vy: 0 };      // vignette centre, css px
+function boatPos(time) {
+  const bx = W * (0.33 + 0.06 * Math.sin(time * 0.21) + 0.025 * Math.sin(time * 0.53 + 1));
+  const by = H * (HZ + 0.11) + H * 0.006 * Math.sin(time * 1.6) + H * 0.003 * Math.sin(time * 2.9 + 2);
+  return { x: bx, y: by, tilt: 0.035 * Math.sin(time * 1.3) + 0.015 * Math.sin(time * 2.3 + 1) };
+}
+const target = (b) => ({ x: b.x, y: b.y - BH * 0.42 });
+
+let raf, last;
+function resize() {
+  cancelAnimationFrame(raf);
+  W = canvas.clientWidth; H = canvas.clientHeight;
+  DPR = Math.min(2, devicePixelRatio || 1);
+  canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  BH = Math.min(H * .36, W * .55); BW = BH * .95;
+  upload(0, paintBg(W, H, DPR)); upload(1, paintBoat(BW, BH, DPR));
+  Object.assign(C, P.follow ? target(boatPos(t)) : { x: W / 2, y: H / 2 }, { vx: 0, vy: 0 });
+  last = performance.now();
+  frame(last);
+}
+canvas.onpointerdown = e => {
+  P.follow = 0;
+  C.x = e.offsetX; C.y = e.offsetY;
+  draw();
+};
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000);
+  last = now;
+  if (dt > 0) { t += dt; stepCentre(dt); }
+  draw();
+  if (!still.matches) raf = requestAnimationFrame(frame);
+}
+function draw() {
+  if (!W) return;
+  const b = boatPos(t);
+  gl.uniform2f(U.uRes, W, H); gl.uniform1f(U.uDpr, DPR); gl.uniform1f(U.uT, t); gl.uniform1f(U.uHz, HZ);
+  gl.uniform2f(U.uSun, W * SUN[0], H * SUN[1]);
+  gl.uniform2f(U.uBoatP, b.x, b.y); gl.uniform2f(U.uBoatS, BW, BH); gl.uniform1f(U.uTilt, b.tilt);
+  gl.uniform2f(U.uC, C.x, C.y);
+  gl.uniform1f(U.uAmt, P.amt / 100); gl.uniform1f(U.uMid, P.mid / 100); gl.uniform1f(U.uFeather, P.feather / 100);
+  gl.uniform1f(U.uRound, P.round / 100); gl.uniform1f(U.uHl, P.hl / 100); gl.uniform1f(U.uFov, P.fov * Math.PI / 180);
+  gl.uniform1f(U.uNat, P.nat); gl.uniform1f(U.uLin, P.lin); gl.uniform1f(U.uMap, P.map); gl.uniform1f(U.uOn, P.on);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+
+// Underdamped spring: the centre trails the boat and overshoots a little.
+function stepCentre(dt) {
+  if (!P.follow) return;
+  const g = target(boatPos(t)), k = 38, c = 2 * 0.42 * Math.sqrt(k);
+  const n = Math.ceil(dt / 0.008), h = dt / n;
+  for (let i = 0; i < n; i++) {
+    C.vx += (k * (g.x - C.x) - c * C.vx) * h; C.vy += (k * (g.y - C.y) - c * C.vy) * h;
+    C.x += C.vx * h; C.y += C.vy * h;
+  }
+}
+
+const HZ = 0.56;                         // horizon, from the top
+const SUN = [0.86, 0.43];
+function layer(w, h, dpr) {
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(w * dpr)); c.height = Math.max(1, Math.round(h * dpr));
+  const g = c.getContext('2d'); g.scale(dpr, dpr);
+  return [c, g];
+}
+function rng(s) { return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+
+function hills(g, w, hy, h, colour, base, amp, f, ph) {
+  g.fillStyle = colour;
+  g.beginPath(); g.moveTo(0, hy + 1);
+  for (let x = 0; x <= w + 4; x += 4) {
+    const u = x / w;
+    g.lineTo(x, hy - h * (base + amp * (0.6 * Math.sin(u * f + ph) + 0.3 * Math.sin(u * f * 2.7 + ph * 2) + 0.1 * Math.sin(u * f * 7.3))));
+  }
+  g.lineTo(w, hy + 1); g.fill();
+}
+
+function paintBg(w, h, dpr) {
+  const [c, g] = layer(w, h, dpr);
+  const hy = h * HZ, sx = w * SUN[0], sy = h * SUN[1], rnd = rng(11);
+  const sky = g.createLinearGradient(0, 0, 0, hy);
+  sky.addColorStop(0, '#1b2648'); sky.addColorStop(0.42, '#544b72');
+  sky.addColorStop(0.76, '#c97c68'); sky.addColorStop(1, '#f4c088');
+  g.fillStyle = sky; g.fillRect(0, 0, w, hy + 1);
+  let glow = g.createRadialGradient(sx, sy, 0, sx, sy, h * 0.75);
+  glow.addColorStop(0, 'rgba(255,236,190,1)'); glow.addColorStop(0.07, 'rgba(255,212,150,0.85)');
+  glow.addColorStop(0.3, 'rgba(250,160,110,0.3)'); glow.addColorStop(1, 'rgba(250,160,110,0)');
+  g.fillStyle = glow; g.fillRect(0, 0, w, hy + 1);
+  // streaky clouds, lit from below on the sun side
+  for (let i = 0; i < 46; i++) {
+    const y = h * (0.05 + 0.33 * rnd()), x = w * (rnd() * 1.2 - 0.1), len = w * (0.08 + 0.28 * rnd()), th = h * (0.005 + 0.016 * rnd());
+    const near = Math.max(0, 1 - Math.hypot(x - sx, (y - sy) * 2) / (w * 0.6));
+    g.fillStyle = `rgba(${48 + 40 * near},${40 + 20 * near},${78},${0.35 + 0.3 * rnd()})`;
+    g.beginPath(); g.ellipse(x, y, len / 2, th, 0, 0, 7); g.fill();
+    g.fillStyle = `rgba(255,${170 + 50 * near},${130 + 40 * near},${0.12 + 0.5 * near * rnd() + 0.1 * (y / hy)})`;
+    g.beginPath(); g.ellipse(x + len * 0.04, y + th * 0.55, len * 0.42, th * 0.45, 0, 0, 7); g.fill();
+  }
+  g.fillStyle = '#fff4dc'; g.beginPath(); g.arc(sx, sy, h * 0.028, 0, 7); g.fill();
+  // hills, far to near
+  hills(g, w, hy, h, 'rgba(140,104,128,0.85)', 0.075, 0.05, 5.1, 0.4);
+  hills(g, w, hy, h, '#5b4565', 0.035, 0.035, 8.3, 2.1);
+  // treeline and a cabin on the far left shore
+  g.fillStyle = '#211d30';
+  for (let x = -4; x < w * 0.5; x += w * 0.006 + rnd() * w * 0.006) {
+    const th = h * (0.025 + 0.05 * rnd()) * (1 - x / (w * 0.55)) + h * 0.006, tw = th * 0.32;
+    g.beginPath(); g.moveTo(x - tw, hy + 1); g.lineTo(x, hy - th); g.lineTo(x + tw, hy + 1); g.fill();
+  }
+  const cx = w * 0.17, cw = w * 0.03, ch = h * 0.022;
+  g.fillRect(cx, hy - ch, cw, ch);
+  g.beginPath(); g.moveTo(cx - cw * 0.15, hy - ch); g.lineTo(cx + cw / 2, hy - ch * 1.9); g.lineTo(cx + cw * 1.15, hy - ch); g.fill();
+  g.fillStyle = '#ffcf7a'; g.fillRect(cx + cw * 0.3, hy - ch * 0.7, cw * 0.18, ch * 0.35);
+  // water: the sky mirrored and darker
+  const wat = g.createLinearGradient(0, hy, 0, h);
+  wat.addColorStop(0, '#e4ad80'); wat.addColorStop(0.25, '#9a6a78'); wat.addColorStop(0.6, '#3e3758'); wat.addColorStop(1, '#151a32');
+  g.fillStyle = wat; g.fillRect(0, hy, w, h - hy);
+  g.save(); g.translate(0, 2 * hy); g.scale(1, -1); g.globalAlpha = 0.55;
+  hills(g, w, hy, h, '#4a3754', 0.075, 0.05, 5.1, 0.4);
+  g.fillStyle = '#17151f';
+  g.beginPath(); g.moveTo(-4, hy + 1); for (let x = -4; x <= w * 0.5; x += 3) g.lineTo(x, hy - (h * 0.04 * (1 - x / (w * 0.55)) + h * 0.006) * (0.8 + 0.2 * Math.sin(x * 0.9))); g.lineTo(w * 0.5, hy + 1); g.fill();
+  g.restore();
+  glow = g.createRadialGradient(sx, hy, 0, sx, hy, h * 0.5);
+  glow.addColorStop(0, 'rgba(255,214,160,0.7)'); glow.addColorStop(1, 'rgba(255,190,140,0)');
+  g.save(); g.translate(sx, hy); g.scale(0.55, 1.4); g.translate(-sx, -hy);
+  g.fillStyle = glow; g.fillRect(0, hy, w * 2, h); g.restore();
+  for (let i = 0; i < 220; i++) {
+    const v = rnd(), y = hy + (h - hy) * v * v, x = w * rnd(), len = w * (0.01 + 0.08 * v) * (0.5 + rnd());
+    const near = Math.exp(-Math.pow((x - sx) / (w * 0.18), 2));
+    g.fillStyle = near > 0.3 ? `rgba(255,214,170,${0.1 + 0.25 * near})` : `rgba(170,150,200,${0.06 + 0.08 * rnd()})`;
+    g.fillRect(x, y, len, Math.max(0.6, 1.4 * v));
+  }
+  return c;
+}
+function paintBoat(bw, bh, dpr) {
+  const [c, g] = layer(bw, bh, dpr);
+  const X = (u) => u * bw, Y = (v) => v * bh;
+  // hull
+  g.fillStyle = '#2c2124';
+  g.beginPath(); g.moveTo(X(0.1), Y(0.8)); g.quadraticCurveTo(X(0.5), Y(0.83), X(0.9), Y(0.77));
+  g.lineTo(X(0.8), Y(0.9)); g.quadraticCurveTo(X(0.5), Y(0.93), X(0.22), Y(0.9)); g.closePath(); g.fill();
+  g.strokeStyle = '#ffc48a'; g.lineWidth = Math.max(1, bh * 0.012);
+  g.beginPath(); g.moveTo(X(0.42), Y(0.818)); g.quadraticCurveTo(X(0.7), Y(0.81), X(0.9), Y(0.77)); g.stroke();
+  // mast
+  g.strokeStyle = '#3b2c26'; g.lineWidth = Math.max(1, bh * 0.012);
+  g.beginPath(); g.moveTo(X(0.48), Y(0.82)); g.lineTo(X(0.48), Y(0.05)); g.stroke();
+  // mainsail, lit from the right
+  let s = g.createLinearGradient(X(0.48), 0, X(0.84), 0);
+  s.addColorStop(0, '#d8b7a4'); s.addColorStop(1, '#fff3e0');
+  g.fillStyle = s;
+  g.beginPath(); g.moveTo(X(0.495), Y(0.07)); g.quadraticCurveTo(X(0.7), Y(0.4), X(0.86), Y(0.72)); g.lineTo(X(0.495), Y(0.74)); g.closePath(); g.fill();
+  g.strokeStyle = 'rgba(120,80,70,0.35)'; g.lineWidth = Math.max(0.5, bh * 0.004);
+  for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(X(0.495), Y(0.07 + i * 0.165)); g.lineTo(X(0.495 + i * 0.085), Y(0.07 + i * 0.165 + 0.02)); g.stroke(); }
+  // jib
+  g.fillStyle = '#c99d8c';
+  g.beginPath(); g.moveTo(X(0.465), Y(0.12)); g.lineTo(X(0.465), Y(0.74)); g.lineTo(X(0.16), Y(0.76)); g.closePath(); g.fill();
+  // sailor in a red coat
+  g.fillStyle = '#c93b22';
+  g.beginPath(); g.ellipse(X(0.33), Y(0.75), X(0.045), Y(0.065), -0.15, 0, 7); g.fill();
+  g.fillStyle = '#ff9a62'; g.beginPath(); g.ellipse(X(0.35), Y(0.745), X(0.015), Y(0.05), -0.15, 0, 7); g.fill();
+  g.fillStyle = '#e8b08c'; g.beginPath(); g.arc(X(0.335), Y(0.665), X(0.024), 0, 7); g.fill();
+  g.fillStyle = '#25303f'; g.beginPath(); g.arc(X(0.33), Y(0.655), X(0.026), Math.PI, 0); g.fill();
+  return c;
+}
+
+addEventListener('resize', resize);
+still.addEventListener('change', resize);
+resize();
+<\/script>
+  </script>
+
   <script>
   /* <!--
   Anticipation: absent on purpose. A vignette is a grade on a still frame; nothing strikes.
@@ -218,6 +502,7 @@
       }
       const row = document.createElement('label');
       row.className = 'fx-knob';
+      row.dataset.knob = k.id;
       row.innerHTML = `<span>${k.label}</span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}">`;
       const input = row.querySelector('input'), out = row.querySelector('output');
       const show = () => { P[k.id] = +input.value; out.textContent = P[k.id] + k.unit; input.setAttribute('aria-valuetext', out.textContent); };
@@ -225,6 +510,17 @@
       show(); k.input = input; k.show = show;
       knobsEl.append(row);
     }
+    window.fxTakeVars = () => {
+      const { on, follow, nat, lin, map } = P;
+      const modes = [
+        on ? 'Vignette on' : 'Vignette off',
+        follow ? 'following the boat' : 'fixed centre',
+        nat ? 'with lens falloff' : 'without lens falloff',
+        lin ? 'linear light' : 'gamma-encoded light',
+        map ? 'falloff map shown' : 'falloff map hidden',
+      ].join(', ');
+      return { on, follow, nat, lin, map, modes };
+    };
     resetBtn.onclick = () => { for (const k of KNOBS) { k.input.value = k.value; k.show(); } changed('follow'); };
 
     // ---------------------------------------------------------------- scene
