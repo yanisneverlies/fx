@@ -124,6 +124,49 @@
     </section>
   </main>
 
+  <script type="text/plain" id="fx-take" data-file="motion-hierarchy.js" data-note="Open a player in three overlapping moves. Pass the panel, cover, title and controls.">
+/* Motion hierarchy · fx.yanisneverlies.com/motion-hierarchy · MIT
+   {{order}}. Each move takes {{duration}} ms at 1×. Playback {{speed}}×.
+   Cover, name and controls start at {{coverDelay}}, {{nameDelay}}, {{keysDelay}} ms
+   and travel {{coverTravel}}%, {{nameTravel}}%, {{keysTravel}}% of the panel width. */
+
+// Lay out the open state first. Call reveal(panel, cover, title, buttons)
+// after showing the panel. The returned function cancels the entrance.
+const active = new WeakMap();
+export function reveal(panel, cover, title, buttons) {
+  active.get(panel)?.();
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  if (still.matches) return () => {};
+  const width = panel.clientWidth;{{speedSetting}}
+  function move(el, delay, travel, artwork = false) {
+    // Sample the overshoot separately from the faster fade.
+    const frames = Array.from({ length: 61 }, (_, i) => {
+      const u = i / 60, r = (1 - u) ** 3 * (1 - 2.6 * u);
+      const transform = `translateX(${width * travel * r / 100}px)`;
+      return artwork
+        ? { transform: transform + ` scale(${1 - .16 * r})` }
+        : { transform, opacity: 1 - (1 - u) ** 5 };
+    });
+    return el.animate(frames, {
+      {{delayOption}}, duration: {{duration}}{{speedFactor}}, fill: 'backwards'
+    });
+  }
+  const moves = [
+    move(cover, {{coverDelay}}, {{coverTravel}}, true),
+    move(title, {{nameDelay}}, {{nameTravel}}),
+    move(buttons, {{keysDelay}}, {{keysTravel}})
+  ];
+  function cancel() { moves.forEach(m => m.cancel()); }
+  active.set(panel, cancel);
+  still.addEventListener('change', cancel);
+  Promise.allSettled(moves.map(m => m.finished)).then(() => {
+    still.removeEventListener('change', cancel);
+    if (active.get(panel) === cancel) active.delete(panel);
+  });
+  return cancel;
+}
+  </script>
+
   <script>
   /* <!--
     Anticipation: absent on purpose, the cover responds immediately.
@@ -172,6 +215,12 @@
     const knobsEl = document.getElementById('knobs');
     const showing = document.getElementById('showing');
     const modes = document.querySelectorAll('[data-mode]');
+    window.fxTakeVars = v => ({
+      speedSetting: +v.speed === 1 ? '' : `\n  const speed = ${v.speed};`,
+      delayOption: +v.speed === 1 ? 'delay' : 'delay: delay / speed',
+      speedFactor: +v.speed === 1 ? '' : ' / speed',
+      order: PRESETS[preset || [...modes].find(b => b.getAttribute('aria-pressed') === 'true')?.dataset.mode]?.label || 'Custom timing'
+    });
     const tips = document.querySelectorAll('.fx-try');
     let playing = !reduced.matches, preset = null;
     let t = playing ? 0 : 320, phase = 0;
