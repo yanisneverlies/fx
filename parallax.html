@@ -230,6 +230,163 @@ view()    progress = (scrollTop − (top − H)) / (H + h)
       </ol>
     </section>
   </main>
+  <script type="text/plain" id="fx-take" data-file="parallax.html" data-note="One file, SVG and JS. Scroll through a sunset drawn from scratch.">
+<!doctype html>
+<!-- Parallax · fx.yanisneverlies.com/parallax · MIT
+     Depth spread {{spread}}×, focal plane {{focal}}, {{layers}} layers, smoothing {{smooth}} ms.
+     Parallax enabled: {{enabled}}, shuffled speeds: {{random}}. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parallax</title>
+<style>
+body { margin: 0; height: 180dvh; background: #0a0b1d }
+main { position: sticky; top: 0; height: 100dvh; overflow: hidden }
+.px-move { position: absolute; left: 0; right: 0; will-change: transform; }
+.px-back { top: 0; }
+.px-ridge { position: absolute; left: 0; bottom: 100%; width: 100%; display: block; overflow: visible; }
+.px-star { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #fff; animation: px-twinkle var(--d) ease-in-out var(--dl) infinite alternate; }
+@keyframes px-twinkle { from { opacity: var(--o); } to { opacity: 0.08; } }
+.px-sun { position: absolute; border-radius: 50%; background: radial-gradient(circle, #fff4dc 0 34%, #ffd9a0 46%, rgba(255, 190, 130, 0.35) 52%, rgba(255, 160, 120, 0.12) 68%, transparent 100%); }
+.px-cloud { position: absolute; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 196, 196, 0.2), transparent); animation: px-drift var(--d) linear var(--dl) infinite alternate; }
+@keyframes px-drift { to { transform: translate3d(var(--dx), 0, 0); } }
+@media (prefers-reduced-motion: reduce) {
+  body { height: 100dvh }
+  .px-star, .px-cloud { animation: none }
+}
+</style>
+<main><div class="px-move px-back"></div><div id="layers"></div></main>
+<script>
+const P = { spread: {{spread}}, focal: {{focal}}, layers: {{layers}}, smooth: {{smooth}},
+            parallax: {{enabled}}, random: {{random}} };
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+const back = document.querySelector('.px-back'), layersEl = document.querySelector('#layers');
+let W, H, S, L, kBack, ys = 0, yv = 0, last, raf;
+// ---------------------------------------------------------------- helpers
+const seed0 = (Math.random() * 1e9) | 0;
+const shuffleSeed = {{seed}};
+const rng = (s) => () => ((s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9 | 0), ((s >>> 0) % 100000) / 100000);
+const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const css = (c) => `rgb(${c.map((v) => Math.round(v)).join(',')})`;
+const STOPS = [[0, hex('#c98d9f')], [0.45, hex('#6b4a74')], [0.8, hex('#2a1d36')], [1, hex('#1b1324')]];
+const FOG = hex('#efb2ad');
+const depthColour = (t) => { for (let i = 1; i < STOPS.length; i++) if (t <= STOPS[i][0]) return mix(STOPS[i - 1][1], STOPS[i][1], (t - STOPS[i - 1][0]) / (STOPS[i][0] - STOPS[i - 1][0])); return STOPS[STOPS.length - 1][1]; };
+function paintBack() {
+  back.innerHTML = '';
+  back.style.height = (H + S + 40) + 'px';
+  back.style.background = `linear-gradient(#0a0b1d 0, #1c1d44 ${H * 0.3}px, #55325f ${H * 0.48}px, #c0646c ${H * 0.6}px, #f1a56c ${H * 0.68}px, #f6c88a ${H * 0.74}px, #c98d9f ${H * 0.9}px, #c98d9f 100%)`;
+  const r = rng(seed0 ^ 99);
+  for (let i = 0; i < 70; i++) {
+    const s = document.createElement('i'); s.className = 'px-star';
+    const y = r() ** 1.6 * 0.5;
+    s.style.cssText = `left:${r() * 100}%;top:${y * H}px;--o:${(0.9 - y * 1.5) * (0.5 + r() * 0.5)};--d:${1.5 + r() * 3}s;--dl:${-r() * 4}s;transform:scale(${0.5 + r() * 0.8})`;
+    back.append(s);
+  }
+  for (let i = 0; i < 3; i++) {
+    const c = document.createElement('i'); c.className = 'px-cloud';
+    const w = W * (0.35 + r() * 0.3);
+    c.style.cssText = `left:${(r() * 0.8 - 0.2) * W}px;top:${H * (0.28 + i * 0.09)}px;width:${w}px;height:${H * 0.05}px;--dx:${W * (0.1 + r() * 0.12)}px;--d:${40 + r() * 30}s;--dl:${-r() * 40}s`;
+    back.append(c);
+  }
+  const sun = document.createElement('i'); sun.className = 'px-sun';
+  const sr = H * 0.2;
+  sun.style.cssText = `left:${W * 0.68 - sr}px;top:${H * 0.53 - sr}px;width:${sr * 2}px;height:${sr * 2}px`;
+  back.append(sun);
+}
+
+function ridgePath(r, w, R, t, treeH) {
+  // value noise in 1D, ridged for far mountains, rounder near
+  const oct = [[1.6, 1], [3.7, 0.5], [8.3, 0.24], [19, 0.1]].map(([f, a]) => ({ f: f * (1.4 - t * 0.6), a, ph: r() * 100, tab: Array.from({ length: 64 }, r) }));
+  const noise = (o, x) => { const p = x * o.f + o.ph, i = Math.floor(p), u = p - i, s = u * u * (3 - 2 * u); return o.tab[i & 63] + (o.tab[(i + 1) & 63] - o.tab[i & 63]) * s; };
+  const sharp = 1 - t;
+  const hAt = (x) => { let v = 0, n = 0; for (const o of oct) { let q = noise(o, x / w); q = sharp * (1 - Math.abs(2 * q - 1)) + (1 - sharp) * q; v += q * o.a; n += o.a; } return v / n; };
+  const step = 4; const pts = [];
+  for (let x = 0; x <= w + step; x += step) pts.push([x, R * (1 - Math.min(1, Math.max(0, (hAt(x) - 0.15) / 0.75)) * 0.92)]);
+  let d = `M0 ${R + 2}` + pts.map(([x, y]) => `L${x.toFixed(1)} ${y.toFixed(1)}`).join('') + `L${w + step} ${R + 2}Z`;
+  const rim = `M` + pts.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L');
+  if (treeH > 3) {
+    for (let x = r() * treeH; x < w; x += treeH * (0.25 + r() * 0.9)) {
+      if (r() < 0.25) { x += treeH * 2; continue; }
+      const y = pts[Math.min(pts.length - 1, Math.round(x / step))][1] + treeH * 0.15;
+      const th = treeH * (0.6 + r() * 0.6), tw = th * 0.2;
+      d += `M${(x - tw).toFixed(1)} ${y.toFixed(1)}L${x.toFixed(1)} ${(y - th).toFixed(1)}L${(x + tw).toFixed(1)} ${y.toFixed(1)}Z`;
+    }
+  }
+  return [d, rim];
+}
+
+function speeds() {
+  const N = P.layers, out = [];
+  for (let i = 0; i < N; i++) { const t = N > 1 ? i / (N - 1) : 1; out.push(P.focal / P.spread ** (1 - t)); }
+  let mv = out.slice();
+  if (P.random && P.spread > 1) {
+    const r = rng(shuffleSeed);
+    do { for (let i = N - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [mv[i], mv[j]] = [mv[j], mv[i]]; } } while (mv[N - 1] === out[N - 1]);
+  }
+  if (!P.parallax) mv = mv.map(() => 1);
+  return [out, mv];
+}
+
+function build() {
+  if (!H) return;
+  layersEl.innerHTML = ''; L = [];
+  const N = P.layers, [ks, mv] = speeds();
+  kBack = P.parallax ? 0 : 1;
+  for (let i = 0; i < N; i++) {
+    const t = N > 1 ? i / (N - 1) : 1;
+    const z = P.spread ** (1 - t);
+    const r = rng(seed0 + i * 7919);
+    const c = depthColour(t);
+    const y0 = H * 0.56 + H * 0.55 * ks[i];
+    const R = H * (0.06 + 0.12 * t ** 1.2);
+    const el = document.createElement('div');
+    el.className = 'px-move';
+    const hgt = Math.max(H - y0 + mv[i] * S, H * 0.5) + R + 60;
+    const fog = 0.06 + 0.34 * (1 - t);
+    el.style.cssText = `top:${y0}px;height:${hgt}px;z-index:${i + 1};background:linear-gradient(${css(c)} 0, ${css(mix(c, FOG, fog))} ${H * 0.14}px, ${css(mix(c, [8, 6, 12], 0.25))} ${H * 0.5}px)`;
+    const treeH = H * 0.13 / z ** 0.9;
+    const [d, rim] = ridgePath(r, W, R, t, t > 0.3 ? treeH : 0);
+    el.innerHTML = `<svg class="px-ridge" viewBox="0 0 ${W} ${R}" width="${W}" height="${R}" style="height:${R}px" aria-hidden="true"><path d="${d}" fill="${css(c)}"/><path d="${rim}" fill="none" stroke="#ffd2a8" stroke-opacity="${(0.45 * (1 - t)).toFixed(2)}" stroke-width="1"/></svg>`;
+    layersEl.append(el);
+    L.push({ el, k: mv[i] });
+  }
+}
+
+// Move each ridge by scroll distance times focal depth / ridge depth.
+function frame(now) {
+  raf = 0;
+  const s = still.matches ? S * 0.55 : Math.max(0, Math.min(S, scrollY));
+  const dt = Math.min(0.064, Math.max(0, now - last) / 1000);
+  last = now;
+  if (P.smooth && !still.matches) {
+    const w = 1000 / P.smooth, z = 0.6, n = Math.max(1, Math.round(dt * 240)), h = dt / n;
+    for (let i = 0; i < n; i++) { yv += (w * w * (s - ys) - 2 * z * w * yv) * h; ys += yv * h; }
+    if (Math.abs(s - ys) > 0.3 || Math.abs(yv) > 1) raf = requestAnimationFrame(frame);
+    else { ys = s; yv = 0; }
+  } else ys = s;
+  back.style.transform = `translateY(${-kBack * ys}px)`;
+  for (const {el, k} of L) el.style.transform = `translateY(${-k * ys}px)`;
+}
+
+function resize() {
+  cancelAnimationFrame(raf);
+  W = document.documentElement.clientWidth;
+  H = back.parentElement.clientHeight;
+  S = H * 0.8;
+  ys = scrollY;
+  yv = 0;
+  paintBack();
+  build();
+  frame(last = performance.now());
+}
+addEventListener('scroll', () => {
+  if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
+});
+addEventListener('resize', resize);
+still.addEventListener('change', resize);
+resize();
+<\/script>
+  </script>
 
   <!--
     1. Anticipation: absent on purpose. Scroll is the user's hand; a windup would fight it.
@@ -250,6 +407,8 @@ view()    progress = (scrollTop − (top − H)) / (H + h)
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
     // ---------------------------------------------------------------- knobs
+    window.fxTakeVars = () => ({ enabled: P.parallax, random: P.random, seed: shuffleSeed });
+
     const KNOBS = [
       { id: 'spread',   label: 'Depth spread',   min: 1,   max: 40,  step: 0.5, value: 10,  unit: '×' },
       { id: 'focal',    label: 'Focal plane z_f', min: 0.5, max: 6,   step: 0.1, value: 1.3, unit: '' },
@@ -282,6 +441,7 @@ view()    progress = (scrollTop − (top − H)) / (H + h)
       }
       const row = document.createElement('label');
       row.className = 'fx-knob';
+      row.dataset.knob = k.id;
       row.innerHTML = `<span>${k.label}</span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}">`;
       const input = row.querySelector('input'), out = row.querySelector('output');
       const show = () => { P[k.id] = +input.value; out.textContent = P[k.id] + k.unit; input.setAttribute('aria-valuetext', out.textContent); };

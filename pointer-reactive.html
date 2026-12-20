@@ -231,6 +231,123 @@
       </ol>
     </section>
   </main>
+  <script type="text/plain" id="fx-take" data-file="pointer-reactive.js" data-note="One module, no libraries. Give a row of cards a shared light and magnetic buttons.">
+/* Pointer reactive · fx.yanisneverlies.com/pointer-reactive · MIT
+   Radius {{radius}} px, pull {{strength}} px, stiffness {{stiffness}}, damping {{damping}},
+   light {{light}} px, intensity {{intensity}}%, border share {{border}}%. */
+
+// Use a positioned, borderless face inside a fixed wrapper for each card.
+// <article><div class="face" style="position:relative"><button><span style="display:block">Go</span></button></div></article>
+// const detach = illuminate(document.querySelector('.grid'));
+export function illuminate(grid) {
+  const P = { radius: {{radius}}, strength: {{strength}}, stiffness: {{stiffness}},
+              damping: {{damping}}, light: {{light}}, intensity: {{intensity}}, border: {{border}} };
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const state = () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 });
+  let px = 0, py = 0, inside = false, alpha = 0, last, raf = 0;
+
+  // Two clipped copies of the same light. Mask out the middle of the rim.
+  function spot(face, rim) {
+    const clip = document.createElement('span'), glow = document.createElement('span');
+    clip.style.cssText = 'position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none';
+    if (rim) clip.style.cssText += ';padding:1px;mask:linear-gradient(white 0 0) content-box,linear-gradient(white 0 0);mask-composite:exclude';
+    glow.style.cssText = `position:absolute;left:0;top:0;width:${2 * P.light}px;height:${2 * P.light}px;
+      opacity:0;background:radial-gradient(circle closest-side,#f7fcff,#afd3ffc2 29%,#92baff42 67%,#92baff00)`;
+    clip.append(glow);
+    face.append(clip);
+    return glow;
+  }
+  const cards = Array.from(grid.querySelectorAll('.face'), face => {
+    const dial = face.querySelector('button > span');
+    return { face, dial, card: state(), handle: state(), spots: [spot(face, true), spot(face, false)],
+             original: face.style.transform, button: dial?.style.transform };
+  });
+
+  // Pull peaks halfway to the edge. Soften the spring on the way home.
+  function move(s, amount, dt) {
+    const R = P.radius;
+    const dx = px - s.cx, dy = py - s.cy;
+    const w = inside ? Math.max(0, 1 - Math.hypot(dx, dy) / R) : 0;
+    const gain = 4 * P.strength * amount * w / R;
+    const x = gain * dx, y = gain * dy;
+    const z = amount === 1 ? Math.min(0.12, P.strength * 0.012) * w : 0;
+    if (still.matches) {
+      s.x = s.y = s.z = 0;
+      s.vx = s.vy = s.vz = 0;
+      return;
+    }
+    const k = w ? P.stiffness : P.stiffness * 0.5;
+    const c = w ? P.damping : P.damping * 0.6;
+    const steps = Math.ceil(dt * 240);
+    const h = dt / Math.max(1, steps);
+    for (let n = 0; n < steps; n++) {
+      s.vx += (k * (x - s.x) - c * s.vx) * h;
+      s.vy += (k * (y - s.y) - c * s.vy) * h;
+      s.vz += (k * (z - s.z) - c * s.vz) * h;
+      s.x += s.vx * h; s.y += s.vy * h; s.z += s.vz * h;
+    }
+    return Math.max(Math.abs(x - s.x), Math.abs(y - s.y), 100 * Math.abs(z - s.z),
+                    Math.abs(s.vx), Math.abs(s.vy), 100 * Math.abs(s.vz)) > 0.001;
+  }
+
+  function frame(now) {
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
+    last = now;
+    alpha = inside ? 1 : alpha * Math.exp(-10 * dt);
+    let moving = !inside && alpha > 0.001;
+    // Measure before painting. Subtract the previous shift to keep targets stable.
+    for (const { face, dial, card, handle } of cards) {
+      const r = face.getBoundingClientRect();
+      card.left = r.left - card.x;
+      card.top = r.top - card.y;
+      card.cx = card.left + r.width / 2;
+      card.cy = card.top + r.height / 2;
+      if (dial) {
+        const b = dial.parentElement.getBoundingClientRect();
+        handle.cx = b.left + b.width / 2 - card.x;
+        handle.cy = b.top + b.height / 2 - card.y;
+      }
+    }
+    for (const { face, dial, card, handle, spots } of cards) {
+      moving = move(card, 0.25, dt) || moving;
+      face.style.transform = `translate(${card.x}px,${card.y}px)`;
+      if (dial) {
+        moving = move(handle, 1, dt) || moving;
+        dial.style.transform = `translate(${handle.x - card.x}px,${handle.y - card.y}px) scale(${1 + handle.z})`;
+      }
+      const x = px - card.left - card.x - P.light, y = py - card.top - card.y - P.light;
+      spots.forEach(({style}, i) => {
+        style.transform = `translate(${x}px,${y}px)`;
+        style.opacity = alpha * P.intensity / 100 * (i ? 1 - P.border / 100 : P.border / 100);
+      });
+    }
+    raf = moving ? requestAnimationFrame(frame) : 0;
+  }
+
+  function wake() {
+    if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
+  }
+  function point(e) {
+    if (!e.isPrimary) return;
+    px = e.clientX; py = e.clientY; inside = true;
+    wake();
+  }
+  function leave() { inside = false; wake(); }
+  const events = { pointerenter: point, pointermove: point, pointerleave: leave, pointercancel: leave };
+  for (const [type, fn] of Object.entries(events)) grid.addEventListener(type, fn);
+  still.addEventListener('change', wake);
+  return () => {
+    cancelAnimationFrame(raf);
+    still.removeEventListener('change', wake);
+    for (const [type, fn] of Object.entries(events)) grid.removeEventListener(type, fn);
+    for (const { face, dial, spots, original, button } of cards) {
+      for (const glow of spots) glow.parentElement.remove();
+      face.style.transform = original;
+      if (dial) dial.style.transform = button;
+    }
+  };
+}
+  </script>
 
   <script>
   /* <!--
@@ -271,6 +388,7 @@
       if (embed) continue;
       const row = document.createElement('label');
       row.className = 'fx-knob';
+      row.dataset.knob = k.id;
       row.innerHTML = `<span>${k.label}</span><output></output><input aria-label="${k.label}" type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}">`;
       const input = row.querySelector('input'), out = row.querySelector('output');
       const show = () => {

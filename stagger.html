@@ -157,6 +157,232 @@
       </ol>
     </section>
   </main>
+  <script type="text/plain" id="fx-take" data-file="stagger.html" data-note="One file, Canvas 2D. Tap or drag to send a wave through the dots.">
+<!doctype html>
+<!-- Stagger · fx.yanisneverlies.com/stagger · MIT
+     Step {{step}} ms, duration {{dur}} ms, lift {{amp}} gaps, falloff {{fall}},
+     curve {{curve}}, cap {{cap}} ms (enabled: {{capped}}), {{origin}} / {{metric}}, simultaneous: {{flat}}. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stagger</title>
+<style>body { margin: 0; background: #07090e } canvas { display: block; width: 100%; height: 100dvh; touch-action: none }</style>
+<canvas></canvas>
+<script>
+const canvas = document.querySelector('canvas'), ctx = canvas.getContext('2d');
+const P = { step: {{step}}, dur: {{dur}}, amp: {{amp}}, fall: {{fall}}, curve: {{curve}}, cap: {{cap}} };
+const origin = '{{origin}}', metric = '{{metric}}', capped = {{capped}}, flat = {{flat}};
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+let playing, raf, last, time = 0;
+
+// Give each dot its own start time, duration and peak height.
+const COLS = 53, ROWS = 39, N = COLS * ROWS;
+const CX = (COLS - 1) / 2, CY = (ROWS - 1) / 2;
+const initial = CY * COLS + CX - 3;
+let clicked = initial;
+const dots = Array.from({ length: N }, (_, i) => {
+  const x = i % COLS - CX, y = Math.floor(i / COLS) - CY;
+  const edge = Math.min(CX - Math.abs(x), CY - Math.abs(y));
+  return { x, y, edge: Math.min(1, (edge + 1) / 4), phase: Math.random() * Math.PI * 2 };
+});
+
+function distances(at) {
+  const d = new Float64Array(N);
+  if (origin === 'random') {
+    for (let i = 0; i < N; i++) {
+      const j = Math.floor(Math.random() * (i + 1));
+      d[i] = d[j];
+      d[j] = i * (COLS - 1) / (N - 1);
+    }
+  } else {
+    for (let i = 0; i < N; i++) {
+      const x = dots[i].x - dots[at].x, y = dots[i].y - dots[at].y;
+      d[i] = metric === 'index' ? Math.abs(i - at) :
+        metric === 'grid' ? Math.abs(x) + Math.abs(y) : Math.hypot(x, y);
+    }
+  }
+  return d;
+}
+
+function plan(d) {
+  const max = Math.max(...d), longest = 1.25 * P.dur;
+  const raw = flat ? 0 : P.step * max;
+  const wait = capped ? Math.min(raw, Math.max(0, P.cap - longest)) : raw;
+  const duration = capped ? Math.min(P.dur, P.cap / 1.25) : P.dur;
+  const delay = new Float64Array(N), dur = new Float64Array(N), lift = new Float64Array(N);
+  for (let i = 0; i < N; i++) {
+    const u = d[i] / max;
+    delay[i] = wait * Math.pow(u, P.curve);
+    dur[i] = duration * (1 + 0.25 * u);
+    lift[i] = P.amp * (1 - P.fall * u);
+  }
+  return { d, delay, dur, lift, duration, wait, total: wait + 1.25 * duration };
+}
+
+const smooth = t => t * t * (3 - 2 * t);
+function pulse(t) {
+  if (t <= 0 || t >= 1) return 0;
+  if (t < 0.09) return -0.14 * smooth(t / 0.09);
+  if (t < 0.24) return -0.14 + 1.14 * smooth((t - 0.09) / 0.15);
+  if (t < 0.59) return 1 - 1.23 * smooth((t - 0.24) / 0.35);
+  if (t < 0.78) return -0.23 + 0.48 * smooth((t - 0.59) / 0.19);
+  return 0.25 * smooth((1 - t) / 0.22);
+}
+
+let waves = [], next = 0;
+function launch(gain = 1) {
+  const at = origin === 'center' ? (N - 1) / 2 : origin === 'first' ? 0 : origin === 'last' ? N - 1 : clicked;
+  const w = plan(distances(at));
+  // Hold a crest still when motion is reduced.
+  w.start = playing ? time : time - w.wait * 0.425 - w.duration * 0.265;
+  w.at = at;
+  w.gain = gain;
+  w.fade = Infinity;
+  if (!playing || !w.wait || origin === 'random' || metric === 'index') waves.length = 0;
+  if (waves.length >= 4) waves.at(-4).fade = time;
+  waves.push(w);
+  const ripple = w.wait && metric !== 'index' && origin === 'click';
+  next = w.start + (ripple ? Math.max(w.duration, 0.67 * w.wait + 0.12 * w.duration) : w.total + 320);
+}
+
+// Paint each glow once and reuse it across the grid.
+function light(size, stops) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d'), r = size / 2;
+  const grad = g.createRadialGradient(r, r, 0, r, r, r);
+  for (const [offset, colour] of stops) grad.addColorStop(offset, colour);
+  g.fillStyle = grad;
+  g.fillRect(0, 0, size, size);
+  return c;
+}
+const tip = light(32, [[0, '#ffffff'], [0.48, '#eefaff'], [0.73, '#addfff'], [1, '#81bcff00']]);
+const bloom = light(96, [[0, '#acdfff'], [0.1, '#7bcdff9e'], [0.28, '#429fff42'],
+  [0.58, '#317bfb10'], [1, '#3066ee00']]);
+let W = 0, H = 0, pitch = 0, midY = 0;
+let cursor = null;
+function draw() {
+  if (!pitch) return;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#07090e';
+  ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'lighter';
+  const t = time * 0.001;
+  for (const w of waves) {
+    w.strength = w.gain * (1 - smooth(Math.max(0, Math.min(1, (time - w.fade) / 180))));
+  }
+  for (let i = 0; i < N; i++) {
+    const dot = dots[i];
+    let z = 0;
+    for (const w of waves) {
+      const age = time - w.start - w.delay[i];
+      if (age > 0 && age < w.dur[i]) z += w.strength * w.lift[i] * pulse(age / w.dur[i]);
+    }
+
+    // Tilt the surface about x. Positive height moves up and towards the eye.
+    const s = pitch / (1 - (dot.y * 0.8 + z * 0.6) / 130);
+    const x = W / 2 + dot.x * s, y = midY + (dot.y * 0.6 - z * 0.8) * s;
+    const drift = Math.sin(dot.x * 0.18 + t) * Math.cos(dot.y * 0.23 - t * 0.7);
+    const base = 0.27 + 0.05 * drift + 0.035 * Math.sin(t * 1.7 + dot.phase);
+    const near = cursor ? Math.max(0, 1 - ((x - cursor.x) ** 2 + (y - cursor.y) ** 2) / (16 * s * s)) : 0;
+    const shine = Math.min(1.25, Math.max(0, z * 0.32 * (1 + 0.19 * drift)) + 0.42 * near * near);
+    const size = Math.max(1.65, s * 0.27) + s * 0.16 * shine;
+    if (shine > 0.03) {
+      const r = s * (2.55 + shine);
+      ctx.globalAlpha = 0.145 * shine * shine * dot.edge;
+      ctx.drawImage(bloom, x - r, y - r, 2 * r, 2 * r);
+    }
+    ctx.globalAlpha = dot.edge * Math.min(1, Math.max(0.05, base + Math.min(0, z) * 0.32 + shine));
+    ctx.drawImage(tip, x - size / 2, y - size / 2, size, size);
+  }
+  for (const w of waves) {
+    const a = (time - w.start) / Math.min(230, w.duration);
+    if (a >= 1 || origin === 'random' || !w.wait) continue;
+    const dot = dots[w.at], s = pitch / (1 - dot.y * 0.8 / 130);
+    const r = s * (2 + 5 * a);
+    ctx.globalAlpha = Math.min(1, P.amp * 0.38) * w.strength * (1 - a) ** 2;
+    ctx.drawImage(bloom, W / 2 + dot.x * s - r, midY + dot.y * 0.6 * s - r, 2 * r, 2 * r);
+  }
+}
+
+function resize() {
+  const rect = canvas.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+  W = rect.width; H = rect.height;
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  pitch = Math.min(W / 60.5, H / 36.5);
+  midY = H * 0.48;
+  draw();
+}
+
+// --------------------------------------------------------------- input
+function point(e) {
+  const rect = canvas.getBoundingClientRect();
+  cursor = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  // Invert the projection on the resting plane so a moving crest doesn't steal a tap.
+  const dy = (cursor.y - midY) / pitch;
+  const y = Math.max(-CY, Math.min(CY, Math.round(dy / (0.6 + dy * 0.8 / 130))));
+  const x = Math.round((cursor.x - W / 2) / pitch * (1 - y * 0.8 / 130));
+  return (y + CY) * COLS + Math.max(0, Math.min(COLS - 1, x + CX));
+}
+let drag = null, lastTouch = -Infinity;
+function tap(at, gain) {
+  clicked = at;
+  lastTouch = time;
+  launch(gain);
+  draw();
+}
+canvas.addEventListener('pointerdown', e => {
+  if (!e.isPrimary || e.button !== 0) return;
+  canvas.setPointerCapture(e.pointerId);
+  drag = e.pointerId;
+  tap(point(e), 1);
+});
+canvas.addEventListener('pointermove', e => {
+  if (!e.isPrimary) return;
+  const at = point(e);
+  if (drag !== e.pointerId || origin !== 'click' || at === clicked) return;
+  const dist = Math.hypot(dots[at].x - dots[clicked].x, dots[at].y - dots[clicked].y);
+  if (playing && (time - lastTouch >= 210 && dist >= 3)) tap(at, 0.55);
+});
+function release(e) {
+  if (!e.isPrimary) return;
+  drag = null;
+  if (e.pointerType !== 'mouse') cursor = null;
+}
+canvas.addEventListener('pointerup', release);
+canvas.addEventListener('pointercancel', release);
+canvas.addEventListener('lostpointercapture', release);
+canvas.addEventListener('pointerleave', () => { cursor = null; });
+function frame(now) {
+  time += Math.min(64, Math.max(0, now - last));
+  last = now;
+  waves = waves.filter(w => time < w.start + w.total && time < w.fade + 180);
+  if (time >= next && drag === null) {
+    if (origin === 'click' && !flat && metric !== 'index') {
+      const side = dots[clicked].x < 0 ? 1 : -1;
+      clicked = (CY + Math.round(Math.random() * 10 - 5)) * COLS + CX + side * Math.round(3 + Math.random() * 9);
+    }
+    launch();
+  }
+  draw();
+  raf = requestAnimationFrame(frame);
+}
+
+function restart() {
+  cancelAnimationFrame(raf);
+  playing = !reduced.matches;
+  waves.length = 0;
+  launch();
+  resize();
+  last = performance.now();
+  if (playing) raf = requestAnimationFrame(frame);
+}
+addEventListener('resize', resize);
+reduced.addEventListener('change', restart);
+restart();
+<\/script>
+  </script>
 
   <!--
     1. Anticipation: present. A shallow dip precedes the lift.
@@ -181,6 +407,8 @@
     const embed = document.documentElement.classList.contains('fx-embed');
     let playing = !reduced.matches, raf = 0, last = 0, time = 0;
     let origin = 'click', metric = 'euclid', flat = false, capped = false;
+
+    window.fxTakeVars = () => ({ origin, metric, capped, flat });
 
     const KNOBS = [
       { id: 'step', sym: 'Δ', label: 'Step delay', min: 0, max: 200, step: 1, value: 44, unit: ' ms',
