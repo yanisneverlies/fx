@@ -130,6 +130,313 @@
       </ol>
     </section>
   </main>
+  <script type="text/plain" id="fx-take" data-file="black-holes.html" data-note="One file, WebGL2, no libraries. Drag to turn the star field around the shadow.">
+<!doctype html>
+<!-- Black holes · fx.yanisneverlies.com/black-holes · MIT
+     Mass {{mass}} M☉, camera {{distance}} km from the centre, ring boost {{gain}}×, orbit {{period}} s.
+     {{rays}}. Horizon guide {{guide}}. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Black holes</title>
+<style>html, body { margin: 0; height: 100%; background: #05060b; } canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }</style>
+<canvas></canvas>
+<script>
+const canvas = document.querySelector('canvas');
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+const playing = {{playing}};
+const P = {
+  mass: {{mass}},
+  distance: {{distance}},
+  gain: {{gain}},
+  period: {{period}},
+};
+const bend = {{bend}}, horizon = {{horizon}};
+const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false });
+// Bake the star field once. Cache the ray angles until the canvas changes size.
+const VS = `#version 300 es
+void main() {
+  vec2 p = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.);
+  gl_Position = vec4(p, 0., 1.);
+}`;
+
+// A seamless panorama. All noise lives on the sky, never on the glass.
+const SKY = `#version 300 es
+precision highp float;
+precision highp int;
+uniform vec2 res;
+out vec4 colour;
+const float TAU = 6.28318530718;
+vec3 hash(vec2 p) {
+  uvec3 q = uvec3(p.x, p.y, p.x) * uvec3(1597334677u, 3812015801u, 2798796415u);
+  q = (q ^ q.yzx) * 2246822519u;
+  q = (q ^ q.zxy ^ (q >> 16)) * 3266489917u;
+  return vec3(q ^ (q >> 15)) / 4294967296.;
+}
+float noise(vec2 p, float period) {
+  vec2 a = floor(p), f = fract(p);
+  a.x = mod(a.x,period);
+  vec2 b = vec2(mod(a.x+1., period), a.y+1.);
+  f = f*f*(3.-2.*f);
+  return mix(mix(hash(a).z, hash(vec2(b.x,a.y)).z, f.x),
+             mix(hash(vec2(a.x,b.y)).z, hash(b).z, f.x), f.y);
+}
+float cloud(vec2 uv, float n) {
+  float v = 0., w = .51;
+  for (int i=0; i<6; i++) {
+    v += w * noise(uv*n, n);
+    n *= 2.;
+    w *= .52;
+  }
+  return v;
+}
+float stars(vec2 uv, float n, float size) {
+  vec2 p = uv*n;
+  vec3 a = hash(floor(p)+n);
+  vec2 delta = fract(p)-.25-.5*a.xy;
+  vec2 f = delta/size;
+  float d = dot(f,f);
+  return pow(a.z, 9.)*(exp(-d)+.095*exp(-.1*d))*(1.-smoothstep(.18,.25,length(delta)));
+}
+float bell(float d) { return exp(-d*d); }
+void main() {
+  vec2 uv = gl_FragCoord.xy/res;
+  uv.y *= .5;
+  float y = (uv.y-.25)*TAU;
+  float s = stars(uv, 96.,.055)*1.6 + stars(uv, 238.,.091)*.8 + stars(uv, 508.,.14)*.44;
+  s *= 1.-smoothstep(1.12,1.56,abs(y));
+  if (abs(y) > .8) { colour = vec4(0.,0.,0.,.7*s); return; }
+  float a = cloud(uv*vec2(1.,2.)+vec2(0.,3.), 12.);
+  float b = cloud(uv*vec2(1.,3.)+vec2(0.,1.), 37.);
+  float c = cloud(uv*vec2(1.,1.6)+vec2(0.,4.), 118.);
+  float v = y + .12*(a-.5) + .046*(b-.5) + .02*(c-.5);
+  float w = .65 + a*.72;
+  float mist = bell(v/(.195*w));
+  float ridge = bell(v/(.072*w));
+  float lane = bell((v+.016+.028*(b-.5))/.019);
+  float dust = (.36+.64*a)*pow(1.82*b, 1.8)*(.5+c);
+  vec3 light = vec3(.055,.115,.28)*mist*(.3+dust);
+  light += vec3(.38,.64,1.04)*ridge*dust;
+  light += vec3(1.25,.78,.48)*bell((v-.021)/.036)*dust*a;
+  light *= 1.-.82*lane;
+  colour = vec4(1.-exp(-light), s*(.7+mist*.6));
+}`;
+
+// Lengths in Schwarzschild radii. Solve u'' = 1.5 u² - u in the plane of the ray.
+const TRACE = `#version 300 es
+precision highp float;
+uniform vec2 res;
+uniform float invD;
+out vec4 colour;
+vec2 slope(vec2 q) { return vec2(q.y, q.x*(1.5*q.x-1.)); }
+void main() {
+  vec2 p = (gl_FragCoord.xy-.5*res)/res.y;
+  float t = length(p)/.65;
+  float b = t*inversesqrt((1.+t*t)*(1.-invD))/invD;
+  if (b <= 2.598076211) { colour = vec4(0.); return; }
+  vec2 q = vec2(invD, sqrt(1./(b*b)-invD*invD*(1.-invD)));
+  const float h = .125;
+  float phi = 0.;
+  for (int i=0; i<96; i++) {
+    vec2 k1 = slope(q);
+    vec2 k2 = slope(q+.5*h*k1);
+    vec2 k3 = slope(q+.5*h*k2);
+    vec2 k4 = slope(q+h*k3);
+    vec2 next = q+(h/6.)*(k1+2.*(k2+k3)+k4);
+    if (next.x <= 0.) {
+      phi += h*q.x/(q.x-next.x);
+      break;
+    }
+    q = next;
+    phi += h;
+  }
+  // Store the sweep in three normalised bytes. No float framebuffer extension.
+  vec3 digits = fract(phi/16.*vec3(1.,255.,65025.));
+  colour = vec4(digits-vec3(digits.yz/255.,0.), 1.);
+}`;
+
+const VIEW = `#version 300 es
+precision highp float;
+uniform highp sampler2D paths, sky;
+uniform vec2 res, orbit;
+uniform float invD, gain;
+uniform bool bend, horizon;
+out vec4 colour;
+const float TAU = 6.28318530718;
+vec2 coords(vec3 d) {
+  return vec2(atan(d.z,d.x)/TAU+.5, asin(clamp(d.y,-1.,1.))/3.14159265+.5);
+}
+float bell(float x) { return exp(-x*x); }
+void main() {
+  vec2 p = gl_FragCoord.xy-.5*res;
+  float r = length(p);
+  vec2 axis = p/max(r,.0001);
+  float f = .65*res.y;
+  float s = 2.598076211*invD*sqrt(1.-invD);
+  float radius = f*s*inversesqrt(1.-s*s);
+  float scale = f*invD;
+  float edge = r-(bend ? radius : scale);
+  if (edge < -1.) {
+    float guide = horizon ? bell((r-scale)/max(.7,res.y*.0014)) : 0.;
+    colour = vec4(vec3(.47,.79,1.)*guide,1.);
+    return;
+  }
+  float a = orbit.x, e = orbit.y;
+  vec3 outwards = vec3(cos(e)*cos(a), sin(e), cos(e)*sin(a));
+  vec3 right = vec3(-sin(a),0.,cos(a));
+  vec3 up = cross(right,outwards);
+  vec2 k = mat2(.921061,-.389418,.389418,.921061)*axis;
+  vec3 side = right*k.x + up*k.y;
+  float phi = 3.14159265-atan(r/f);
+  if (bend) {
+    vec3 code = texelFetch(paths,ivec2(gl_FragCoord.xy),0).rgb;
+    phi = dot(code,vec3(16.,16./255.,16./65025.));
+  }
+  vec3 d = cos(phi)*outwards+sin(phi)*side;
+  vec2 uv = coords(d);
+  float footprint = max(length(dFdx(d)),length(dFdy(d)));
+  float lod = log2(max(1.,footprint*float(textureSize(sky,0).x)/TAU));
+  vec4 field = textureLod(sky,uv,lod);
+  vec3 light = vec3(.012,.018,.038) + field.rgb + field.a*vec3(1.,1.07,1.2);
+  if (bend) {
+    // The last images fall below a pixel. Give them a fine, sky-lit core and bloom.
+    float dist = max(0.,edge)/radius;
+    float source = textureLod(sky,coords(.6*outwards+.8*side),5.).b
+                 + textureLod(sky,coords(.8*outwards-.6*side),5.).b;
+    float intensity = gain*(.62+2.1*source);
+    light = mix(vec3(.025,.045,.09),light,smoothstep(.5,4.,edge));
+    light += intensity*vec3(.27,.53,1.)*(.59*exp(-dist*39.)+.2*exp(-dist*8.));
+    light += intensity*vec3(1.,.98,.92)*bell((edge-.38)/max(.82,res.y*.00175));
+  }
+  colour = vec4(light*smoothstep(-.65,.65,edge),1.);
+}`;
+
+function program(source, names) {
+  const handle = gl.createProgram();
+  for (const [type, text] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, source]]) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, text);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+    gl.attachShader(handle, shader);
+    gl.deleteShader(shader);
+  }
+  gl.linkProgram(handle);
+  if (!gl.getProgramParameter(handle, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(handle));
+  const pass = { handle };
+  for (const name of ['res', ...names]) pass[name] = gl.getUniformLocation(handle, name);
+  return pass;
+}
+function target(unit, mip) {
+  const texture = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE0 + unit);
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return { unit, texture, buffer: gl.createFramebuffer() };
+}
+function begin(pass, w, h, dest) {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, dest ? dest.buffer : null);
+  if (dest && (dest.w !== w || dest.h !== h)) {
+    dest.w = w; dest.h = h;
+    gl.activeTexture(gl.TEXTURE0 + dest.unit);
+    gl.bindTexture(gl.TEXTURE_2D, dest.texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, dest.texture, 0);
+  }
+  gl.useProgram(pass.handle);
+  gl.viewport(0, 0, w, h);
+  gl.uniform2f(pass.res, w, h);
+}
+const paint = () => gl.drawArrays(gl.TRIANGLES, 0, 3);
+const sky = program(SKY, []);
+const trace = program(TRACE, ['invD']);
+const view = program(VIEW, ['paths', 'sky', 'orbit', 'invD', 'gain', 'bend', 'horizon']);
+// Dithering the high byte would deflect a ray by several degrees.
+gl.disable(gl.DITHER);
+const panorama = target(0, true);
+begin(sky, 2048, 1024, panorama);
+paint();
+gl.generateMipmap(gl.TEXTURE_2D);
+const paths = target(1, false);
+const solarRadius = 2 * 132712e6 / 299792.458 ** 2;
+const tau = 2 * Math.PI;
+let phase = 0, yaw = 0, pitch = 0, recovery = 0;
+let cached = 0, DPR = 1, W = 0, H = 0;
+function draw() {
+  if (!W || !H) return;
+  const invD = solarRadius * P.mass / P.distance;
+  if (cached !== invD) {
+    begin(trace, W, H, paths);
+    gl.uniform1f(trace.invD, invD);
+    paint();
+    cached = invD;
+  }
+  const a = .7 + yaw + tau * phase;
+  const e = .16 + .075 * Math.cos(a) + pitch;
+  begin(view, W, H);
+  gl.uniform1i(view.sky, panorama.unit);
+  gl.uniform1i(view.paths, paths.unit);
+  gl.uniform2f(view.orbit, a, e);
+  gl.uniform1f(view.invD, invD);
+  gl.uniform1f(view.gain, P.gain);
+  gl.uniform1i(view.bend, bend);
+  gl.uniform1i(view.horizon, horizon);
+  paint();
+}
+const density = () => Math.min(2, window.devicePixelRatio || 1);
+function resize() {
+  const rect = canvas.getBoundingClientRect();
+  DPR = density();
+  W = Math.round(rect.width * DPR);
+  H = Math.round(rect.height * DPR);
+  if (!W || !H) return;
+  canvas.width = W; canvas.height = H;
+  cached = 0;
+  draw();
+}
+
+let drag = null;
+function steer(dx, dy) {
+  yaw += dx;
+  pitch = Math.max(-1.3, Math.min(1.1, pitch + dy));
+  recovery = 1;
+  draw();
+}
+canvas.addEventListener('pointerdown', e => {
+  if (!e.isPrimary || e.button !== 0) return;
+  canvas.setPointerCapture(e.pointerId);
+  canvas.style.cursor = 'grabbing';
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+});
+canvas.addEventListener('pointermove', e => {
+  if (!H || drag?.id !== e.pointerId) return;
+  const scale = 2.4 * DPR / H;
+  steer((e.clientX - drag.x)*scale, (drag.y - e.clientY)*scale);
+  drag.x = e.clientX; drag.y = e.clientY;
+});
+canvas.addEventListener('lostpointercapture', () => {
+  drag = null;
+  recovery = 1;
+  canvas.style.cursor = 'grab';
+});
+
+let last = performance.now();
+function frame(now) {
+  if (still.matches) return;
+  const dt = Math.max(0, Math.min(.05, (now - last) / 1000));
+  last = now;
+  if (!drag) {
+    recovery *= Math.exp(-3 * dt);
+    phase = (phase + dt * (1 - recovery) / P.period) % 1;
+  }
+  draw();
+  requestAnimationFrame(frame);
+}
+addEventListener('resize', resize);
+resize();
+if (playing && !still.matches) requestAnimationFrame(frame);
+<\/script>
+  </script>
 
   <script>
   /* <!--
@@ -333,6 +640,10 @@
     const buttons = document.querySelectorAll('.fx-try');
     const P = {};
     let playing = !reduced.matches, bend = true, horizon = false, preset = null;
+    window.fxTakeVars = () => ({
+      playing, bend, horizon, rays: bend ? 'Light bends around the hole' : 'Light travels straight',
+      guide: horizon ? 'visible' : 'hidden',
+    });
     for (const k of KNOBS) {
       const row = document.createElement('label');
       row.className = 'fx-knob';
