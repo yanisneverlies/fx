@@ -148,6 +148,381 @@ count.formatToParts(20013)  // integer, group, integer</pre></div>
     </section>
   </main>
 
+  <script type="text/plain" id="fx-take" data-file="text-motion.html" data-note="One canvas, five ways to reveal type. Open it as is to cycle through them.">
+<!doctype html>
+<!-- Text motion · fx.yanisneverlies.com/text-motion · MIT
+     Duration {{duration}} ms, stagger {{stagger}} ms, travel {{travel}}%, depth {{depth}}%, blur {{blur}}%.
+     Hold {{hold}} ms, scramble {{swap}} ms, exposure {{shutter}} ms. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Text motion</title>
+<style>
+  body { margin: 0; background: #06080e; min-height: 100svh; display: grid; place-items: center; }
+  canvas { width: min(100vw, 160vh, 1100px); aspect-ratio: 2; height: auto; }
+</style>
+<canvas id="cv" role="img" aria-label="On air"></canvas>
+<script>
+const P = {
+  duration: {{duration}}, stagger: {{stagger}}, travel: {{travel}}, depth: {{depth}},
+  blur: {{blur}}, hold: {{hold}}, swap: {{swap}}, shutter: {{shutter}}
+};
+const modes = ['glyph', 'word', 'wipe', 'roll', 'mix'];
+let mode = modes[0], time = 0, seed = 0;
+const clamp = x => Math.max(0, Math.min(1, x));
+const smooth = u => u*u*(3-2*u);
+const span = () => P.duration + (mode === 'wipe' ? 0 : mode === 'word' ? 1 : 4) * P.stagger;
+const progress = i => clamp((time - i * P.stagger) / P.duration);
+const count = new Intl.NumberFormat('en-GB');
+const from = 19986, to = 20013;
+const line = 'On air';
+const columns = value => count.formatToParts(value).flatMap(part =>
+  part.type === 'integer' ? Array.from(part.value, Number) : [part.value]);
+const start = columns(from), end = columns(to);
+
+// Canvas 2D keeps the shaped line intact and can project five small drums with image strips.
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d', { alpha: false });
+const buffer = () => document.createElement('canvas').getContext('2d');
+const type = buffer(), film = buffer(), ink = buffer(), small = buffer(), bloom = buffer();
+let W = 0, H = 0, DPR = 1, em = 0, bounds = [], centre = 0;
+const previous = buffer();
+let outgoing = false, settledDrums = false;
+let light = 0.31, lightY = 0.48, age = 0;
+const sprites = new Map();
+const scaleBuffer = (g, w, h) => {
+  g.canvas.width = Math.max(1, Math.ceil(w));
+  g.canvas.height = Math.max(1, Math.ceil(h));
+};
+function stops(g, colours) {
+  for (const [p, c] of colours) g.addColorStop(p, c);
+  return g;
+}
+function font(g, size, tight) {
+  g.font = '500 ' + size + 'px Inter, sans-serif';
+  g.fontKerning = 'normal';
+  g.letterSpacing = (tight ? -0.055 * size : 0) + 'px';
+}
+// Cache only coverage. All five modes get the same light after shaping and projection.
+function print(g, text, size, tight) {
+  font(g, size, tight);
+  const m = g.measureText(text);
+  const x = Math.round((g.canvas.width + m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2);
+  const y = Math.round((g.canvas.height + size * 0.72) / 2);
+  g.fillStyle = '#fff';
+  g.fillText(text, x, y);
+  return x;
+}
+function layout() {
+  font(type, 200, true);
+  const m = type.measureText(line);
+  em = Math.floor(Math.min(H * 0.57, W * 0.86 * 200 / (m.actualBoundingBoxRight + m.actualBoundingBoxLeft)));
+  scaleBuffer(type, W, em * 0.94);
+  const x = print(type, line, em, true);
+  // Cuts halfway across the clear ink gaps. This fixed phrase has no overlapping pairs.
+  bounds = [0];
+  for (const i of [1, 3, 4, 5]) {
+    const left = type.measureText(line.slice(0,i).trimEnd()).actualBoundingBoxRight;
+    const suffix = type.measureText(line.slice(i));
+    const right = type.measureText(line).width - suffix.width - suffix.actualBoundingBoxLeft;
+    bounds.push(Math.round(x + (left+right)/2));
+  }
+  bounds.push(W);
+  centre = Math.round((H-type.canvas.height)/2);
+  sprites.clear();
+  settledDrums = false;
+}
+function sprite(char, size) {
+  const key = char + size;
+  if (!sprites.has(key)) {
+    const g = buffer();
+    scaleBuffer(g, size * 0.93, size * 1.16);
+    print(g, char, size, false);
+    const m = g.measureText(char);
+    sprites.set(key, { canvas: g.canvas, width: m.actualBoundingBoxLeft + m.actualBoundingBoxRight });
+  }
+  return sprites.get(key);
+}
+// Invert x for cubic-bezier(.23,1,.32,1). Its remaining y is (1-u)^3.
+function remaining(p) {
+  if (p <= 0 || p >= 1) return 1 - clamp(p);
+  let lo = 0, hi = 1;
+  for (let j = 0; j < 15; j++) {
+    const u = (lo + hi)/2;
+    if (u*(0.69 + u*(-0.42 + 0.73*u)) < p) lo = u;
+    else hi = u;
+  }
+  return (1 - (lo+hi)/2) ** 3;
+}
+
+function softCopy(g, src, sx, sw, x, y, w, h, blur) {
+  if (blur < 0.38) {
+    g.drawImage(src, sx, 0, sw, src.height, x, y, w, h);
+  } else if ('filter' in g) {
+    g.filter = 'blur(' + blur.toFixed(1) + 'px)';
+    g.drawImage(src, sx, 0, sw, src.height, x, y, w, h);
+    g.filter = 'none';
+  } else {
+    // On canvases without filters, spread the same light over a small disc.
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    g.globalAlpha /= 17;
+    for (let j = 0; j < 17; j++) {
+      const r = blur * Math.sqrt(j/5);
+      g.drawImage(src, sx, 0, sw, src.height, x+r*Math.cos(2.4*j), y+r*Math.sin(2.4*j), w, h);
+    }
+    g.restore();
+  }
+}
+function wipeEdge(u) {
+  return 1.18 * (0.65*u + 0.35*smooth(u)) - 0.12;
+}
+function letters() {
+  const wipe = mode === 'wipe', words = mode === 'word';
+  const edges = words ? [0, 2, 5] : [0,1,2,3,4,5];
+  const height = type.canvas.height;
+  if (wipe || time >= span()) {
+    ink.drawImage(type.canvas, 0, centre);
+  } else {
+    for (let i = 0; i < edges.length-1; i++) {
+      const u = progress(i);
+      if (u <= 0) continue;
+      const q = remaining(u*u), s = 1 - q*P.depth/100;
+      let src = type.canvas, sx = bounds[edges[i]], sw = bounds[edges[i+1]]-sx;
+      const middle = (Math.max(sx, 0.07*W) + Math.min(sx+sw, 0.93*W))/2;
+      let w = sw*s, h = height*s;
+      if (mode === 'mix' && u < 0.65) {
+        const tick = Math.floor(u*P.duration/P.swap);
+        const pool = ['CQ08G','X72K9','6S3R5','Il1!','ftzs'][i];
+        const offset = Math.floor(10000 * Math.abs(Math.sin(seed * 17 + i * 43)));
+        const guess = sprite(pool[(offset+tick) % pool.length], em);
+        src = guess.canvas;
+        sx = 0; sw = src.width;
+        h = src.height*s;
+        const room = Math.min(middle-bounds[i], bounds[i+1]-middle);
+        w = sw*s*Math.min(1, 1.77*room/guess.width);
+      }
+      const x = src === type.canvas ? sx + (middle-sx)*(1-s) : middle-w/2;
+      const y = centre + (height-h)/2 + q*em*P.travel/100;
+      ink.globalAlpha = smooth(clamp(u / 0.32));
+      softCopy(ink, src, sx, sw, x, y, w, h, q*em*P.blur/100);
+    }
+    ink.globalAlpha = 1;
+  }
+  if (wipe && time < P.duration) {
+    const edge = W * wipeEdge(progress(0));
+    const mask = ink.createLinearGradient(edge, H*0.5, edge+W*0.046, H*0.5+W*0.032);
+    mask.addColorStop(0, '#fff'); mask.addColorStop(1, '#fff0');
+    ink.globalCompositeOperation = 'destination-in';
+    ink.fillStyle = mask; ink.fillRect(0,0,W,H);
+    ink.globalCompositeOperation = 'source-over';
+  }
+}
+
+const pitch = 2*Math.PI/10;
+const horizon = Math.acos(0.25);
+function project(step, radius) {
+  const angle = Math.max(-horizon, Math.min(horizon, step*pitch));
+  const scale = 3/(4-Math.cos(angle));
+  return { scale, y: Math.round(H/2 + radius*scale*Math.sin(angle)) };
+}
+// Wrap narrow strips around the visible arc. Round their shared edges just once.
+function drum(x, width, radius, a, size) {
+  const strips = 14;
+  for (let k = Math.floor(a)-2; k <= Math.floor(a)+3; k++) {
+    if (Math.abs(k-a) > horizon/pitch+0.5) continue;
+    const src = sprite(String((k+10)%10), size).canvas;
+    let top = project(k-a-0.5, radius);
+    for (let j = 0; j < strips; j++) {
+      const bottom = project(k-a-0.5+(j+1)/strips, radius);
+      const h = bottom.y-top.y;
+      if (h > 0) {
+        const w = width * 1.28 * (top.scale + bottom.scale)/2;
+        film.drawImage(src, 0, j*src.height/strips, src.width, src.height/strips,
+          x-w/2, top.y, w, h);
+      }
+      top = bottom;
+    }
+  }
+}
+function drums(out) {
+  const radius = Math.min(0.545*H, 0.345*W);
+  const step = pitch * radius;
+  const size = Math.round(step/1.16);
+  const width = Math.round(radius*0.47);
+  const gap = Math.round(width*0.38);
+  let left = Math.round((W-width*5-gap)/2), order = 4;
+  // During a hold, relight the finished mask without projecting all the strips again.
+  const reuse = settledDrums && time >= span();
+  if (!reuse) film.clearRect(0,0,W,H);
+  const top = project(-3,radius).y, bottom = H-top;
+  const shade = stops(ctx.createLinearGradient(0,top,0,bottom),
+    [[0,'#10172900'],[0.22,'#101729'],[0.48,'#27334c'],
+     [0.68,'#151c2d'],[1,'#10172900']]);
+  const rim = stops(ctx.createLinearGradient(0,top,0,bottom),
+    [[0,'#a1bcff00'],[0.5,'#a1bcff29'],[1,'#a1bcff00']]);
+  for (let i = 0; i < end.length; i++) {
+    if (typeof end[i] !== 'number') {
+      const src = sprite(end[i], size).canvas;
+      if (!reuse) ink.drawImage(src, left+(gap-src.width)/2, Math.round((H-src.height)/2));
+      left += gap;
+      continue;
+    }
+    const x = left + width/2;
+    ctx.globalAlpha = 0.71 * (1-out);
+    ctx.fillStyle = shade;
+    ctx.fillRect(left+2, top, width-4, bottom-top);
+    ctx.fillStyle = rim;
+    ctx.fillRect(left+2, top, 1, bottom-top);
+    ctx.fillRect(left+width-3, top, 1, bottom-top);
+    ctx.globalAlpha = 1;
+    if (reuse) { left += width; continue; }
+    const u = progress(order--);
+    const d = (end[i]-start[i]+10)%10;
+    const a = start[i]+d*smooth(u);
+    drum(x, width, radius, a, size);
+    const length = step * clamp(6*d*u*(1-u)*P.shutter/P.duration);
+    const samples = length < 0.7 ? 1 : Math.min(31, 2*Math.ceil(length/4)+1);
+    ink.globalCompositeOperation = 'lighter';
+    ink.globalAlpha = 1/samples;
+    for (let j = 0; j < samples; j++) {
+      const shift = samples === 1 ? 0 : length*(j/(samples-1)-0.5);
+      ink.drawImage(film.canvas, left, top, width, bottom-top, left, top+shift, width, bottom-top);
+    }
+    ink.globalAlpha = 1;
+    ink.globalCompositeOperation = 'source-over';
+    left += width;
+  }
+  if (reuse) {
+    ink.drawImage(film.canvas,0,0);
+    return;
+  }
+  const fade = stops(ink.createLinearGradient(0,top,0,bottom),
+    [[0,'#fff0'],[0.12,'#ffffff13'],[0.24,'#ffffff45'],[0.35,'#fff'],[0.65,'#fff'],
+     [0.76,'#ffffff45'],[0.88,'#ffffff13'],[1,'#fff0']]);
+  ink.globalCompositeOperation = 'destination-in';
+  ink.fillStyle = fade; ink.fillRect(0,0,W,H);
+  ink.globalCompositeOperation = 'source-over';
+  settledDrums = time >= span();
+  if (settledDrums) {
+    film.clearRect(0,0,W,H);
+    film.drawImage(ink.canvas,0,0);
+  }
+}
+// Follow the part coming into focus, then let the light wander during the hold.
+function lamp() {
+  const idle = 0.5 + 0.23*Math.sin(1.67*age) + 0.08*Math.sin(2.51*age);
+  const u = clamp(time/span());
+  const focus = (time - 0.43*P.duration) / Math.max(1, span()-0.54*P.duration);
+  let x = 0.16 + 0.73*clamp(focus);
+  if (mode === 'wipe') x = wipeEdge(u);
+  if (mode === 'roll') x = 0.87 - 0.74*u;
+  const drive = smooth(clamp((1-u)/0.18));
+  return { x: idle + (x-idle)*drive, y: 0.48 + 0.1*Math.sin(2.2*age) };
+}
+function illuminate(alpha) {
+  const x = light*W, y = lightY*H;
+  const rise = smooth(clamp(time/(0.38*P.duration)));
+  const cool = smooth(clamp((span()-time)/(0.55*P.duration)));
+  const peak = rise*cool;
+  // A single broad pool of light. Only the lit part of the silhouette scatters.
+  const w = small.canvas.width, h = small.canvas.height;
+  small.clearRect(0,0,w,h);
+  small.drawImage(ink.canvas,0,0,w,h);
+  small.globalCompositeOperation = 'source-in';
+  const sx = light*w, sy = lightY*h;
+  small.fillStyle = stops(small.createRadialGradient(sx,sy,0,sx,sy,w*0.365),
+    [[0,'#78aaff'],[0.4,'#78aaffcf'],[0.72,'#78aaff37'],[1,'#78aaff00']]);
+  small.fillRect(0,0,w,h);
+  small.globalCompositeOperation = 'source-over';
+  bloom.clearRect(0,0,w,h);
+  softCopy(bloom,small.canvas,0,w,0,0,w,h,w*0.055);
+  bloom.globalAlpha = 0.5;
+  softCopy(bloom,small.canvas,0,w,0,0,w,h,w*0.026);
+  bloom.globalAlpha = 1;
+  bloom.globalCompositeOperation = 'destination-in';
+  for (const edge of [bloom.createLinearGradient(0,0,w,0), bloom.createLinearGradient(0,0,0,h)]) {
+    bloom.fillStyle = stops(edge, [[0,'#fff0'],[0.03,'#fff0'],[0.14,'#fff'],[0.86,'#fff'],[0.97,'#fff0'],[1,'#fff0']]);
+    bloom.fillRect(0,0,w,h);
+  }
+  bloom.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = alpha * (0.39 + 0.56*peak);
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.drawImage(bloom.canvas,0,0,W,H);
+  ctx.globalCompositeOperation = 'source-over';
+
+  ink.globalCompositeOperation = 'source-in';
+  ink.fillStyle = stops(ink.createRadialGradient(x,y,0,x,y,W*(0.72+0.09*peak)),
+    [[0,'#ffffff'],[0.17,'#f6faff'],[0.42,'#d7e2f5'],[0.72,'#9aaace'],[1,'#68789c']]);
+  ink.fillRect(0,0,W,H);
+  ink.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(ink.canvas,0,0);
+  ctx.globalAlpha = 1;
+}
+function draw() {
+  if (!W || !H) return;
+  ctx.fillStyle = '#06080e'; ctx.fillRect(0,0,W,H);
+  // The previous title leaves as the next one arrives. Its backdrop matches the canvas.
+  if (outgoing) {
+    const exit = smooth(clamp(time/(0.4*P.duration)));
+    if (exit === 1) outgoing = false;
+    else {
+      ctx.globalAlpha = (1-exit)**(mode === 'roll' ? 2 : 1);
+      ctx.globalCompositeOperation = 'lighten';
+      softCopy(ctx,previous.canvas,0,W,0,-exit*H*0.14,W,H,exit*W*0.068);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+    }
+  }
+  ink.clearRect(0,0,W,H);
+  const fade = mode === 'roll' ? 1-smooth(clamp(time/(0.25*P.duration))) : 0;
+  if (mode === 'roll') drums(fade);
+  else letters();
+  illuminate(1-fade);
+}
+
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+let last = 0, raf = 0;
+function frame(now) {
+  const dt = Math.min(50, now-last);
+  last = now;
+  age += dt/1000;
+  time += dt;
+  if (time >= span() + P.hold) {
+    previous.drawImage(cv,0,0);
+    outgoing = true;
+    time -= span() + P.hold;
+    mode = modes[++seed % modes.length];
+    cv.setAttribute('aria-label', mode === 'roll' ? count.format(to) : line);
+  }
+  const target = lamp(), follow = 1-Math.exp(-dt/95);
+  light += (target.x-light)*follow;
+  lightY += (target.y-lightY)*follow;
+  draw();
+  raf = requestAnimationFrame(frame);
+}
+
+function resize() {
+  cancelAnimationFrame(raf);
+  const box = cv.getBoundingClientRect();
+  DPR = Math.min(2, devicePixelRatio);
+  W = Math.round(box.width * DPR);
+  H = Math.round(box.height * DPR);
+  if (!W || !H) return;
+  outgoing = false;
+  for (const g of [ctx, ink, film, previous]) scaleBuffer(g,W,H);
+  for (const g of [small,bloom]) scaleBuffer(g,W/6,H/6);
+  layout();
+  if (still.matches) time = span();
+  draw();
+  last = performance.now();
+  if (!still.matches) raf = requestAnimationFrame(frame);
+}
+still.addEventListener('change', resize);
+addEventListener('resize', resize);
+resize();
+<\/script>
+  </script>
+
   <script>
   /* <!--
     Anticipation: absent on purpose, the first letter answers immediately.
