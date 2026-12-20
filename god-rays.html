@@ -128,6 +128,368 @@
       </ol>
     </section>
   </main>
+  <script type="text/plain" id="fx-take" data-file="god-rays.html" data-note="One file, WebGL2, no libraries. A slotted disc casts beams through drifting dust.">
+<!doctype html>
+<!-- God rays · fx.yanisneverlies.com/god-rays · MIT
+     Haze {{haze}}, forward bias {{bias}}, gaps {{ribs}}%, disc speed {{speed}}°/s.
+     Brightness {{brightness}}×, blur density {{density}}%, decay {{decay}}, weight {{weight}},
+     {{samples}} samples, {{dust}} dust motes, exposure {{exposure}} stops. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>God rays</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #06070b; }
+  canvas { display: block; width: 100%; height: 100%; }
+</style>
+<canvas id="gl"></canvas>
+<script>
+const P = {
+  haze: {{haze}}, bias: {{bias}}, ribs: {{ribs}}, speed: {{speed}}, brightness: {{brightness}},
+  density: {{density}}, decay: {{decay}}, weight: {{weight}}, samples: {{samples}},
+  dust: {{dust}}, exposure: {{exposure}}
+};
+const shafts = {{shafts}}, jitter = {{jitter}}, automatic = {{automatic}};
+const canvas = document.getElementById('gl');
+const gl = canvas.getContext('webgl2', { antialias: false, depth: false, alpha: false });
+if (!gl) throw new Error('This effect needs WebGL2.');
+
+const VS = `#version 300 es
+precision highp float;
+out vec2 uv;
+void main() {
+  uv = vec2(gl_VertexID == 1 ? 2.0 : 0.0, gl_VertexID == 2 ? 2.0 : 0.0);
+  gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0);
+}`;
+// The mask is a square crop around the disc. All lengths are in frame
+// heights. The first and last texels stay black for CLAMP_TO_EDGE.
+const GEOMETRY = `
+uniform vec2 uSun;
+uniform float uAspect;
+const vec2 centre = vec2(0.54, 0.425);
+const float radius = 0.275;
+const float crop = 0.62;
+vec2 metric(vec2 p) { return p * vec2(uAspect, 1.0); }
+vec2 local(vec2 p) { return metric(p - centre); }
+float source(vec2 v) { return exp(-94.0 * dot(v, v)); }
+`;
+const MASK = `#version 300 es
+precision highp float;
+in vec2 uv;
+uniform float uRotation, uOpening;
+out vec4 colour;
+${GEOMETRY}
+void main() {
+  vec2 p = (uv - 0.5) * crop;
+  float d = length(p) - radius;
+  colour = vec4(0.0);
+  if (d < -0.002 || d > 0.022 || uOpening == 0.0) return;
+  // Vary each slot's width and transmission. Integer harmonics meet
+  // across the atan seam, including when the disc runs backwards.
+  const float pitch = 6.28318530718 / 57.0;
+  float phi = atan(p.y, p.x) - uRotation;
+  float k = phi / pitch;
+  float j = floor(k + 0.5) * pitch;
+  float width = 0.41 + 0.23*cos(21.0*j) + 0.115*sin(9.0*j) + 0.06*sin(4.0*j);
+  float open = max(0.0, (uOpening - 0.4) / 0.6);
+  float halfGap = mix(0.5 * width * min(1.0, uOpening / 0.4), 0.58, open);
+  float offset = abs(fract(k + 0.5) - 0.5);
+  float gap = smoothstep(-0.072, 0.072, offset + halfGap)
+            - smoothstep(-0.072, 0.072, offset - halfGap);
+  gap *= mix(0.65 + 0.35*cos(10.0*phi), 1.0, open);
+  float band = smoothstep(-0.002, 0.002, d) * (1.0 - smoothstep(0.0, 0.022, d));
+  float m = gap * band * source(p - local(uSun));
+  colour.r = sqrt(m);
+}`;
+
+const BLUR = `#version 300 es
+precision highp float;
+in vec2 uv;
+uniform highp sampler2D uMask;
+uniform int uSamples;
+uniform float uDensity, uDecay;
+uniform bool uJitter;
+out vec4 colour;
+${GEOMETRY}
+void main() {
+  vec2 start = local(uv);
+  colour = vec4(0.0);
+  if (dot(start, start) < 0.27*0.27) return;
+  vec2 ray = metric(uv - uSun);
+  float r = length(ray);
+  float spacing = r * uDensity / float(uSamples);
+  vec2 stride = -ray * (uDensity / (crop * float(uSamples)));
+  float jitter = uJitter ? fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584)))) : 0.5;
+  // The light is inside the disc. Intersect its outward ray with the
+  // two edges of the band, padded for bilinear filtering. Skip black
+  // texels without shifting the sample lattice or resetting decay.
+  vec2 sun = local(uSun);
+  float along = dot(sun, ray / r);
+  float perpendicular2 = dot(sun, sun) - along*along;
+  float outer = sqrt(0.30*0.30 - perpendicular2) - along;
+  float inner = sqrt(0.27*0.27 - perpendicular2) - along;
+  int first = max(0, int(ceil((r - outer) / spacing - jitter)));
+  int end = min(uSamples, int(floor((r - inner) / spacing - jitter)) + 1);
+  if (first >= end) return;
+  vec2 q = 0.5 + start / crop + (float(first) + jitter) * stride;
+  float sum = 0.0, w = pow(uDecay, float(first)) / float(uSamples);
+  for (int i = first; i < end; i++) {
+    float m = textureLod(uMask, q, 0.0).r;
+    sum += m*m*w;
+    w *= uDecay;
+    q += stride;
+  }
+  colour.r = sqrt(sum);
+}`;
+
+// The dust vertex shader and the final pass read exactly the same light.
+const LIGHT = `
+${GEOMETRY}
+uniform highp sampler2D uBlur;
+uniform float uBias, uHaze, uGain, uExposure;
+vec3 view(vec2 p) {
+  return normalize(vec3(metric(p - 0.5), 1.25));
+}
+vec3 air(vec2 p) {
+  if (uHaze == 0.0 || uGain == 0.0) return vec3(0.0);
+  float r = length(metric(p - uSun));
+  vec2 t = (0.5 + 0.65*smoothstep(0.18, 0.75, r)) / vec2(textureSize(uBlur, 0));
+  float b = 0.25 * (textureLod(uBlur, p + vec2(t.x, t.y), 0.0).r
+    + textureLod(uBlur, p + vec2(-t.x, t.y), 0.0).r
+    + textureLod(uBlur, p + vec2(t.x, -t.y), 0.0).r
+    + textureLod(uBlur, p - t, 0.0).r);
+  float mu = clamp(dot(view(p), view(uSun)), -1.0, 1.0);
+  float gg = uBias * uBias;
+  float a = 1.0 + gg - 2.0 * uBias * mu;
+  float phase = (1.0 - gg) / (a * sqrt(a));
+  float beam = b * b * (uGain * uHaze * exp(-uHaze * r) * phase);
+  float fade = 1.0 - smoothstep(0.46, 0.94, length(local(p)));
+  return vec3(1.0, 0.53, 0.22) * (beam * fade);
+}`;
+const DISC = `#version 300 es
+precision highp float;
+in vec2 uv;
+uniform highp sampler2D uMask;
+uniform float uBrightness;
+out vec4 colour;
+${LIGHT}
+void main() {
+  vec2 p = vec2(uv.x, 1.0 - uv.y);
+  vec2 q = local(p);
+  float d = length(q) - radius;
+  float edge = abs(d);
+  float aa = fwidth(d);
+  float outside = smoothstep(-aa, aa, d);
+  float m = texture(uMask, 0.5 + q/crop).r;
+  float hot = source(metric(p - uSun));
+  float hair = exp(-edge * min(540.0, 1.7/aa));
+  // Direct light on the bevel is deliberately excluded from the blur.
+  float rim = 10.0*m*m + hot*(29.0*hair + 1.7*exp(-62.0*edge) + 0.065*exp(-10.0*edge));
+  vec3 base = vec3(0.0006, 0.00074, 0.0013) * (0.5 + outside);
+  vec3 direct = vec3(1.0, 0.58, 0.27)*rim + vec3(0.041, 0.046, 0.056)*hair;
+  vec3 c = base + uBrightness * direct + air(p);
+  vec3 mapped = sqrt(1.0 - exp(-uExposure * c));
+  float grain = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584))));
+  colour = vec4(mapped + (grain-0.5) * 0.012, 1.0);
+}`;
+
+// --------------------------------------------------------------- dust
+const DUST_VS = `#version 300 es
+precision highp float;
+layout(location = 0) in vec4 mote;
+uniform float uScale;
+out vec3 light;
+${LIGHT}
+void main() {
+  gl_Position = vec4(mote.xy * vec2(2.0, -2.0) + vec2(-1.0, 1.0), 0.0, 1.0);
+  gl_PointSize = max(1.5, mote.z * uScale);
+  vec3 lit = air(mote.xy);
+  light = (1.0 - exp(-lit * uExposure * 11.0)) * mote.w;
+}`;
+const DUST_FS = `#version 300 es
+precision highp float;
+in vec3 light;
+out vec4 colour;
+void main() {
+  vec2 v = gl_PointCoord * 2.0 - 1.0;
+  float r2 = dot(v,v);
+  float core = exp(-r2 * 8.0) + 0.18 * max(0.0, 1.0 - r2);
+  colour = vec4(light * core, 0.0);
+}`;
+
+function program(vs, fs, names) {
+  const p = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    gl.attachShader(p,s); gl.deleteShader(s);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const U = {};
+  for (const name of names) U[name] = gl.getUniformLocation(p, 'u' + name);
+  return { p, U };
+}
+const common = ['Aspect', 'Sun', 'Blur', 'Bias', 'Haze', 'Gain', 'Exposure'];
+const mask = program(VS, MASK, ['Aspect', 'Sun', 'Rotation', 'Opening']);
+const blur = program(VS, BLUR, ['Aspect', 'Sun', 'Mask', 'Density', 'Decay', 'Samples', 'Jitter']);
+const disc = program(VS, DISC, [...common, 'Mask', 'Brightness']);
+const dust = program(DUST_VS, DUST_FS, [...common, 'Scale']);
+
+function target(unit) {
+  const framebuffer = gl.createFramebuffer();
+  gl.activeTexture(gl.TEXTURE0 + unit);
+  const texture = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  return { framebuffer, resize(w, h) {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, null);
+  } };
+}
+const slots = target(0), rays = target(1);
+const maskSize = 512;
+slots.resize(maskSize, maskSize);
+
+const TAU = 2*Math.PI;
+// Drift in a slow current. Each life starts at a fresh position and depth.
+const rand = Math.random;
+function grain(initial) {
+  const life = 3 + rand()*6;
+  return { x: rand(), y: rand(), z: 0.72 + 0.6*rand(),
+    size: rand(), phase: rand()*TAU, age: initial ? life*rand() : 0, life };
+}
+const grains = Array.from({ length: 800 }, () => grain(true));
+const points = new Float32Array(grains.length * 4);
+const vao = gl.createVertexArray();
+gl.bindVertexArray(vao);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER, points.byteLength, gl.DYNAMIC_DRAW);
+gl.enableVertexAttribArray(0);
+gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
+gl.bindVertexArray(null);
+
+function drift(dt) {
+  for (let i = 0; i < P.dust; i++) {
+    let a = grains[i];
+    a.age += dt;
+    if (a.age >= a.life) grains[i] = a = grain(false);
+    const t = a.age/a.life, scale = 1 / (a.z - 0.16*t);
+    const s = 1 - 0.7*a.size;
+    a.x += dt*s*(0.013*Math.sin(8*a.y + time*0.52) + 0.009*Math.cos(a.phase+time));
+    a.y += dt*(0.005*a.size + s*0.018*Math.cos(10*a.x - 0.68*time + a.phase));
+    points[4*i] = 0.5 + (a.x-0.5)*scale;
+    points[4*i+1] = 0.45 + (a.y-0.45)*scale;
+    points[4*i+2] = (2.1 + 5.8*a.size)*scale;
+    points[4*i+3] = Math.min(1,t*12,(1-t)*3) * (0.62 + 0.25*Math.sin(a.phase+1.8*time));
+  }
+}
+
+// ------------------------------------------------------------- drawing
+const START = 2.38;
+let time = 0, rotation = 0, angle = {{sun}};
+let bw = 0, bh = 0, aspect = 1.6;
+function use(shader) {
+  gl.useProgram(shader.p);
+  const u = shader.U;
+  gl.uniform1f(u.Aspect, aspect);
+  gl.uniform2f(u.Sun, 0.54 + 0.181*Math.cos(angle)/aspect, 0.425 + 0.181*Math.sin(angle));
+  return u;
+}
+function useLight(shader) {
+  const u = use(shader);
+  gl.uniform1i(u.Blur, 1);
+  gl.uniform1f(u.Bias, P.bias); gl.uniform1f(u.Haze, shafts && P.ribs ? P.haze : 0);
+  gl.uniform1f(u.Gain, 48 * P.weight * P.brightness);
+  gl.uniform1f(u.Exposure, 2 ** P.exposure);
+  return u;
+}
+function draw(dt = 0) {
+  if (!bw) return;
+  const scatter = shafts && P.haze && P.weight && P.brightness && P.ribs;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, slots.framebuffer);
+  gl.viewport(0, 0, maskSize, maskSize);
+  const m = use(mask);
+  gl.uniform1f(m.Rotation, rotation);
+  gl.uniform1f(m.Opening, P.ribs/100);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+  if (scatter) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, rays.framebuffer);
+    gl.viewport(0, 0, bw, bh);
+    const b = use(blur);
+    gl.uniform1i(b.Mask, 0);
+    gl.uniform1i(b.Samples, P.samples); gl.uniform1f(b.Density, P.density/100);
+    gl.uniform1f(b.Decay, P.decay ** (48/P.samples));
+    gl.uniform1i(b.Jitter, jitter ? 1 : 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  const u = useLight(disc);
+  gl.uniform1i(u.Mask, 0);
+  gl.uniform1f(u.Brightness, P.brightness);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+  if (scatter && P.dust) {
+    drift(dt);
+    gl.bindVertexArray(vao);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, points, 0, 4*P.dust);
+    gl.uniform1f(useLight(dust).Scale, Math.max(0.68, canvas.height/540));
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+    gl.drawArrays(gl.POINTS, 0, P.dust);
+    gl.disable(gl.BLEND); gl.bindVertexArray(null);
+  }
+}
+
+function resize() {
+  const r = canvas.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = Math.max(1, Math.round(r.width*dpr)), h = Math.max(1, Math.round(r.height*dpr));
+  if (bw && canvas.width === w && canvas.height === h) return;
+  canvas.width = w; canvas.height = h;
+  aspect = w/h;
+  bw = Math.min(w, 800); bh = Math.max(1, Math.round(bw/aspect));
+  rays.resize(bw, bh);
+  draw();
+}
+
+function advance(dt) {
+  time += dt;
+  rotation = (rotation + dt*P.speed*TAU/360) % TAU;
+  if (automatic) {
+    const phase = time * TAU/12;
+    angle = START + 0.34*Math.sin(phase) + 0.065*Math.sin(2*phase);
+  }
+  draw(dt);
+}
+
+// Keep the current frame when motion is reduced.
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+let last = 0, raf = 0;
+function frame(now) {
+  advance(Math.max(0, Math.min(.05, (now - last) / 1000)));
+  last = now;
+  raf = requestAnimationFrame(frame);
+}
+function play() {
+  cancelAnimationFrame(raf);
+  last = performance.now();
+  if (!still.matches) raf = requestAnimationFrame(frame);
+}
+still.addEventListener('change', play);
+addEventListener('resize', resize);
+resize();
+play();
+<\/script>
+  </script>
 
   <script>
   /* <!--
@@ -183,6 +545,7 @@
     ];
     const P = {};
     const knobsEl = document.getElementById('knobs');
+    window.fxTakeVars = () => ({ shafts, jitter, automatic, sun: automatic ? START : angle });
     for (const k of KNOBS) {
       const row = document.createElement('label');
       row.className = 'fx-knob';

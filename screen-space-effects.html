@@ -136,6 +136,463 @@
     </section>
   </main>
 
+  <script type="text/plain" id="fx-take" data-file="screen-space-effects.html" data-note="One file, WebGL2, no libraries. Sweep over the columns to lift them. Drag vertically to change the framing.">
+<!doctype html>
+<!-- Screen-space effects · fx.yanisneverlies.com/screen-space-effects · MIT
+     Ambient occlusion uses {{samples}} samples, radius {{radius}}, strength {{strength}} and bias {{bias}}.
+     Reflections use {{steps}} steps, thickness {{thickness}}, gain {{gain}}, blur {{blur}} px and {{fade}}% edge fade.
+     Shadow reach {{reach}}, framing {{pan}}%. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Screen-space effects</title>
+<style>
+  body { margin: 0; background: #05080c; }
+  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; cursor: crosshair; }
+</style>
+<canvas></canvas>
+<script>
+const P = {
+  radius: {{radius}}, strength: {{strength}}, bias: {{bias}}, samples: {{samples}},
+  gain: {{gain}}, blur: {{blur}}, steps: {{steps}}, thickness: {{thickness}},
+  fade: {{fade}}, reach: {{reach}}, pan: {{pan}},
+};
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const canvas = document.querySelector('canvas');
+const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false });
+if (!gl) throw new Error('This effect needs WebGL2.');
+
+const enabled = { ao: true, ssr: true, shadows: true };
+const VS = `#version 300 es
+out vec2 uv;
+void main() {
+  uv = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+  gl_Position = vec4(uv * 2. - 1., 0., 1.);
+}`;
+const COMMON = `#version 300 es
+precision highp float;
+precision highp sampler2D;
+in vec2 uv;
+uniform float aspect, origin;
+const float s = 0.4, c = 0.916515139;
+const vec3 view = vec3(0., -s, c);
+const vec3 up = vec3(0., c, s);
+float sq(float x) { return x*x; }
+float bell(float x) { return exp(-x*x); }
+`;
+const SCENE = COMMON + `
+uniform vec2 columns[23];
+uniform float pixel;
+layout(location=0) out vec4 lit;
+layout(location=1) out vec4 geometry;
+const float pitch = 0.0515, radius = 0.0215;
+
+void main() {
+  float x = (uv.x - 0.5)*aspect;
+  float y = uv.y - origin;
+  float floorZ = y/s;
+  float depth = c*floorZ;
+  vec3 n = vec3(0., 1., 0.);
+  float weight = 1.;
+  // A single broad pool of light across the floor.
+  float pool = exp(-1.8*x*x - 4.5*floorZ*floorZ);
+  vec3 col = vec3(0.016, 0.019, 0.031) + pool*vec3(0.126, 0.164, 0.225);
+  col += vec3(0.018, 0.035, 0.083)*exp(-sq(x/0.64)-sq((floorZ-0.32)/0.55));
+
+  // Orthographic rays keep x constant. At most one cylinder can cover a pixel.
+  int i = clamp(int(floor(x/pitch+11.5)), 0, 22);
+  float dx = x - float(i-11)*pitch;
+  vec2 rod = columns[i];
+  float top = c*rod.x+s*rod.y;
+  float u = clamp(dx/radius, -1., 1.);
+  float halfChord = radius*sqrt(max(0., 1.-u*u));
+  float front = rod.y-halfChord;
+  float low = s*front, high = top+s*halfChord;
+  float cover = smoothstep(-pixel, pixel, min(radius-abs(dx), min(y-low, high-y)));
+  if (cover > 0.) {
+    float h = (y-low)/c;
+    float gap = max(0., rod.x-h);
+    float cap = smoothstep(-pixel, pixel, c*(h-rod.x));
+    float across = dx/radius;
+    float radial = length(vec2(across, (y-top)/(s*radius)));
+    // Long softbox highlights sweep around dark metal. The band lights the sleeve below it.
+    float light = 0.52+0.48*smoothstep(0.09, 0.35, rod.x);
+    float rim = pow(abs(u), 7.);
+    float stripe = 0.52*bell((u+0.62-rod.y)/0.16) + 0.23*bell((u+0.3)/0.5);
+    float edge = 0.42*bell((u-0.83)/0.09) + 0.48*rim;
+    vec3 metal = vec3(0.038, 0.06, 0.109) + vec3(0.52, 0.67, 0.9)*(stripe+edge);
+    metal *= 0.46+0.54*smoothstep(0., rod.x, h);
+    float sleeve = exp(-gap*15.)*(0.64+0.36*bell(u+0.25));
+    vec3 body = metal + light*vec3(0.012, 0.24, 0.81)*sleeve;
+    body += light*vec3(0.09, 0.66, 0.94)*exp(-gap*45.);
+    body += light*vec3(0.87, 0.77, 0.58)*(1.-smoothstep(0.006, 0.018, gap));
+    vec3 lid = mix(vec3(0.99, 1., 1.), vec3(0.48, 0.82, 1.), smoothstep(0.4, 1., radial));
+    col = mix(col, mix(body, lid, cap), cover);
+    if (cover >= 0.5) {
+      weight = 0.75*smoothstep(0.01, 0.105, gap);
+      n = vec3(u, 0., -halfChord/radius);
+      depth = c*front-s*h;
+      if (h >= rod.x) {
+        n = vec3(0., 1., 0.);
+        depth = (c*y-rod.x)/s;
+      }
+    }
+  }
+  // Tight bloom at the tips and a much wider blue penumbra.
+  float glow = 0.;
+  for (int j=-2; j<=2; ++j) {
+    int k = i+j;
+    if (k<0 || k>22) continue;
+    vec2 other = columns[k];
+    float xx = dx-float(j)*pitch;
+    float yy = y-dot(other, vec2(c,s));
+    float d2 = xx*xx+yy*yy;
+    float power = 0.47+0.65*smoothstep(0.09,0.34,other.x);
+    glow += power*(0.15*exp(-215.*d2) + 0.23*exp(-1160.*d2));
+  }
+  col += vec3(0.1, 0.47, 1.)*glow;
+  lit = vec4(col, weight);
+  // Two bytes of linear depth. The visible cylinder normals have non-positive Z.
+  float code = round((depth+3.)*(65535./6.));
+  geometry = vec4(floor(code/256.)/255., mod(code,256.)/255., n.x*0.5+0.5, n.y);
+}`;
+
+const EFFECTS = COMMON + `
+uniform sampler2D colour, geom;
+uniform bool doAO, doSSR, doShadow;
+uniform float radius, strength, bias, thickness, fade, reach;
+uniform int samples, steps;
+uniform vec3 kernel[32];
+out vec4 fx;
+float unpackDepth(vec4 g) {
+  return dot(g.rg, vec2(256.,1.)*(6./257.))-3.;
+}
+bool outside(vec2 q) { return any(lessThan(q,vec2(0.))) || any(greaterThanEqual(q,vec2(1.))); }
+vec2 projectDelta(vec3 d) { return vec2(d.x/aspect, dot(d,up)); }
+float ambient(vec2 at, float z, vec3 n) {
+  vec3 tx = n.y > 0.5 ? vec3(1.,0.,0.) : vec3(-n.z,0.,n.x);
+  vec3 ty = cross(n,tx);
+  float angle = 6.2831853*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(0.06711,0.005837))));
+  vec2 a = vec2(cos(angle),sin(angle));
+  mat3 frame = mat3(a.x*tx+a.y*ty, a.x*ty-a.y*tx, n);
+  float blocked = 0.;
+  for (int j=0;j<32;++j) {
+    if (j>=samples) break;
+    vec3 delta = radius*(frame*kernel[j]);
+    vec2 q = at+projectDelta(delta);
+    if (outside(q)) continue;
+    float diff = unpackDepth(textureLod(geom,q,0.))-z;
+    if (diff+bias < dot(delta,view))
+      blocked += 1.-smoothstep(radius,2.*radius,abs(diff));
+  }
+  return min(0.95,strength*blocked/float(samples));
+}
+
+// A directional key. A depth discontinuity alone is not enough to cast a shadow.
+float shadow(vec2 at, float z) {
+  vec3 light = normalize(vec3(-0.87,0.74,0.36));
+  vec2 slope = projectDelta(light);
+  for (int j=1;j<=12;++j) {
+    float fraction = float(j)/12.;
+    float t = fraction*reach;
+    vec2 q = at+t*slope;
+    if (outside(q)) break;
+    vec4 g = textureLod(geom,q,0.);
+    float gap = z+t*dot(light,view)-unpackDepth(g);
+    if (g.a<0.5 && gap>=0. && gap<=0.055) return 0.76-0.54*fraction;
+  }
+  return 0.;
+}
+
+// The reflected ray stays in one screen column. Never accept an off-screen hit.
+vec3 trace(vec2 at, float z) {
+  vec3 r = reflect(view,vec3(0.,1.,0.));
+  float dy = dot(r,up), dz = dot(r,view);
+  float stride = 1.25/float(steps);
+  bool onSide = false;
+  for (int j=1;j<=64;++j) {
+    if (j>steps) break;
+    float t = float(j)*stride;
+    vec2 q = at+vec2(0.,dy*t);
+    if (q.y>=1. && !onSide) break;
+    vec4 g = textureLod(geom,q,0.);
+    bool side = q.y<1. && g.a<0.5;
+    if (side && z+dz*t < unpackDepth(g)) {
+      onSide = true;
+      continue;
+    }
+    if (!side && !onSide) continue;
+    // Refine both a depth crossing and a step that went past the top of
+    // the visible side. Otherwise a coarse step shaves off the bright rim.
+    float lo = t-stride;
+    for (int k=0;k<5;++k) {
+      float mid = (lo+t)*0.5;
+      vec2 probe = at+vec2(0.,dy*mid);
+      vec4 test = textureLod(geom,probe,0.);
+      if (probe.y>=1. || test.a>0.5 || z+dz*mid>=unpackDepth(test)) t = mid;
+      else lo = mid;
+    }
+    q.y = at.y+dy*t;
+    if (q.y>=1.) break;
+    g = textureLod(geom,q,0.);
+    if (g.a>0.5) break;
+    float gap = z+dz*t-unpackDepth(g);
+    if (gap>thickness || gap<0.) break;
+    vec2 dist = min(q,1.-q)*vec2(aspect,1.);
+    float edge = fade>0. ? smoothstep(0.,fade,min(dist.x,dist.y)) : 1.;
+    return textureLod(colour,q,0.).rgb*edge*exp(-0.8*t);
+  }
+  return vec3(0.);
+}
+void main() {
+  vec2 size = vec2(textureSize(geom,0));
+  vec2 at = (floor(uv*size)+0.5)/size;
+  vec4 g = textureLod(geom,at,0.);
+  float z = unpackDepth(g);
+  float nx = g.b*2.-1.;
+  vec3 n = g.a>0.5 ? vec3(0.,1.,0.) : vec3(nx,0.,-sqrt(max(0.,1.-nx*nx)));
+  bool floorPixel = textureLod(colour,at,0.).a>0.9;
+  float ao = doAO ? ambient(at,z,n) : 0.;
+  float shade = doShadow && floorPixel ? shadow(at,z) : 0.;
+  vec3 copy = doSSR && floorPixel ? trace(at,z) : vec3(0.);
+  fx = vec4(copy,(1.-ao)*(1.-shade));
+}`;
+
+const COMPOSE = COMMON + `
+uniform sampler2D colour, effects;
+uniform float gain, blur;
+out vec4 outColour;
+void main() {
+  vec4 base = texture(colour,uv);
+  vec4 centre = texture(effects,uv);
+  vec2 px = 1./vec2(textureSize(effects,0));
+  float shade = centre.a*4.;
+  for (int i=0;i<4;++i) {
+    vec2 d = vec2(i%2,i/2)*2.-1.;
+    shade += texture(effects,uv+px*d*1.1).a;
+  }
+  vec3 col = base.rgb*mix(1.,shade*0.125,base.a);
+  if (base.a>0.9 && gain>0.) {
+    vec3 light = centre.rgb*4.;
+    vec2 spread = vec2(0.68/aspect,1.6)*(blur/460.);
+    for (int i=0;i<4;++i) {
+      vec2 d = vec2(i%2,i/2)*2.-1.;
+      light += texture(effects,uv+d*spread*0.62).rgb;
+      vec2 axis = i<2 ? vec2(d.x,0.) : vec2(0.,d.x);
+      light += texture(effects,uv+axis*spread).rgb;
+    }
+    col += gain*light/12.;
+  }
+  outColour = vec4(col,1.);
+}`;
+
+function shader(type, source) {
+  const sh = gl.createShader(type);
+  gl.shaderSource(sh, source);
+  gl.compileShader(sh);
+  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+  return sh;
+}
+const vertex = shader(gl.VERTEX_SHADER, VS);
+function program(source) {
+  const prog = gl.createProgram();
+  gl.attachShader(prog, vertex);
+  gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, source));
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+  const u = {};
+  for (let i = 0; i < gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS); i++) {
+    const name = gl.getActiveUniform(prog, i).name;
+    u[name.replace('[0]', '')] = gl.getUniformLocation(prog, name);
+  }
+  return { prog, u };
+}
+const scene = program(SCENE), post = program(EFFECTS), finish = program(COMPOSE);
+
+// RGBA8 throughout, including on devices without float render targets.
+function target(filters) {
+  const fb = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  const textures = filters.map((filter, i) => {
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0+i, gl.TEXTURE_2D, tex, 0);
+    return tex;
+  });
+  gl.drawBuffers(textures.map((_, i) => gl.COLOR_ATTACHMENT0+i));
+  return { fb, textures };
+}
+const base = target([gl.LINEAR, gl.NEAREST]), lighting = target([gl.LINEAR]);
+function allocate(buffer, w, h) {
+  buffer.w = w; buffer.h = h;
+  for (const tex of buffer.textures) {
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  }
+}
+function bind(unit, tex) {
+  gl.activeTexture(gl.TEXTURE0+unit);
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+}
+function begin(pass, target) {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.fb : null);
+  gl.viewport(0, 0, target ? target.w : canvas.width, target ? target.h : canvas.height);
+  gl.useProgram(pass.prog);
+  gl.uniform1f(pass.u.aspect, canvas.width/canvas.height);
+  return pass.u;
+}
+
+// Each prefix samples a range of elevations and distances, even with few votes.
+function hemisphere() {
+  const xyz = new Float32Array(32*3);
+  for (let i = 0; i < 32; i++) {
+    const angle = i*2.39996323;
+    const z = 0.08+0.91*((i*0.41421356+0.24)%1);
+    const radius = 0.17+0.83*((i*0.75487767+0.57)%1);
+    const xy = radius*Math.sqrt(1-z*z);
+    xyz.set([xy*Math.cos(angle), xy*Math.sin(angle), radius*z], i*3);
+  }
+  return xyz;
+}
+gl.useProgram(post.prog);
+gl.uniform3fv(post.u.kernel, hemisphere());
+gl.uniform1i(post.u.colour, 0);
+gl.uniform1i(post.u.geom, 1);
+gl.useProgram(finish.prog);
+gl.uniform1i(finish.u.colour, 0);
+gl.uniform1i(finish.u.effects, 2);
+gl.disable(gl.DITHER);
+
+let W = 0, H = 0, DPR = 1, time = 0, pointer = null, drag = null;
+const columns = new Float32Array(46);
+const springs = Array.from({ length: 23 }, () => ({ lift: 0, velocity: 0 }));
+function pose(dt, snap = false) {
+  for (let i = 0; i < 23; i++) {
+    const x = (i-11)/11;
+    const m = springs[i];
+    const target = pointer === null ? 0 : Math.exp(-(((x-pointer)*4.3)**2));
+    if (snap) {
+      m.lift = target; m.velocity = 0;
+    } else {
+      const count = Math.ceil(dt*120);
+      for (let j = 0; j < count; j++) {
+        const k = target > m.lift ? 550 : 80;
+        const damping = target > m.lift ? 35 : 11;
+        m.velocity += (k*(target-m.lift)-damping*m.velocity)*dt/count;
+        m.lift += m.velocity*dt/count;
+      }
+    }
+    const phase = 5.7*x-1.38*time+0.6*Math.sin(2.4*x+0.86*time);
+    const swell = (0.5+0.5*Math.cos(phase))**1.55;
+    const envelope = 1-0.53*x*x;
+    const height = 0.085+envelope*(0.042+0.24*swell+0.032*Math.sin(3*x+1.1*time));
+    columns[2*i] = height + (0.407-height)*m.lift;
+    columns[2*i+1] = 0.082*Math.sin(3.9*x-0.84*time+0.6)-0.06*m.lift;
+  }
+}
+function draw() {
+  if (!W || !H) return;
+  let u = begin(scene, base);
+  gl.uniform1f(u.origin, 0.48+P.pan/100);
+  gl.uniform1f(u.pixel, 0.63/canvas.height);
+  gl.uniform2fv(u.columns, columns);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+  u = begin(post, lighting);
+  bind(0, base.textures[0]);
+  bind(1, base.textures[1]);
+  gl.uniform1i(u.doAO, +enabled.ao);
+  gl.uniform1i(u.doSSR, +enabled.ssr);
+  gl.uniform1i(u.doShadow, +enabled.shadows);
+  gl.uniform1f(u.radius, P.radius);
+  gl.uniform1f(u.strength, P.strength);
+  gl.uniform1f(u.bias, P.bias);
+  gl.uniform1i(u.samples, P.samples);
+  gl.uniform1f(u.reach, P.reach);
+  gl.uniform1f(u.thickness, P.thickness);
+  gl.uniform1f(u.fade, P.fade/100);
+  gl.uniform1i(u.steps, P.steps);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+  u = begin(finish, null);
+  bind(2, lighting.textures[0]);
+  gl.uniform1f(u.gain, enabled.ssr ? P.gain : 0);
+  gl.uniform1f(u.blur, P.blur);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+const density = () => Math.min(2, window.devicePixelRatio || 1);
+function resize() {
+  const r = canvas.getBoundingClientRect();
+  W = r.width; H = r.height;
+  if (!W || !H) return;
+  DPR = density();
+  canvas.width = Math.max(1, Math.max(1, Math.round(W*DPR)));
+  canvas.height = Math.max(1, Math.max(1, Math.round(H*DPR)));
+  allocate(base, canvas.width, canvas.height);
+  // Keep silhouettes at native resolution. Cap the depth searches near one per CSS pixel.
+  const ratio = Math.min(1, 480/canvas.height);
+  allocate(lighting, Math.max(1, Math.round(canvas.width*ratio)), Math.round(canvas.height*ratio));
+  draw();
+}
+
+canvas.style.cursor = 'grab';
+function point(e) {
+  if (!e.isPrimary || !W || !H) return;
+  if (drag && e.pointerId === drag.id) {
+    const next = drag.pan+100*(drag.y-e.clientY)/H;
+    P.pan = Math.max(-10, Math.min(36, next));
+    if (reduced.matches) draw();
+  }
+  if (!reduced.matches) pointer = (e.clientX-canvas.getBoundingClientRect().left-W/2)/(H*0.5665);
+}
+canvas.addEventListener('pointerdown', e => {
+  if (!e.isPrimary || e.button !== 0) return;
+  canvas.setPointerCapture(e.pointerId);
+  drag = { id: e.pointerId, y: e.clientY, pan: P.pan };
+  canvas.style.cursor = 'grabbing';
+  point(e);
+});
+canvas.addEventListener('pointermove', point);
+function release(e) {
+  if (!e.isPrimary) return;
+  drag = null;
+  canvas.style.cursor = 'grab';
+  pointer = null;
+}
+canvas.addEventListener('lostpointercapture', release);
+canvas.addEventListener('pointercancel', release);
+canvas.addEventListener('pointerleave', () => { if (!drag) pointer = null; });
+
+pose(0);
+function update(dt) {
+  time += dt;
+  pose(dt);
+}
+
+let last = 0, raf = 0;
+function frame(now) {
+  const dt = Math.min(.05, Math.max(0, (now-last)/1000));
+  last = now;
+  update(dt);
+  draw();
+  raf = requestAnimationFrame(frame);
+}
+function sync() {
+  cancelAnimationFrame(raf);
+  last = performance.now();
+  if (!reduced.matches) raf = requestAnimationFrame(frame);
+  else draw();
+}
+addEventListener('resize', resize);
+reduced.addEventListener('change', sync);
+resize();
+sync();
+<\/script>
+  </script>
+
   <script>
   /* <!--
     Anticipation: absent on purpose, the columns respond as soon as you touch them.

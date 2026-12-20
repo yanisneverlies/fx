@@ -131,6 +131,604 @@
     </section>
   </main>
 
+  <script type="text/plain" id="fx-take" data-file="debris.html" data-note="One file, WebGL2, no libraries. Tap the sphere to break it at the point of contact.">
+<!doctype html>
+<!-- Debris · fx.yanisneverlies.com/debris · MIT
+     {{count}} pieces, hit strength {{hit}}×, density {{density}}×, spin {{spin}}×.
+     Gravity {{gravity}} m/s², drag {{drag}} /m, bounce {{bounce}}, friction {{grip}}. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Debris</title>
+<style>
+  body { margin: 0; background: #05080c; }
+  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; cursor: crosshair; }
+</style>
+<canvas></canvas>
+<script>
+const P = {
+  hit: {{hit}}, count: {{count}}, density: {{density}}, spin: {{spin}},
+  gravity: {{gravity}}, drag: {{drag}}, bounce: {{bounce}}, grip: {{grip}},
+};
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const canvas = document.querySelector('canvas');
+const gl=canvas.getContext('webgl2',{alpha:false,antialias:true});
+if (!gl) throw new Error('This effect needs WebGL2.');
+
+const R = .288, Y = .374, target = .294, lens = 2.35, tilt = .225;
+const cos = Math.cos(tilt), sin = Math.sin(tilt), tau = 2*Math.PI;
+const clamp = (v, lo=0, hi=1) => Math.min(hi, Math.max(lo, v));
+const smooth = t => (t=clamp(t), t*t*(3-2*t));
+const add = (a,b) => [a[0]+b[0],a[1]+b[1],a[2]+b[2]];
+const sub = (a,b) => [a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const mul = (a,t) => [a[0]*t,a[1]*t,a[2]*t];
+const dot = (a,b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross = (a,b) => [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const len = a => Math.sqrt(dot(a,a));
+const unit = a => mul(a,1/(len(a)||1));
+const mix = (a,b,t) => add(a,mul(sub(b,a),t));
+const down = [0,-1,0], identity = [0,0,0,1];
+function turn(q,v) {
+  return add(v,mul(cross(q,add(cross(q,v),mul(v,q[3]))),2));
+}
+function rotate(q,axis,angle) {
+  const a = mul(axis,Math.sin(angle/2)), w = Math.cos(angle/2);
+  return [...add(add(mul(q,w),mul(a,q[3])),cross(a,q)), w*q[3]-dot(a,q)];
+}
+function blend(a,b,t) {
+  const d = dot(a,b)+a[3]*b[3];
+  const v = a.map((x,i) => x*(1-t)+b[i]*(d<0 ? -t : t));
+  const r = 1/Math.hypot(...v);
+  return v.map(x => x*r);
+}
+function random(seed) {
+  return () => ((seed = (Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
+}
+
+// Closed convex cells. The two halves share exactly the same cut polygon.
+function sphere() {
+  const faces = [], rows = 26, cols = 52;
+  const ring = j => {
+    const a = Math.PI*j/rows;
+    return Array.from({length:cols}, (_,i) => [
+      R*Math.sin(a)*Math.cos(i*tau/cols), R*Math.cos(a), R*Math.sin(a)*Math.sin(i*tau/cols)
+    ]);
+  };
+  let prev = ring(0);
+  for (let j=1; j<=rows; j++) {
+    const next = ring(j);
+    for (let i=0; i<cols; i++) {
+      const k = (i+1)%cols;
+      const p = [prev[i],prev[k],next[k],next[i]];
+      if (j===1) p.shift();
+      if (j===rows) p.pop();
+      faces.push({p, n:null});
+    }
+    prev = next;
+  }
+  return faces;
+}
+function cell(faces,hit,rnd) {
+  let v = 0, c = [0,0,0];
+  for (const {p} of faces) {
+    for (let i=2;i<p.length;i++) {
+      const a=p[0], b=p[i-1], d=p[i], vol=dot(a,cross(b,d))/6;
+      v+=vol;
+      c=add(c,mul(add(add(a,b),d),vol/4));
+    }
+  }
+  c=mul(c,1/v);
+  const dist=len(sub(c,hit));
+  return {faces,c,v,dist,priority:v*(.4+rnd())/(.13+dist)**3};
+}
+function split(s,rnd) {
+  // Prefer a long axis, but let the plane graze a corner on occasion.
+  let n, span=0;
+  const points = new Set();
+  for (const f of s.faces) for (const p of f.p) points.add(p);
+  for (let i=0;i<4;i++) {
+    const a=unit([rnd()-.5,rnd()-.5,rnd()-.5]);
+    let low=Infinity, high=-Infinity;
+    for (const p of points) {
+      const d=dot(p,a);
+      low=Math.min(low,d); high=Math.max(high,d);
+    }
+    if (high-low>span) { span=high-low; n=a; }
+  }
+  const cut=dot(s.c,n)+span*.41*(rnd()-.5);
+  const left=[], right=[], rim=[];
+  for (const f of s.faces) {
+    const l=[], r=[];
+    let a=f.p[f.p.length-1], da=dot(a,n)-cut;
+    for (const b of f.p) {
+      const db=dot(b,n)-cut;
+      if ((da<0)!==(db<0)) {
+        const x=mix(a,b,da/(da-db));
+        l.push(x); r.push(x);
+        if (da<0) rim.push(x);
+      }
+      (db<0?l:r).push(b);
+      a=b; da=db;
+    }
+    if (l.length>=3) left.push({p:l,n:f.n});
+    if (r.length>=3) right.push({p:r,n:f.n});
+  }
+  const mid=mul(rim.reduce(add,[0,0,0]),1/rim.length);
+  const u=unit(sub(rim[0],mid)), w=cross(n,u);
+  const angle=p=>Math.atan2(dot(sub(p,mid),w),dot(sub(p,mid),u));
+  rim.sort((a,b)=>angle(a)-angle(b));
+  left.push({p:rim,n});
+  right.push({p:rim.slice().reverse(),n:mul(n,-1)});
+  return [left,right];
+}
+const shell=sphere();
+function fracture(hit,count,seed) {
+  const rnd=random(seed), cells=[cell(shell,hit,rnd)];
+  while (cells.length<count) {
+    let i=0;
+    for (let j=1;j<cells.length;j++) if (cells[j].priority>cells[i].priority) i=j;
+    const [l,r]=split(cells[i],rnd);
+    cells[i]=cell(l,hit,rnd);
+    cells.push(cell(r,hit,rnd));
+  }
+  for (const s of cells) {
+    s.size=Math.cbrt(s.v);
+    s.home=add(s.c,[0,Y,0]);
+    const corners=new Set(), planes=[];
+    for (const {p,n} of s.faces) {
+      for (const v of p) corners.add(v);
+      if (n) {
+        let area=0;
+        for(let i=2;i<p.length;i++) area+=len(cross(sub(p[i-1],p[0]),sub(p[i],p[0])))/2;
+        planes.push({n,area});
+      }
+    }
+    s.planes=planes;
+    s.points=Array.from(corners,v=>sub(v,s.c));
+    s.radius=Math.max(...s.points.map(len));
+    s.rand=[rnd(),rnd(),rnd(),rnd()];
+  }
+  return cells;
+}
+
+// Fixed steps keep a given strike independent of the recording frame rate.
+const step=1/300, period=6.6, strike=.36, recall=4.62, rate=.29;
+const centreHit=[-.048,.016,Math.sqrt(R*R-.048**2-.016**2)];
+let pieces=[], hit=centreHit, seed=729, ticks=0;
+function launch() {
+  ticks=0;
+  for (const s of pieces) {
+    const [a,b,c,d]=s.rand, size=s.size/.1;
+    const f=2.25/(1+2*s.dist);
+    const u=2.6*Math.tanh(P.hit*f/(2.6*Math.sqrt(P.density*size)));
+    const x=s.c[0]-.52*hit[0], z=s.c[2]-.14*hit[2];
+    const dir=unit([x+.09*(a-.5),0,z+.09*(b-.5)]);
+    const vel=[dir[0]*(.73+.28*c), .47+.62*b+.41*s.c[1],
+      dir[2]*(dir[2]>0 ? .31 : .92)+.04];
+    s.p=s.home.slice();
+    s.v=mul(vel,u);
+    s.q=identity;
+    const torque=cross(unit([a-.5,c-.5,d-.5]),vel);
+    s.w=mul(unit(torque),12*Math.tanh(P.spin*u*(.55+d)/(1.35*size)));
+    s.delay=.09*s.dist;
+    s.air=P.drag/(P.density*size);
+    s.sleep=s.grounded=false;
+    s.quiet=0;
+  }
+}
+function bottom(s) {
+  const q=s.q, axis=turn([-q[0],-q[1],-q[2],q[3]],down);
+  let h=0;
+  for (const p of s.points) h=Math.max(h,dot(axis,p));
+  return h;
+}
+function land(s) {
+  // Tip onto a broad cut that's already facing the floor.
+  let best=0, normal=null;
+  for (const face of s.planes) {
+    const n=turn(s.q,face.n), score=face.area*Math.max(0,-n[1])**4;
+    if (score>best) { best=score; normal=n; }
+  }
+  s.grounded=true;
+  s.from=s.q;
+  s.to=normal && P.spin>0 ? rotate(s.q,unit(cross(normal,down)),Math.acos(clamp(-normal[1]))) : s.q;
+  s.roll=0;
+  s.duration=Math.max(.095+.09*s.size/.1,normal ? .14*Math.acos(clamp(-normal[1])) : 0);
+}
+function move(s) {
+  const p=s.p, v=s.v;
+  if (!s.grounded) {
+    const damping=1/(1+step*s.air*len(v));
+    v[0]*=damping; v[1]=v[1]*damping-P.gravity*step; v[2]*=damping;
+    const speed=len(s.w);
+    if (speed) s.q=rotate(s.q,mul(s.w,1/speed),speed*step);
+  }
+  for(let j=0;j<3;j++) p[j]+=v[j]*step;
+  if (!s.grounded && p[1]>s.radius) return;
+  const floor=bottom(s);
+  if (!s.grounded && (p[1]>floor || v[1]>=0)) {
+    p[1]=Math.max(p[1],floor);
+    return;
+  }
+  p[1]=floor;
+  const impact=!s.grounded;
+  const normal=impact ? -(1+P.bounce)*v[1] : P.gravity*step;
+  const skid=Math.hypot(v[0],v[2]), loss=Math.min(skid,P.grip*normal);
+  if (skid>0) {
+    const t=loss/skid;
+    if (impact) {
+      const torque=mul([v[2],0,-v[0]],P.spin*t/s.size);
+      s.w=add(s.w,torque);
+      if (len(s.w)>12) s.w=mul(unit(s.w),12);
+    }
+    v[0]*=1-t; v[2]*=1-t;
+  }
+  if (impact) {
+    v[1]*=-P.bounce;
+    if (v[1]>.32) return;
+    v[1]=0;
+    land(s);
+  }
+  const old=s.q;
+  s.roll=Math.min(1,s.roll+step/s.duration);
+  s.q=blend(s.from,s.to,smooth(s.roll));
+  p[1]=bottom(s);
+  const spin=2*Math.acos(clamp(dot(old,s.q)+old[3]*s.q[3]))/step;
+  s.quiet=skid<.01 && spin<.035 && s.roll===1 ? s.quiet+step : 0;
+  if (s.quiet>=.2) s.sleep=true;
+}
+function advance(age) {
+  const end=Math.floor(Math.min(recall-strike,Math.max(age,0))*rate/step+1e-7);
+  if (end<ticks) launch();
+  for (;ticks<end;ticks++) {
+    for (const s of pieces) if (!s.sleep && ticks*step>=s.delay) move(s);
+  }
+}
+
+// Renderer. WebGL2 gives intersecting solids a depth buffer and lets us
+// shade each pixel of a moving reflection, including its blurred floor image.
+function program(vertex,fragment) {
+  const p=gl.createProgram();
+  for (const [type,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]) {
+    const sh=gl.createShader(type);
+    gl.shaderSource(sh,'#version 300 es\nprecision highp float;\n'+src);
+    gl.compileShader(sh);
+    if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+    gl.attachShader(p,sh);
+    gl.deleteShader(sh);
+  }
+  gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const u={};
+  for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i++) {
+    const name=gl.getActiveUniform(p,i).name;
+    u[name.split('[')[0]]=gl.getUniformLocation(p,name);
+  }
+  return {p,u};
+}
+const projection=`
+  uniform vec4 camera; // aspect, focus height, cosine and sine of pitch
+  uniform float framing;
+  uniform vec4 centres[120];
+  const float lens=${lens};
+  vec4 project(vec3 p){
+    p.y-=camera.y;
+    float z=lens-dot(p.yz,camera.wz);
+    return vec4(2.*lens*framing*vec2(p.x/camera.x,p.y*camera.z-p.z*camera.w),z-.9,z);
+  }
+`;
+const rock=program(projection+`
+  layout(location=0) in vec3 offset;
+  layout(location=1) in vec3 rest;
+  layout(location=2) in vec3 face;
+  layout(location=3) in float indexInMesh;
+  uniform vec4 rotations[120];
+  uniform float mirror;
+  out vec3 pos, norm, original, local, outward;
+  flat out float inner;
+  vec3 turn(vec4 q,vec3 v) {return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
+  void main(){
+    int i=int(indexInMesh);
+    vec4 q=rotations[i], cell=centres[i];
+    inner=step(.5,dot(face,face));
+    norm=turn(q,mix(normalize(rest),face,inner));
+    pos=turn(q,offset)+cell.xyz;
+    local=turn(q,offset)/cell.w;
+    original=rest; outward=turn(q,rest);
+    gl_Position=project(pos*vec3(1.,mirror,1.));
+  }
+`,`
+  in vec3 pos,norm,original,local,outward;
+  flat in float inner;
+  uniform vec3 eye, contact;
+  uniform vec4 light;
+  uniform float mirror;
+  out vec4 colour;
+  float bell(vec3 p){return exp(-dot(p,p));}
+  void main(){
+    vec3 n=normalize(norm), v=normalize(eye-pos), r=reflect(-v,n);
+    float grazing=1.-clamp(dot(n,v),0.,1.);
+    float fresnel=pow(grazing,3.);
+    // A travelling strip of white light high on the left, blue fill opposite.
+    vec3 key=normalize(vec3(-.86+light.x,.67+light.y,-.19+.26*light.x));
+    vec3 fill=normalize(vec3(.87,.06-light.y,-.54));
+    vec3 delta=r-key;
+    float soft=bell(delta*vec3(1.5,2.6,1.65));
+    float box=bell(delta*vec3(2.55,7.8,2.75));
+    float side=bell((r-fill)*vec3(3.,1.7,3.6));
+    float sky=max(0.,n.y+.15);
+    float rim=pow(max(0.,dot(n,normalize(vec3(-.78,.63,.1)))),3.);
+    vec3 blue=vec3(.09,.53,1.), ice=vec3(.54,.87,1.);
+    vec3 c=vec3(.012,.021,.038)+vec3(.024,.05,.094)*sky*sky;
+    c+=ice*(.32*soft+.23*side)+vec3(.96,1.,1.)*box;
+    c+=blue*(.13+.65*rim)*pow(grazing,1.35);
+    c+=ice*fresnel*(.21+.85*rim+.38*side);
+    // Light through the thin shell pools just inside the far limb.
+    float band=dot(n,normalize(vec3(.68,-.73+light.y,.08)));
+    c+=blue*(.13+.75*side)*smoothstep(.36,1.,band)*exp(-10.*pow(abs(grazing-.43),2.));
+    if(inner>.5) {
+      // On the cleave, vary transmission with thickness and the direction
+      // of a second reflection off the original curved surface.
+      vec3 radial=outward/max(.001,length(original));
+      vec3 ray=reflect(r,radial);
+      float vein=bell((ray-key)*vec3(2.1,1.15,2.1));
+      float thin=smoothstep(.14,.29,length(original));
+      float lit=.5+.5*dot(n,key);
+      float pool=clamp(.54+.55*local.y-.32*local.x,0.,1.);
+      float gleam=bell((r-vec3(light.x,.91,.4))*vec3(1.6,3.4,1.8));
+      float cut=.055+lit*lit*(.18+.52*pool)+.28*thin*pool+.13*fresnel;
+      c+=blue*cut+ice*(vein*.76+gleam*.73+side*.46+thin*thin*lit*.32);
+      c+=vec3(.83,.97,1.)*pow(max(0.,lit),12.)*(.3+.8*pool);
+    }
+    float dist=length(original-contact);
+    c+=ice*light.z*exp(-6.5*dist)*(.6+inner);
+    c+=ice*light.w*exp(-95.*dist*dist);
+    c*=.49+.51*smoothstep(0.,.074,pos.y);
+    c*=1.-.54*smoothstep(.03,.94,-pos.z);
+    if(mirror<0.) c*=exp(-6.*pos.y);
+    colour=vec4(c,1.);
+  }
+`);
+const quad=`
+  out vec2 uv;
+  void main() {
+    uv=vec2(gl_VertexID==1 ? 2. : 0.,gl_VertexID==2 ? 2. : 0.);
+    gl_Position=vec4(uv*2.-1.,0.,1.);
+  }
+`;
+const room=program(quad,`
+  in vec2 uv;
+  uniform sampler2D reflection;
+  uniform vec4 camera, light;
+  uniform float framing;
+  uniform float haze;
+  out vec4 colour;
+  float bell(vec2 p){return exp(-dot(p,p));}
+  void main() {
+    vec2 p=(uv-.5)*vec2(camera.x,1.);
+    float floorY=-framing*camera.y*camera.z*2.35/(2.35+camera.y*camera.w);
+    float air=bell((p-vec2(-.1+light.x*.24,.085))*vec2(2.15,2.55));
+    float pool=bell((p-vec2(-.15+light.x*.53,floorY+.03))*vec2(1.65,6.1));
+    vec3 col=vec3(.012,.017,.029)+vec3(.024,.06,.108)*air;
+    col+=vec3(.052,.104,.16)*pool;
+    col+=vec3(.033,.12,.235)*(light.z+.46*haze)*bell(p*vec2(2.9,3.3));
+    vec3 image=textureLod(reflection,uv,1.35).rgb;
+    image+=.85*textureLod(reflection,uv,3.6).rgb;
+    col+=image*.235;
+    float dither=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
+    colour=vec4(col+(dither-.5)/255.,1.);
+  }
+`);
+const shade=program(projection+`
+  out vec2 uv;
+  out float strength;
+  void main(){
+    vec4 s=centres[gl_InstanceID];
+    uv=2.*vec2(gl_VertexID&1,gl_VertexID>>1)-1.;
+    float gap=max(0.,s.y-.45*s.w);
+    float width=s.w*1.26+gap*.65;
+    strength=.84*exp(-gap*3./s.w);
+    gl_Position=project(vec3(s.x+uv.x*width,0.,s.z+uv.y*width));
+  }
+`,`
+  in vec2 uv;
+  in float strength;
+  out vec4 colour;
+  void main(){
+    float d=max(0.,1.-dot(uv,uv));
+    colour=vec4(.003,.007,.012,d*d*d*strength);
+  }
+`);
+const bloom=program(quad,`
+  in vec2 uv;
+  uniform sampler2D bright;
+  out vec4 colour;
+  void main(){
+    vec3 c=.12*textureLod(bright,uv,1.45).rgb+.23*textureLod(bright,uv,3.3).rgb;
+    colour=vec4(c*vec3(.63,.88,1.),0.);
+  }
+`);
+
+const mesh=gl.createVertexArray(), buffer=gl.createBuffer();
+gl.bindVertexArray(mesh);
+gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+for(let i=0;i<4;i++){
+  gl.enableVertexAttribArray(i);
+  gl.vertexAttribPointer(i,i===3?1:3,gl.FLOAT,false,40,12*i);
+}
+gl.bindVertexArray(null);
+let vertices=0;
+function rebuild() {
+  pieces=fracture(hit,P.count,seed);
+  const data=[];
+  for (const [i,s] of pieces.entries()) {
+    for (const {p,n} of s.faces) {
+      for (let k=2;k<p.length;k++) {
+        for (const v of [p[0],p[k-1],p[k]]) {
+          data.push(v[0]-s.c[0],v[1]-s.c[1],v[2]-s.c[2],...v,...(n||[0,0,0]),i);
+        }
+      }
+    }
+  }
+  vertices=data.length/10;
+  gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);
+  launch();
+}
+
+// Reuse one small colour/depth target for both soft images.
+const fb=gl.createFramebuffer(), depth=gl.createRenderbuffer(), tex=gl.createTexture();
+gl.bindTexture(gl.TEXTURE_2D,tex);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+const positions=new Float32Array(480), rotations=new Float32Array(480);
+let W=0,H=0,DPR=1,mw,mh;
+function resize() {
+  const rect=canvas.getBoundingClientRect();
+  W=rect.width; H=rect.height;
+  if (!W || !H) return;
+  DPR=Math.min(2,window.devicePixelRatio||1);
+  canvas.width=Math.max(1, Math.round(W*DPR)); canvas.height=Math.max(1, Math.round(H*DPR));
+  mw=Math.max(1,Math.round(W*.6)); mh=Math.max(1,Math.round(H*.6));
+  gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
+  gl.bindRenderbuffer(gl.RENDERBUFFER,depth);
+  gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,mw,mh);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depth);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,mw,mh,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+  draw();
+}
+function render(camera,light,haze,spot,framing) {
+  const u=rock.u;
+  gl.useProgram(rock.p);
+  gl.uniform4fv(u.camera,camera);
+  gl.uniform1f(u.framing,framing);
+  gl.uniform4fv(u.light,light);
+  gl.uniform3fv(u.contact,spot);
+  gl.uniform4fv(u.centres,positions);
+  gl.uniform4fv(u.rotations,rotations);
+  function solids(sign,small) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER,small?fb:null);
+    gl.viewport(0,0,small?mw:canvas.width,small?mh:canvas.height);
+    gl.clear(gl.DEPTH_BUFFER_BIT|(small?gl.COLOR_BUFFER_BIT:0));
+    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.CULL_FACE);
+    gl.cullFace(sign<0?gl.FRONT:gl.BACK);
+    gl.bindVertexArray(mesh);
+    gl.useProgram(rock.p);
+    gl.uniform1f(u.mirror,sign);
+    gl.uniform3f(u.eye,0,sign*(camera[1]+lens*camera[3]),lens*camera[2]);
+    gl.drawArrays(gl.TRIANGLES,0,vertices);
+    gl.bindVertexArray(null);
+    gl.disable(gl.CULL_FACE);
+    gl.disable(gl.DEPTH_TEST);
+    if(small) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.viewport(0,0,canvas.width,canvas.height);
+    }
+  }
+  solids(-1,true);
+  gl.useProgram(room.p);
+  gl.uniform4fv(room.u.camera,camera);
+  gl.uniform1f(room.u.framing,framing);
+  gl.uniform4fv(room.u.light,light);
+  gl.uniform1f(room.u.haze,haze);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+  gl.useProgram(shade.p);
+  gl.uniform4fv(shade.u.centres,positions);
+  gl.uniform4fv(shade.u.camera,camera);
+  gl.uniform1f(shade.u.framing,framing);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+  gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,pieces.length);
+  gl.disable(gl.BLEND);
+  solids(1,false);
+  solids(1,true);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE,gl.ONE);
+  gl.useProgram(bloom.p);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+  gl.disable(gl.BLEND);
+}
+
+let time = reduced.matches ? 1.22 : 0;
+function pose(s,age) {
+  const t=smooth((age-(recall-strike)-.28*s.rand[0])/(period-recall-.36));
+  if (t===0) return [s.p,s.q];
+  const p=mix(s.p,s.home,t);
+  const arc=4*t*(1-t);
+  p[1]+=arc*(.125+.086*s.rand[2]);
+  p[0]+=arc*(.055-.11*s.rand[1]);
+  return [p,blend(s.q,identity,t)];
+}
+function view(age) {
+  return smooth((age-.54)/1.58)*(1-smooth((age-recall+strike)/1.76));
+}
+function draw() {
+  if(!W||!H) return;
+  const age=time-strike, a=tau*time/period;
+  const pan=view(age);
+  const angle=tilt+.104*pan;
+  const camera=[W/H,target-.185*pan,Math.cos(angle),Math.sin(angle)];
+  const flash=age<0?0:Math.exp(-age*13);
+  const light=[.55*Math.sin(a+.1),.22*Math.sin(2*a-.56),flash,0];
+  for (const [i,s] of pieces.entries()) {
+    let [p,q]=pose(s,age);
+    positions.set(p,4*i);
+    positions[4*i+3]=s.size;
+    rotations.set(q,4*i);
+  }
+  const widen=smooth(age/.64)*(1-smooth((time-recall)/1.65));
+  render(camera,light,pan,hit,1-.105*widen);
+}
+
+// Cast a ray from the camera through the pointer. A miss hits the nearest limb.
+function contact({x,y}) {
+  const o=[0,target+lens*sin-Y,lens*cos];
+  const d=unit([x,y*cos-lens*sin,-y*sin-lens*cos]);
+  const b=-dot(o,d), h=R*R-dot(o,o)+b*b;
+  return mul(unit(add(o,mul(d,b-Math.sqrt(Math.max(0,h))))),R);
+}
+
+canvas.addEventListener('pointerdown', e => {
+  if (!e.isPrimary || e.button !== 0 || !H) return;
+  hit = contact({ x: (e.offsetX-W/2)/H, y: .5-e.offsetY/H });
+  seed = (seed+7919) >>> 0;
+  time = reduced.matches ? 1.22 : strike;
+  rebuild();
+  advance(time-strike);
+  draw();
+});
+function update(dt) {
+  time = (time+dt)%period;
+  advance(time-strike);
+}
+rebuild();
+advance(time-strike);
+
+let last = 0, raf = 0;
+function frame(now) {
+  const dt = Math.min(.05, Math.max(0, (now-last)/1000));
+  last = now;
+  update(dt);
+  draw();
+  raf = requestAnimationFrame(frame);
+}
+function sync() {
+  cancelAnimationFrame(raf);
+  last = performance.now();
+  if (!reduced.matches) raf = requestAnimationFrame(frame);
+  else draw();
+}
+addEventListener('resize', resize);
+reduced.addEventListener('change', sync);
+resize();
+sync();
+<\/script>
+  </script>
+
   <script>
   /* <!--
     Anticipation: absent on purpose, the solid takes the hit without a windup.

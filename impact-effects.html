@@ -131,6 +131,560 @@
     </section>
   </main>
 
+  <script type="text/plain" id="fx-take" data-file="impact-effects.html" data-note="One file, WebGL2, no libraries. Tap to strike the ground or drag to aim the sparks.">
+<!doctype html>
+<!-- Impact effects · fx.yanisneverlies.com/impact-effects · MIT
+     Playback {{rate}}×, flash lasting {{flash}} frames at 60 Hz, ring expanding to {{radius}} m in {{duration}} s.
+     {{count}} sparks at {{speed}} m/s, spread {{spread}}, drag {{drag}} /m, gravity {{gravity}} m/s².
+     Sparks cool in {{cool}} s, smoke lasts {{smoke}} s and the mark fades over {{mark}} s. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Impact effects</title>
+<style>
+  body { margin: 0; background: #05080c; }
+  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; cursor: crosshair; }
+</style>
+<canvas></canvas>
+<script>
+const P = {
+  rate: {{rate}}, flash: {{flash}}, duration: {{duration}}, radius: {{radius}},
+  count: {{count}}, speed: {{speed}}, drag: {{drag}}, gravity: {{gravity}},
+  spread: {{spread}}, cool: {{cool}}, smoke: {{smoke}}, mark: {{mark}},
+};
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const canvas = document.querySelector('canvas');
+const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false });
+if (!gl) throw new Error('This effect needs WebGL2.');
+
+function program(vs, fs) {
+  const p = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, '#version 300 es\nprecision highp float;\n' + src);
+    gl.compileShader(s);
+    gl.attachShader(p, s);
+    gl.deleteShader(s);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+    throw new Error(gl.getAttachedShaders(p).map(s => gl.getShaderInfoLog(s)).join('\n') + gl.getProgramInfoLog(p));
+  }
+  const loc = {};
+  for (const m of (vs + fs).matchAll(/uniform \w+ (\w+);/g)) loc[m[1]] = gl.getUniformLocation(p, m[1]);
+  return { p, ...loc };
+}
+
+// Coordinates are in model metres, y up. Restrict the expensive passes to the hit.
+const corners = 'vec2 corner(){return vec2(gl_VertexID & 1, gl_VertexID >> 1)*2.-1.;}';
+const surface = program(corners + `
+  uniform vec2 view;
+  uniform vec4 box;
+  out vec2 point;
+  out vec2 uv;
+  void main(){
+    uv=corner();
+    point=box.xy+box.zw*uv;
+    gl_Position=vec4(2.*point/view-1.,0.,1.);
+  }`, `
+  in vec2 point;
+  in vec2 uv;
+  uniform sampler2D grain;
+  uniform vec2 view;
+  uniform vec2 centre;
+  uniform float pixel;
+  uniform float age;
+  uniform float seed;
+  uniform float radius;
+  uniform float phase;
+  uniform float heat;
+  uniform float life;
+  uniform vec2 aim;
+  uniform int layer;
+  out vec4 colour;
+
+  float bell(float x){return exp(-x*x);}
+  vec2 noise2d(vec2 p){
+    vec2 f=fract(p);
+    return textureLod(grain,(floor(p)+f*f*(3.-2.*f)+.5)/256.,0.).rg-.5;
+  }
+  vec2 curl(vec2 p){
+    vec2 v=noise2d(p);
+    p=mat2(1.63,1.28,-1.28,1.63)*p;
+    v+=.51*noise2d(p);
+    return v+.25*noise2d(2.07*p);
+  }
+  float stone(vec2 p){
+    vec2 a=noise2d(p*3.4);
+    vec2 b=noise2d(p*13.+a);
+    vec2 c=noise2d(p*37.+b);
+    return max(.2,.96+.3*a.x+.53*b.y+.75*c.x+1.26*c.y*c.y);
+  }
+  vec3 floorLight(){
+    vec2 q=point/view-.5;
+    vec2 p=point*vec2(1.,2.5);
+    float focus=bell((q.y+.13)*4.);
+    float skylight=bell((q.y+.09-.035*q.x)*3.65)*bell(q.x*2.15);
+    float rock=mix(.9,stone(p),.59*focus);
+    return vec3(.016,.021,.032)+vec3(.073,.097,.126)*skylight*rock;
+  }
+
+  // One chipped pit and its reflection in the fine, uneven grain.
+  vec4 strike(vec2 p){
+    vec2 q=p*vec2(1.,2.5);
+    float d=length(q);
+    float rough=stone(point*vec2(1.,2.5));
+    vec3 light=vec3(0.);
+    float cover=0.;
+    if(heat>0.){
+      float r=d+.089*noise2d(q*6.+seed).x+.055*(rough-1.);
+      cover=.92*heat*(1.-smoothstep(.27,.91,r));
+      float hot=heat*(.82+.18*exp(-age*5.));
+      float lava=bell((r-.34)*8.)*(.19+.81*smoothstep(.48,1.41,rough));
+      float coal=bell(r*1.74)*smoothstep(1.19,1.68,rough);
+      vec3 tint=mix(vec3(1.,.115,.026),vec3(1.,.69,.32),hot*hot);
+      light+=tint*(1.42*lava+1.08*coal)*hot;
+      light+=vec3(1.,.245,.051)*hot*(.54*exp(-1.72*d)+.18*bell(d*.49))*rough;
+      light+=vec3(.16,.041,.012)*hot*bell(length(p)*.5);
+      // A worn strip of the floor catches the light towards the camera.
+      float refl=bell(p.x/(.23+abs(p.y)*.42))*bell(p.y*.73)*smoothstep(-.12,.47,-p.y);
+      light+=vec3(1.,.34,.09)*hot*refl*(.062+.33*rough*rough);
+    }
+    if(phase<1.){
+      float w=.018+.042*phase+pixel;
+      float dist=abs(d-radius+.017*(rough-1.));
+      float strength=(1.-smoothstep(.26,1.,phase))*(1.-.36*phase)*smoothstep(0.,.019,age);
+      float rim=bell(dist/w);
+      float spread=exp(-dist/(.11+.18*phase));
+      float pool=bell(d/(radius+.24));
+      light+=strength*(vec3(1.34,.95,.56)*rim*(.67+.33*rough)
+           +vec3(1.,.34,.085)*(.45*spread+.064*pool)*rough*rough
+           +vec3(.21,.057,.014)*exp(-dist*.92));
+    }
+    return vec4(light,cover);
+  }
+
+  // Two scales of rising flow fold a soft sheet into a succession of wisps.
+  vec4 plume(vec2 p){
+    float t=age-.04;
+    float u=t/life;
+    float h=min(5.5, .35+3.55*t);
+    float y=p.y/h;
+    float fade=smoothstep(0.,.18,t)*(1.-smoothstep(.51,1.,u));
+    float mask=smoothstep(-.14,.09,p.y)*(1.-smoothstep(.45,1.,y));
+    float w=.22+.28*p.y+.22*t;
+    float drift=sin(1.93*p.y-2.9*t+seed)*.19*p.y+.18*t;
+    vec2 q=vec2(p.x-drift,p.y-1.66*t);
+    vec2 a=curl(q*1.17+seed);
+    vec2 b=curl(q*1.8+a*2.+vec2(seed,t*.54));
+    float x=(q.x+w*(1.45*a.x+.66*b.y))/max(w,.1);
+    float fold=bell((x+b.x)*3.3)+.51*bell((x-.48+a.y)*5.);
+    float body=bell(x*1.15)*(.44+.43*b.x+.33*a.y);
+    float density=(.56*fold+body)*mask*fade*bell(p.x/2.15);
+    float lit=exp(-max(0.,p.y)*.84-1.18*u);
+    vec3 tint=mix(vec3(.33,.38,.47),vec3(1.,.56,.29),lit);
+    return vec4(tint,clamp(density*(.54+.3*lit),0.,.68));
+  }
+  void main(){
+    vec2 p=point-centre;
+    if(layer==0) colour=vec4(floorLight(),1.);
+    else if(layer==1) colour=strike(p);
+    else if(layer==2){
+      colour=plume(p);
+      colour.rgb*=colour.a;
+    }else if(layer==3){
+      float r=length(p);
+      vec3 light=vec3(1.,.94,.83)*2.4*bell(r/.213)
+                +vec3(1.,.61,.29)*.76*bell(r/.52)
+                +vec3(1.,.51,.22)*.31*bell(length(p*vec2(.78,3.2)));
+      colour=vec4(light,0.);
+    }else{
+      float r=length(p);
+      float d=length(p-aim*clamp(dot(p,aim)/max(.0001,dot(aim,aim)),0.,1.));
+      float cue=bell((r-.17)/max(.016,pixel))+.56*bell(d/max(.012,pixel));
+      colour=vec4(vec3(.9,.8,.66)*cue,0.);
+    }
+    if(layer!=0) colour*=1.-smoothstep(.89,.999,max(abs(uv.x),abs(uv.y)));
+  }`);
+
+// The same instanced capsule holds a tapered streak, an ember or a vein of light.
+const strokes = program(`
+  layout(location=3) in vec2 vertex;
+  layout(location=0) in vec4 ends;
+  layout(location=1) in vec4 ink;
+  layout(location=2) in vec2 shape;
+  uniform vec2 view;
+  out vec2 local;
+  flat out vec4 paint;
+  flat out vec3 dims;
+  void main(){
+    vec2 d=ends.zw-ends.xy;
+    float len=length(d);
+    vec2 axis=len>.00001 ? d/len : vec2(1.,0.);
+    vec2 n=vec2(-axis.y,axis.x);
+    float margin=ink.w*9.;
+    local=vertex*vec2(.5*len+margin,margin)+vec2(.5*len,0.);
+    vec2 p=ends.xy+local.x*axis+local.y*n;
+    gl_Position=vec4(2.*p/view-1.,0.,1.);
+    paint=ink;
+    dims=vec3(len,shape);
+  }`, `
+  in vec2 local;
+  flat in vec4 paint;
+  flat in vec3 dims;
+  out vec4 colour;
+  void main(){
+    float u=clamp(local.x/max(.00001,dims.x),0.,1.);
+    float x=local.x-clamp(local.x,0.,dims.x);
+    float d=length(vec2(x,local.y))/paint.w;
+    float taper=mix(1.,.12+.88*u,dims.y);
+    float edge=1.-smoothstep(6.,8.7,d);
+    float core=exp(-d*d/max(taper,.25))*edge;
+    vec3 halo=vec3(1.,.48,.21)*dims.z*(exp(-.137*d*d)+.13*exp(-.039*d*d))*edge;
+    colour=vec4(paint.rgb*(core+halo)*taper,0.);
+  }`);
+const bytes = new Uint8Array(256 * 256 * 2);
+function random(seed) {
+  return () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296);
+}
+const texRand = random(150);
+for (let i = 0; i < bytes.length; i++) bytes[i] = texRand() * 256;
+gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, 256, 256, 0, gl.RG, gl.UNSIGNED_BYTE, bytes);
+gl.enable(gl.BLEND);
+gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+const vao = gl.createVertexArray();
+const data = new Float32Array(1024 * 10);
+const buffer = gl.createBuffer();
+gl.bindVertexArray(vao);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+gl.enableVertexAttribArray(3);
+gl.vertexAttribPointer(3, 2, gl.FLOAT, false, 0, 0);
+gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+gl.bufferData(gl.ARRAY_BUFFER, data.byteLength, gl.DYNAMIC_DRAW);
+for (let i = 0; i < 3; i++) {
+  gl.enableVertexAttribArray(i);
+  gl.vertexAttribPointer(i, i === 2 ? 2 : 4, gl.FLOAT, false, 40, i * 16);
+  gl.vertexAttribDivisor(i, 1);
+}
+gl.bindVertexArray(null);
+let used = 0, width = 16, pixel = 0.02, dpr = 1;
+function line(x, y, x1, y1, r, g, b, size, taper, halo) {
+  const i = used;
+  data[i] = x; data[i+1] = y; data[i+2] = x1; data[i+3] = y1;
+  data[i+4] = r; data[i+5] = g; data[i+6] = b; data[i+7] = size;
+  data[i+8] = taper; data[i+9] = halo;
+  used += 10;
+}
+function flush() {
+  if (!used) return;
+  gl.useProgram(strokes.p);
+  gl.uniform2f(strokes.view, width, 10);
+  gl.bindVertexArray(vao);
+  gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, used);
+  gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, used / 10);
+  gl.bindVertexArray(null);
+  gl.useProgram(surface.p);
+  used = 0;
+}
+function patch(layer, x, y, w, h) {
+  gl.uniform1i(surface.layer, layer);
+  gl.uniform4f(surface.box, x, y, w, h);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+}
+
+// Keep four reusable hits. At most 640 ballistic particles and 144 drifting embers.
+const TAU = 2 * Math.PI, step = 1 / 120;
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const smooth = v => { v = clamp(v); return v*v*(3-2*v); };
+const pool = Array.from({ length: 4 }, () => ({
+  chips: Array.from({ length: 160 }, () => ({})),
+  ash: Array.from({ length: 36 }, () => ({})),
+  veins: new Float32Array(384 * 6)
+}));
+const hits = [];
+let serial = 0;
+
+// Broken walks in the floor plane. Each fork inherits the distance already travelled.
+function fracture(hit, rand) {
+  let i = 0;
+  function grow(x, z, a, start, span, n, strength, fork) {
+    const len = span / n;
+    for (let j = 0; j < n; j++) {
+      a += (rand() - .5) * .72;
+      const angle = a + (rand() - .5) * 1.24;
+      const dx = len * Math.cos(angle), dz = len * Math.sin(angle);
+      const v = hit.veins;
+      v[i++] = x; v[i++] = z * .4;
+      x += dx; z += dz;
+      v[i++] = x; v[i++] = z * .4;
+      v[i++] = start + len * j;
+      v[i++] = (.45 + .65 * rand()) * strength * (1 - .88 * j / n);
+      if (fork && (j === 4 || j === 10)) {
+        grow(x, z, a + (rand() < .5 ? -1 : 1) * (rand() + .55),
+          start + len * (j + 1), span * (.18 + .25 * rand()), 8, strength * .54, false);
+      }
+    }
+  }
+  for (let k = 0; k < 8; k++) {
+    const length = (k % 3 === 0 ? 4 : 1.5) + 1.95 * rand();
+    grow(0, 0, (k + rand() * .88) * TAU / 8, 0, length, 22, .72 + .45 * rand(), true);
+  }
+  hit.end = i;
+}
+function spawn(x, y, ax, az, seed, age = 0) {
+  const hit = pool[serial++ % pool.length];
+  if (hits.length === pool.length) hits.shift();
+  Object.assign(hit, { x, y, ax, az, age, seed, white: 0 });
+  const rand = random(seed);
+  fracture(hit, rand);
+  for (const p of hit.chips) {
+    // Uniform sphere before the bias along the strike axis.
+    const a = TAU * rand(), h = 2 * rand() - 1, radius = Math.sqrt(1 - h*h);
+    p.qx = radius * Math.cos(a); p.qz = radius * Math.sin(a); p.qy = h;
+    p.size = rand() ** 2;
+    p.speed = (.32 + .68 * rand()) * (1 - .33 * p.size);
+    p.life = .65 + rand() * .75;
+    p.hot = .7 + rand() * .87;
+    p.shutter = .024 + rand() * .05;
+  }
+  for (const a of hit.ash) {
+    a.start = rand() * .33; a.end = 1 + rand();
+    a.f = rand() * TAU; a.speed = .55 + 2 * rand();
+    a.wind = rand() * 2 - .83;
+    a.x = (rand() - .5) * 1.6; a.y = rand() * .19;
+    a.size = .009 + .026 * rand();
+  }
+  launch(hit);
+  hits.push(hit);
+  return hit;
+}
+
+// Tilt the launch cone along the drag direction.
+function launch(hit) {
+  const m = Math.sqrt(hit.ax**2 + hit.az**2);
+  const tilt = Math.min(1, m) * 1.34;
+  const scale = m ? Math.sin(tilt) / m : 0;
+  const nx = hit.ax * scale, ny = Math.cos(tilt), nz = hit.az * scale;
+  for (const p of hit.chips) {
+    const x = nx + p.qx * P.spread, y = ny + p.qy * P.spread, z = nz + p.qz * P.spread;
+    const v = P.speed * p.speed / Math.sqrt(x*x + y*y + z*z);
+    p.vx = v*x; p.vy = v*Math.abs(y); p.vz = v*z;
+    p.x = p.y = p.z = p.tick = 0;
+  }
+}
+function move(p) {
+  const speed = Math.sqrt(p.vx*p.vx + p.vy*p.vy + p.vz*p.vz);
+  const drag = 1 / (1 + P.drag * speed * step);
+  p.vx *= drag; p.vz *= drag; p.vy = p.vy * drag - P.gravity * step;
+  p.x += step * p.vx; p.y += step * p.vy; p.z += step * p.vz;
+  if (p.y < 0) {
+    p.y = 0; p.vy *= -.32; p.vx *= .76; p.vz *= .76;
+  }
+  p.tick++;
+}
+function sparks(hit, x, y, t) {
+  for (let i = 0; i < P.count; i++) {
+    const p = hit.chips[i];
+    if (t >= p.life) continue;
+    // At most 168 steps, even on a seek. Extrapolate the fraction for slow playback.
+    const tick = Math.floor(t / step + 1e-9);
+    for (let n = p.tick; n < tick; n++) move(p);
+    const dt = t - tick * step;
+    const z = p.z + p.vz * dt, altitude = Math.max(0, p.y + p.vy * dt);
+    const perspective = clamp(1 - z * .047, .6, 1.55);
+    const sx = x + (p.x + p.vx * dt) * perspective;
+    const sy = y + (.9165 * altitude + .4 * z) * perspective;
+    const vx = p.vx * perspective, vy = (.9165 * p.vy + .4 * p.vz) * perspective;
+    const shutter = Math.min(t*.73, p.shutter);
+    const glow = Math.exp(-t / P.cool);
+    const focus = clamp((Math.abs(z) - 1.25) * .42);
+    const size = Math.max(pixel * .72, (.014 + .018 * p.size) * perspective);
+    const light = (1.02 + .57 * p.size) * glow * p.hot * smooth((p.life-t)/.34)
+                * smooth(t/.068) / (1 + focus * 1.65);
+    const g = .19 + .73 * glow, b = .025 + .69 * glow * glow;
+    line(sx-vx*shutter, sy-vy*shutter, sx, sy, light, g*light, b*light,
+      size * (1 + 2.7*focus), .92, .41);
+    // A grazing fragment throws a short diffuse reflection underneath itself.
+    if (altitude < .72) {
+      const f = light * .18 * (1-altitude/.72) ** 2;
+      const fy = y + .4*z*perspective;
+      line(sx-.045, fy, sx+.045, fy, f, f*g, .02*f, .044, 0, .43);
+    }
+  }
+}
+function embers(hit, x, y, age) {
+  for (const p of hit.ash) {
+    const t = age - p.start;
+    if (t <= 0 || age >= p.end) continue;
+    const phi = p.f + 4*t;
+    const px = x + p.x + t * (p.wind + Math.sin(phi) * .22);
+    const py = y + p.y + t * (p.speed + Math.cos(phi*.7) * .24);
+    const hot = 1 - t / (p.end - p.start);
+    const f = (.95 + .22 * Math.sin(2*phi)) * smooth(t/.16) * smooth(hot*2.65);
+    line(px, py, px, py+.014, f, f*(.12+.45*hot), f*.1*hot, Math.max(pixel*.64, p.size), 0, .39);
+  }
+}
+function cracks(hit, x, y, heat, age) {
+  const v = hit.veins;
+  for (let i = 0; i < hit.end; i += 6) {
+    const dist = v[i+4];
+    const arrival = smooth((age - .046 * dist) / .04);
+    const coal = .83 + .17 * Math.sin(4.5 * age - 3 * dist + i);
+    const f = v[i+5] * heat * arrival * coal;
+    if (f < .012) continue;
+    line(x+v[i], y+v[i+1], x+v[i+2], y+v[i+3], f*1.29, f*(.13+.48*heat), f*.16*heat,
+      Math.max(pixel*.55, .009 + v[i+5]*.022), 0, .52);
+  }
+}
+
+let aim = null;
+function draw() {
+  if (!canvas.height) return;
+  gl.useProgram(surface.p);
+  gl.uniform2f(surface.view, width, 10);
+  gl.uniform1f(surface.pixel, pixel);
+  patch(0, width/2, 5, width/2, 5);
+  for (const hit of hits) {
+    const x = hit.x*width, y = hit.y*10;
+    // Remove floating-point drift at the cut without rounding the running clock.
+    const t = Math.round(hit.age * 1e9) / 1e9;
+    if (t >= Math.max(P.mark, P.smoke + .04, 2)) continue;
+    const u = clamp(t/P.duration);
+    const radius = P.radius * (2*u-u*u);
+    const heat = Math.exp(-t/P.mark) * smooth((1-t/P.mark)*2);
+    gl.uniform2f(surface.centre, x, y);
+    gl.uniform1f(surface.age, t);
+    gl.uniform1f(surface.seed, hit.seed % 67);
+    if (heat > 0 || u < 1) {
+      gl.uniform1f(surface.radius, radius);
+      gl.uniform1f(surface.phase, u);
+      gl.uniform1f(surface.heat, heat);
+      const reach = u < 1 ? radius+5 : 0;
+      patch(1, x, y, Math.max(6, reach), Math.max(4, .4*reach));
+      if (heat > 0) { cracks(hit, x, y, heat, t); flush(); }
+    }
+    if (t > .04 && t < .04 + P.smoke) {
+      gl.uniform1f(surface.life, P.smoke);
+      patch(2, x, y+2.7, 5, 2.95);
+    }
+    if (t < 1.4) sparks(hit, x, y, t);
+    if (t < 2) embers(hit, x, y, t);
+    flush();
+    if (t + 1e-9 < hit.white) patch(3, x, y, 4, 2);
+  }
+  if (aim) {
+    const x = aim.x*width, y = aim.y*10;
+    gl.uniform2f(surface.centre, x, y);
+    gl.uniform2f(surface.aim, aim.ax*2, aim.az*2);
+    patch(4, x, y, 2.55, 2.55);
+  }
+}
+function resize() {
+  const r = canvas.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.max(1, Math.round(r.width*dpr));
+  canvas.height = Math.max(1, Math.round(r.height*dpr));
+  width = 10 * canvas.width / canvas.height;
+  pixel = 10 / canvas.height;
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  draw();
+}
+// All noise is local to hit age. Pre-roll the preceding mark across the cut.
+const interval = 1.485, opening = .145;
+const tour = [
+  [.482, .385, .12, .02, 5157],
+  [.628, .414, -.42, -.05, 6044],
+  [.375, .378, .46, .035, 9183]
+];
+spawn(...tour[2], interval + opening);
+spawn(...tour[0], opening);
+let index = 1, next = interval - opening, lastFlash = -540;
+function strike(x, y, ax, az, seed, age) {
+  for (const hit of hits) hit.white = 0;
+  const hit = spawn(x, y, ax, az, seed, reduced.matches ? opening : age);
+  // Keep rapid taps from strobing.
+  const now = performance.now();
+  if (!reduced.matches && now-lastFlash >= 540) {
+    hit.white = P.flash/60;
+    lastFlash = now;
+  }
+  if (reduced.matches) draw();
+}
+function update(dt) {
+  for (const hit of hits) hit.age += dt*P.rate;
+  next -= dt*P.rate;
+  if (next <= 0) {
+    strike(...tour[index], -next);
+    index = (index+1) % tour.length;
+    next += interval;
+  }
+}
+const cursor = { x: .5, y: .355, ax: 0, az: 0 };
+let pointer = null;
+function point(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: (e.clientX-r.left)/Math.max(1,r.width), y: (r.bottom-e.clientY)/Math.max(1,r.height) };
+}
+function lean(x, z) {
+  const m = Math.max(1, Math.sqrt(x*x+z*z));
+  cursor.ax = x/m;
+  cursor.az = z/m;
+}
+function drag(e) {
+  const p = point(e);
+  const x = (p.x-cursor.x)*width, z = (p.y-cursor.y)*10;
+  if (x*x+z*z > .017) lean(x/2, z/2);
+  else lean(0, 0);
+  if (reduced.matches) draw();
+}
+canvas.addEventListener('pointerdown', e => {
+  if (!e.isPrimary || e.button !== 0) return;
+  canvas.setPointerCapture(e.pointerId);
+  pointer = e.pointerId;
+  const p = point(e);
+  cursor.x = clamp(p.x); cursor.y = clamp(p.y);
+  lean(0, 0);
+  aim = cursor;
+  if (reduced.matches) draw();
+});
+canvas.addEventListener('pointermove', e => {
+  if (e.pointerId === pointer) drag(e);
+});
+canvas.addEventListener('pointerup', e => {
+  if (pointer !== e.pointerId) return;
+  drag(e);
+  pointer = aim = null;
+  strike(cursor.x, cursor.y, cursor.ax, cursor.az, 5157 + serial, 0);
+  next = interval;
+});
+canvas.addEventListener('pointercancel', () => { pointer = aim = null; draw(); });
+
+let last = 0, raf = 0;
+function frame(now) {
+  const dt = Math.min(.05, Math.max(0, (now-last)/1000));
+  last = now;
+  update(dt);
+  draw();
+  raf = requestAnimationFrame(frame);
+}
+function sync() {
+  cancelAnimationFrame(raf);
+  last = performance.now();
+  if (!reduced.matches) raf = requestAnimationFrame(frame);
+  else draw();
+}
+addEventListener('resize', resize);
+reduced.addEventListener('change', sync);
+resize();
+sync();
+<\/script>
+  </script>
+
   <script>
   /* <!--
     Anticipation: absent on purpose, contact follows release immediately.

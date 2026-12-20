@@ -130,6 +130,342 @@
       </ol>
     </section>
   </main>
+  <script type="text/plain" id="fx-take" data-file="rim-light.html" data-note="One file, WebGL2, no libraries. A warm backlight picks out the folds of a blue knot.">
+<!doctype html>
+<!-- Rim light · fx.yanisneverlies.com/rim-light · MIT
+     Rim at {{orbit}}°, tilt {{tilt}}°, power {{rim}}, gloss {{gloss}}.
+     Key {{key}} at {{keyAngle}}°, fill {{fill}} at {{fillAngle}}°.
+     Shader rim exponent {{power}}, gain {{gain}}. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rim light</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #06070b; }
+  canvas { display: block; width: 100%; height: 100%; }
+</style>
+<canvas id="gl"></canvas>
+<script>
+const P = {
+  orbit: {{orbit}}, tilt: {{tilt}}, rim: {{rim}}, gloss: {{gloss}},
+  key: {{key}}, keyAngle: {{keyAngle}}, fill: {{fill}}, fillAngle: {{fillAngle}},
+  power: {{power}}, gain: {{gain}}
+};
+const lamp = {{lamp}}, shader = {{shader}}, auto = {{auto}};
+let turn = 0;
+const canvas = document.getElementById('gl');
+const gl = canvas.getContext('webgl2', { antialias: false, depth: false, alpha: false });
+if (!gl) throw new Error('This effect needs WebGL2.');
+
+// A trefoil with an oval cross-section. Sample the surface just once.
+const { sin, cos, hypot, PI } = Math, tau = 2 * PI, rad = PI / 180;
+const unit = a => { const d = hypot(...a); return a.map(x => x / d); };
+const cross = (a,b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+const diff = (a,b) => a.map((x,i) => x-b[i]);
+
+function path(t) {
+  return [1.27*(1.25*sin(t)+2*sin(2*t)), 1.25*cos(t)-2*cos(2*t), -1.28*sin(3*t)];
+}
+function section(t) {
+  const c = path(t);
+  const tangent = unit(diff(path(t+0.0001), path(t-0.0001)));
+  const across = unit(cross(tangent,[0,0,1]));
+  const up = cross(tangent,across);
+  const twist = -.48*cos(3*t+.8)+.58;
+  const a = .80, b = .52;
+  const u = across.map((x,i) => a*(x*cos(twist)+up[i]*sin(twist)));
+  const v = up.map((x,i) => b*(x*cos(twist)-across[i]*sin(twist)));
+  return { c, u, v };
+}
+function sculpture(rows = 360, cols = 88) {
+  const vertices = new Float32Array(rows * cols * 6);
+  const indices = new Uint16Array(rows * cols * 6);
+  const ring = Array.from({length: cols}, (_,j) => [cos(j*tau/cols), sin(j*tau/cols)]);
+  for (let i = 0; i < rows; i++) {
+    const { c, u, v } = section(i * tau / rows);
+    for (let j = 0; j < cols; j++) {
+      const k = 6 * (i * cols + j);
+      for (let n = 0; n < 3; n++) vertices[k+n] = c[n] + u[n]*ring[j][0] + v[n]*ring[j][1];
+    }
+  }
+  // Tangents across and along the ribbon, wrapping at both seams.
+  for (let i = 0; i < rows; i++) {
+    const prev = (i + rows - 1) % rows * cols, next = (i + 1) % rows * cols;
+    for (let j = 0; j < cols; j++) {
+      const k = i * cols + j, right = (j + 1) % cols;
+      const a = 6 * (i * cols + right), b = 6 * (i * cols + (j + cols - 1) % cols);
+      const c = 6 * (next + j), d = 6 * (prev + j);
+      const x = vertices[a]-vertices[b], y = vertices[a+1]-vertices[b+1], z = vertices[a+2]-vertices[b+2];
+      const u = vertices[c]-vertices[d], v = vertices[c+1]-vertices[d+1], w = vertices[c+2]-vertices[d+2];
+      const nx = y*w-z*v, ny = z*u-x*w, nz = x*v-y*u;
+      const length = Math.sqrt(nx*nx + ny*ny + nz*nz);
+      const p = k * 6;
+      vertices[p+3] = nx/length;
+      vertices[p+4] = ny/length;
+      vertices[p+5] = nz/length;
+      indices[p] = k;
+      indices[p+1] = indices[p+4] = i*cols+right;
+      indices[p+2] = indices[p+3] = next+j;
+      indices[p+5] = next+right;
+    }
+  }
+  return { vertices, indices };
+}
+
+function program(vs, fs, names) {
+  const p = gl.createProgram();
+  function attach(type, source) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, source);
+    gl.compileShader(s);
+    gl.attachShader(p, s);
+    gl.deleteShader(s);
+  }
+  attach(gl.VERTEX_SHADER, vs);
+  attach(gl.FRAGMENT_SHADER, fs);
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+    throw new Error(gl.getProgramInfoLog(p) + gl.getAttachedShaders(p).map(s => gl.getShaderInfoLog(s)).join('\n'));
+  }
+  const u = { program: p };
+  for (const name of names.split(' ')) u[name] = gl.getUniformLocation(p, name);
+  return u;
+}
+const surface = program(`#version 300 es
+layout(location=0) in vec3 position;
+layout(location=1) in vec3 normal;
+uniform mat3 rotation;
+uniform vec2 scale;
+centroid out vec3 direction;
+out float depth;
+void main() {
+  vec3 p = rotation * position;
+  direction = rotation * normal;
+  depth = p.z;
+  gl_Position = vec4((p.xy + vec2(0., .16))*scale, -.16*p.z, 1.);
+}`, `#version 300 es
+precision highp float;
+centroid in vec3 direction;
+in float depth;
+uniform vec3 keyLight, fillLight, backLight;
+uniform vec4 strengths;
+uniform vec2 art;
+out vec4 colour;
+float matte(vec3 n, vec3 l) { return max(0., dot(n,l)); }
+float shine(vec3 n, vec3 l, float power) {
+  vec3 h = l + vec3(0.,0.,1.);
+  return pow(clamp(dot(n,h) / max(length(h), .00001), 0., 1.), power);
+}
+void main() {
+  vec3 n = normalize(direction);
+  float front = strengths.x * matte(n,keyLight) * (.73 + 1.34*shine(n,keyLight,22.))
+              + strengths.y * matte(n,fillLight) * .73;
+  float lamp = strengths.z * matte(n,backLight) * (1. + strengths.w*shine(n,backLight,16.));
+  float rim = art.x * pow(1. - clamp(n.z, 0., 1.), art.y);
+  float warm = 4. * (lamp + rim);
+  vec3 slate = vec3(.009,.012,.019) + vec3(.072,.098,.151) * front * (.8 + .19*depth);
+  vec3 gold = pow(max(vec3(0.), 1. - exp(-warm*vec3(1.,.33,.114))), vec3(.7));
+  // The alpha channel carries only warm light into the bloom passes.
+  colour = vec4(slate + gold, min(1., .78*pow(warm,.7)));
+}`, 'rotation scale keyLight fillLight backLight strengths art');
+
+const screen = `#version 300 es
+out vec2 uv;
+void main() {
+  uv = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+  gl_Position = vec4(2.*uv - 1., 0., 1.);
+}`;
+const down = program(screen, `#version 300 es
+precision highp float;
+in vec2 uv;
+uniform sampler2D src;
+out vec4 colour;
+void main() {
+  vec2 d = 1./vec2(textureSize(src,0));
+  float a = texture(src,uv+d).a + texture(src,uv-d).a
+          + texture(src,uv+vec2(d.x,-d.y)).a + texture(src,uv-vec2(d.x,-d.y)).a;
+  colour = vec4(a*.25);
+}`, 'src');
+const blur = program(screen, `#version 300 es
+precision highp float;
+in vec2 uv;
+uniform sampler2D src;
+uniform vec2 axis;
+out vec4 colour;
+void main() {
+  vec2 d = axis/vec2(textureSize(src,0));
+  float a = texture(src,uv).a * .227027;
+  a += .316216 * (texture(src,uv+1.384615*d).a + texture(src,uv-1.384615*d).a);
+  a += .070270 * (texture(src,uv+3.230769*d).a + texture(src,uv-3.230769*d).a);
+  colour = vec4(a);
+}`, 'src axis');
+const finish = program(screen, `#version 300 es
+precision highp float;
+in vec2 uv;
+uniform sampler2D scene, soft, halo;
+out vec4 colour;
+void main() {
+  vec3 base = texture(scene,uv).rgb;
+  vec2 edge = min(uv,1.-uv);
+  float fade = smoothstep(0.,.067,min(edge.x,edge.y));
+  float light = .65*texture(soft,uv).a + 1.95*texture(halo,uv).a;
+  vec3 spill = light * fade * vec3(1.,.35,.1);
+  float grain = fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+  colour = vec4(base + spill + (grain-.5)*.012,1.);
+}`, 'scene soft halo');
+
+const mesh = sculpture(), vao = gl.createVertexArray();
+gl.bindVertexArray(vao);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER, mesh.vertices, gl.STATIC_DRAW);
+for (let i = 0; i < 2; i++) {
+  gl.enableVertexAttribArray(i);
+  gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 24, i*12);
+}
+gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW);
+gl.bindVertexArray(null);
+
+// Resolve multisample coverage before blurring, so even a subpixel sliver emits light.
+const target = gl.createFramebuffer(), colour = gl.createRenderbuffer(), depth = gl.createRenderbuffer();
+const counts = format => gl.getInternalformatParameter(gl.RENDERBUFFER, format, gl.SAMPLES);
+const depths = counts(gl.DEPTH_COMPONENT16);
+const samples = Math.max(0, ...counts(gl.RGBA8).filter(n => n <= 4 && depths.includes(n)));
+function buffer(rb, slot, format) {
+  gl.bindRenderbuffer(gl.RENDERBUFFER, rb);
+  gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, format, canvas.width, canvas.height);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, slot, gl.RENDERBUFFER, rb);
+}
+function layer() {
+  const texture = gl.createTexture(), fb = gl.createFramebuffer();
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+  return { texture, fb };
+}
+const scene = layer(), soft = layer(), tmp = layer(), halo = layer(), small = layer();
+function allocate(surface, divisor) {
+  surface.w = Math.ceil(canvas.width/divisor);
+  surface.h = Math.ceil(canvas.height/divisor);
+  gl.bindTexture(gl.TEXTURE_2D, surface.texture);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, surface.w, surface.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+}
+let DPR = 0;
+const pixelRatio = () => Math.min(2, window.devicePixelRatio || 1);
+function resize() {
+  const r = canvas.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  DPR = pixelRatio();
+  const scale = Math.min(DPR, 1280/r.width, 880/r.height);
+  const w = Math.max(1, Math.round(r.width*scale)), h = Math.max(1, Math.round(r.height*scale));
+  if (scene.w === w && scene.h === h) return;
+  canvas.width = w;
+  canvas.height = h;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+  buffer(colour, gl.COLOR_ATTACHMENT0, gl.RGBA8);
+  buffer(depth, gl.DEPTH_ATTACHMENT, gl.DEPTH_COMPONENT16);
+  gl.activeTexture(gl.TEXTURE0);
+  allocate(scene, 1);
+  const step = h < 360 ? 2 : 4;
+  allocate(soft, step); allocate(tmp, step);
+  allocate(halo, step*4); allocate(small, step*4);
+  draw();
+}
+function bind(layer, slot) {
+  gl.activeTexture(gl.TEXTURE0 + slot);
+  gl.bindTexture(gl.TEXTURE_2D, layer.texture);
+}
+function pass(p, src, dest, x, y) {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, dest.fb);
+  gl.viewport(0,0,dest.w,dest.h);
+  gl.useProgram(p.program);
+  bind(src, 0);
+  gl.uniform1i(p.src, 0);
+  if (p === blur) gl.uniform2f(p.axis, x, y);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+function bloom(src, result, scratch) {
+  pass(down, src, result);
+  pass(blur, result, scratch, 1,0);
+  pass(blur, scratch, result, 0,1);
+}
+function rotation(t) {
+  const a = -.31-.17*cos(t), b = .26*sin(t+.5), c = .18+.07*sin(t);
+  const x = cos(a), y = cos(b), z = cos(c), i = sin(a), j = sin(b), k = sin(c);
+  // Column-major Rz Ry Rx.
+  return [y*z, y*k, -j, i*j*z-x*k, i*j*k+x*z, i*y, x*j*z+i*k, x*j*k-i*z, x*y];
+}
+function aim(angle, height) {
+  return [sin(angle*rad)*cos(height*rad), sin(height*rad), cos(angle*rad)*cos(height*rad)];
+}
+function backlight(orbit, tilt) {
+  const t = orbit*rad, b = tilt*rad;
+  return [sin(b)*sin(t), sin(b)*cos(t), -cos(b)];
+}
+function draw() {
+  if (!scene.w) return;
+  const {w,h} = scene;
+  const span = Math.min(h, w/1.2);
+  const size = 2 * span / 9.2;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+  gl.viewport(0,0,w,h);
+  gl.enable(gl.DEPTH_TEST);
+  gl.enable(gl.CULL_FACE);
+  gl.clearColor(.023,.027,.043,0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.useProgram(surface.program);
+  gl.bindVertexArray(vao);
+  gl.uniformMatrix3fv(surface.rotation, false, rotation(turn));
+  gl.uniform2f(surface.scale, size/w, size/h);
+  gl.uniform3fv(surface.keyLight, aim(P.keyAngle,25));
+  gl.uniform3fv(surface.fillLight, aim(P.fillAngle,0));
+  gl.uniform3fv(surface.backLight, backlight(P.orbit,P.tilt));
+  gl.uniform4f(surface.strengths, P.key, P.fill, lamp ? P.rim : 0, P.gloss);
+  gl.uniform2f(surface.art, shader ? P.gain : 0, P.power);
+  gl.drawElements(gl.TRIANGLES, mesh.indices.length, gl.UNSIGNED_SHORT, 0);
+  gl.bindVertexArray(null);
+  gl.disable(gl.CULL_FACE);
+  gl.disable(gl.DEPTH_TEST);
+  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, scene.fb);
+  gl.blitFramebuffer(0,0,w,h, 0,0,w,h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+  bloom(scene, soft, tmp);
+  bloom(soft, halo, small);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0,0,w,h);
+  gl.useProgram(finish.program);
+  bind(scene, 0); bind(soft, 1); bind(halo, 2);
+  gl.uniform1i(finish.scene, 0); gl.uniform1i(finish.soft, 1); gl.uniform1i(finish.halo, 2);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+
+function advance(dt) {
+  turn = (turn + tau*dt/12) % tau;
+  if (auto) P.orbit = (P.orbit + 30*dt) % 360;
+  draw();
+}
+
+// Keep the current frame when motion is reduced.
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+let last = 0, raf = 0;
+function frame(now) {
+  advance(Math.max(0, Math.min(.05, (now - last) / 1000)));
+  last = now;
+  raf = requestAnimationFrame(frame);
+}
+function play() {
+  cancelAnimationFrame(raf);
+  last = performance.now();
+  if (!still.matches) raf = requestAnimationFrame(frame);
+}
+still.addEventListener('change', play);
+addEventListener('resize', resize);
+resize();
+play();
+<\/script>
+  </script>
 
   <script>
   /* <!--
@@ -193,6 +529,7 @@
     const clamp = (x,lo,hi) => Math.max(lo,Math.min(hi,x));
     const wrap = a => (a % 360 + 360) % 360;
 
+    window.fxTakeVars = () => ({ lamp, shader, auto });
     for (const k of KNOBS) {
       const row = document.createElement('label');
       row.className = 'fx-knob';

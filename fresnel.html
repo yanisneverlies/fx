@@ -191,6 +191,210 @@
       </ol>
     </section>
   </main>
+  <script type="text/plain" id="fx-take" data-file="fresnel.html" data-note="One file, WebGL2, no libraries. Watch the window bend around a polished stone.">
+<!doctype html>
+<!-- Fresnel · fx.yanisneverlies.com/fresnel · MIT
+     View angle {{angle}}°, refractive index {{ior}}, exponent {{power}}, environment {{light}}×. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fresnel</title>
+<style>
+  html, body { margin: 0; height: 100%; background: radial-gradient(ellipse closest-side, #243942, #101417 86%, #0d0d0d); }
+  canvas { display: block; width: 100%; height: 100%; }
+</style>
+<canvas id="gl"></canvas>
+<script>
+const mode = '{{mode}}'; // exact, approx (Schlick at exponent 5), or off (flat)
+let angle = {{angle}}, velocity = 0, outward = true, target = 88;
+const canvas = document.getElementById('gl');
+const gl = canvas.getContext('webgl2', { antialias: false, depth: false, premultipliedAlpha: false });
+if (!gl) throw new Error('This effect needs WebGL2.');
+
+const VS = `#version 300 es
+precision highp float;
+void main() {
+  vec2 p = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);
+  gl_Position = vec4(p, 0.0, 1.0);
+}`;
+const FS = `#version 300 es
+precision highp float;
+precision highp sampler3D;
+uniform sampler3D uNoise;
+uniform vec2 uCentre, uTurn;
+uniform float uRadius, uDepth, uIor, uPower, uLight;
+uniform int uMode;
+out vec4 colour;
+
+float reflectance(float c) {
+  float n = uIor;
+  if (uMode == 0) {
+    float t = sqrt(1.0 - (1.0 - c*c) / (n*n));
+    float rs = (c - n*t) / (c + n*t);
+    float rp = (n*c - t) / (n*c + t);
+    return 0.5 * (rs*rs + rp*rp);
+  }
+  float a = (n - 1.0) / (n + 1.0);
+  float f0 = a*a;
+  return uMode == 1 ? f0 + (1.0 - f0) * pow(1.0 - c, uPower) : f0;
+}
+
+// Sample a volume in stone coordinates. The bands stay attached as the view moves.
+float grain(vec3 p) {
+  return textureLod(uNoise, p / 64.0, 0.0).r - 0.5;
+}
+float veins(vec3 p) {
+  return grain(p) + 0.50 * grain(p * 2.13) + 0.25 * grain(p * 4.37)
+       + 0.125 * grain(p * 8.93) + 0.0625 * grain(p * 18.1);
+}
+vec3 mineral(vec3 p, vec3 N) {
+  vec3 q = vec3(p.x + 0.35*p.z, p.y - 0.37*p.x, p.z + 0.32*p.y);
+  float warp = veins(q * 2.3);
+  float cloud = veins(q * vec3(3.0, 6.5, 3.0) + 1.4 * warp);
+  float bed = q.y + 0.34*warp + 0.12*cloud + 0.22*q.z;
+  float band = 0.5 + 0.5*sin(14.0*bed + 2.0*cloud);
+  float fine = 0.5 + 0.5*sin(83.0*bed + 3.0*warp);
+  float jade = smoothstep(-0.35, 0.62, 0.68*cloud + 0.75*warp + 0.5*band);
+  vec3 stone = mix(vec3(0.002, 0.009, 0.026), vec3(0.008, 0.19, 0.24), jade*jade);
+  stone += vec3(0.008, 0.047, 0.045) * fine * band * jade;
+  float seam = 1.0 - smoothstep(0.01, 0.085, abs(sin(8.0*bed + 0.4*cloud)));
+  stone += vec3(0.21, 0.38, 0.33) * seam * smoothstep(-0.15, 0.4, warp + cloud);
+  float key = max(0.0, dot(N, normalize(vec3(-0.65, 0.76, 0.24))));
+  return stone * (0.21 + 0.84*key + 0.13*N.y);
+}
+
+// Radiance in the mirror direction. The three tall panes sit on a plane
+// facing the origin, so their straight edges bend around the curved polish.
+vec3 environment(vec3 d) {
+  float back = smoothstep(-0.24, 0.92, dot(d, vec3(0.7071, 0.0, -0.7071)));
+  float haze = exp(-4.0*abs(d.y));
+  vec3 sky = mix(vec3(0.085, 0.24, 0.53), vec3(1.0, 1.32, 1.55), haze);
+  sky *= 0.38 + 2.4*back;
+  vec3 floorLight = vec3(0.033, 0.049, 0.075) + vec3(0.22, 0.39, 0.55) * back * haze;
+  vec3 room = mix(floorLight, sky, smoothstep(-0.16, -0.045, d.y));
+  room += vec3(1.1, 0.68, 0.32) * back * exp(-22.0*abs(d.y + 0.03));
+
+  vec3 axis = normalize(vec3(-0.91, 0.69, -0.77));
+  vec3 across = normalize(cross(vec3(0.0, 1.0, 0.0), axis));
+  vec3 up = cross(axis, across);
+  float facing = dot(d, axis);
+  vec2 uv = vec2(dot(d, across), dot(d, up)) / max(0.01, facing);
+  vec2 edge = abs(uv) - vec2(0.48, 0.34);
+  float box = 1.0 - smoothstep(-0.014, 0.014, max(edge.x, edge.y));
+  float panes = smoothstep(0.006, 0.024, abs(abs(uv.x) - 0.16));
+  panes *= smoothstep(0.005, 0.022, abs(uv.y - 0.12));
+  room += vec3(18.0, 21.0, 24.0) * box * panes * step(0.0, facing);
+  room += vec3(1.1, 1.4, 1.7) * pow(max(0.0, facing), 6.0);
+
+  // Warm light from a narrow opening on the other side.
+  float sun = max(0.0, dot(d, normalize(vec3(0.90, 0.21, 0.37))));
+  room += vec3(1.0, 0.56, 0.25) * (3.4*pow(sun, 19.0) + 38.0*pow(sun, 640.0));
+  return room;
+}
+
+void main() {
+  vec2 p = (gl_FragCoord.xy - uCentre) / uRadius;
+  float c = uTurn.x, s = uTurn.y;
+  // In the unit sphere's xz plane the projected x basis is (c, depth*s).
+  // The perpendicular basis points towards the eye. Take the nearer root.
+  vec2 basis = vec2(c, uDepth*s);
+  float span = length(basis);
+  basis /= span;
+  vec2 disc = vec2(p.x/span, p.y);
+  float r2 = dot(disc, disc);
+  float aa = 1.4 / uRadius;
+  if (r2 > 1.0 + aa) {
+    vec2 v = vec2(p.x / span, (p.y + 1.045)*7.0);
+    float shadow = exp(-3.7*dot(v,v));
+    colour = vec4(0.0, 0.0, 0.0, 0.78*shadow);
+    return;
+  }
+  vec2 xz = basis * disc.x + vec2(-basis.y, basis.x) * sqrt(max(0.0, 1.0 - r2));
+  vec3 surface = vec3(xz.x, p.y, xz.y);
+  vec3 N = normalize(surface / vec3(1.0, 1.0, uDepth));
+  vec3 V = vec3(-s, 0.0, c);
+  float F = reflectance(clamp(dot(N,V), 0.0, 1.0));
+  vec3 light = mix(mineral(surface, N), uLight * environment(reflect(-V, N)), F);
+  vec3 mapped = light / (1.0 + light);
+  colour = vec4(pow(mapped, vec3(1.0/2.2)), 1.0 - smoothstep(1.0-aa, 1.0+aa, r2));
+}`;
+
+function shader(type, src) {
+  const sh = gl.createShader(type);
+  gl.shaderSource(sh, src); gl.compileShader(sh);
+  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+  return sh;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, shader(gl.VERTEX_SHADER, VS));
+gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog);
+if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+gl.useProgram(prog);
+const U = {};
+for (const name of ['uNoise', 'uCentre', 'uTurn', 'uRadius', 'uDepth', 'uIor', 'uPower', 'uLight', 'uMode']) {
+  U[name] = gl.getUniformLocation(prog, name);
+}
+const texture = gl.createTexture();
+gl.bindTexture(gl.TEXTURE_3D, texture);
+gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+const volume = new Uint8Array(64 ** 3);
+for (let i = 0; i < volume.length; i++) volume[i] = Math.random() * 256;
+gl.texImage3D(gl.TEXTURE_3D, 0, gl.R8, 64, 64, 64, 0, gl.RED, gl.UNSIGNED_BYTE, volume);
+gl.uniform1i(U.uNoise, 0);
+gl.uniform1f(U.uDepth, .76);
+gl.uniform1f(U.uIor, {{ior}});
+gl.uniform1f(U.uPower, {{power}});
+gl.uniform1f(U.uLight, {{light}});
+gl.uniform1i(U.uMode, mode === 'exact' ? 0 : mode === 'approx' ? 1 : 2);
+
+function draw() {
+  const a = angle * Math.PI / 180;
+  gl.uniform2f(U.uTurn, Math.cos(a), Math.sin(a));
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+function resize() {
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  const w = canvas.width = Math.max(1, Math.round(canvas.clientWidth * dpr));
+  const h = canvas.height = Math.max(1, Math.round(canvas.clientHeight * dpr));
+  gl.viewport(0, 0, w, h);
+  gl.uniform2f(U.uCentre, w/2, .535*h);
+  gl.uniform1f(U.uRadius, Math.min(.445*w, .375*h));
+  draw();
+}
+
+function advance(dt) {
+  // Exact step for a critically damped spring. Pick a new endpoint as it settles.
+  const rate = outward ? 2.05 : 1.38;
+  const gap = angle - target, v = velocity + rate * gap, decay = Math.exp(-rate * dt);
+  angle = target + (gap + v * dt) * decay;
+  velocity = (velocity - rate * v * dt) * decay;
+  if (Math.abs(angle - target) < 0.55) {
+    outward = !outward;
+    target = outward ? 85 + 4.5 * Math.random() : 4 + 17 * Math.random();
+  }
+  draw();
+}
+
+// Keep the current frame when motion is reduced.
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+let last = 0, raf = 0;
+function frame(now) {
+  advance(Math.max(0, Math.min(.05, (now - last) / 1000)));
+  last = now;
+  raf = requestAnimationFrame(frame);
+}
+function play() {
+  cancelAnimationFrame(raf);
+  last = performance.now();
+  if (!still.matches) raf = requestAnimationFrame(frame);
+}
+still.addEventListener('change', play);
+addEventListener('resize', resize);
+resize();
+play();
+<\/script>
+  </script>
 
   <!--
     Anticipation: absent on purpose. The view follows the drag immediately.
@@ -232,9 +436,11 @@
     ];
     const P = {};
     let mode = 'exact';
+    window.fxTakeVars = () => ({ mode });
     for (const k of KNOBS) {
       const row = document.createElement('label');
       row.className = 'fx-knob';
+      row.dataset.knob = k.id;
       row.innerHTML = `<span>${k.label}</span><output></output><input type="range" aria-label="${k.label}" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}">`;
       const input = row.querySelector('input'), out = row.querySelector('output');
       const show = () => {
