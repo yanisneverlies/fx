@@ -254,6 +254,196 @@ function next() {
       </ol>
     </section>
   </main>
+  <script type="text/plain" id="fx-take" data-file="reduced-motion.html" data-note="One file, Canvas 2D. Three pictures slide or crossfade with your system setting.">
+<!doctype html>
+<!-- Reduced motion · fx.yanisneverlies.com/reduced-motion · MIT
+     Slide {{slide}} ms, travel {{travel}}%, size change {{depth}}%, background {{parallax}}%,
+     crossfade {{fade}} ms, highlight {{highlight}} ms. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reduced motion</title>
+<style>
+html, body { margin: 0; height: 100%; background: #06070b; }
+canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+</style>
+<canvas id="cv"></canvas>
+<style>
+nav { position: fixed; inset: auto 0 6%; display: flex; justify-content: center; gap: 8px; }
+button { background: #11131a; color: #bbc; border: 1px solid #353746; border-radius: 24px; padding: 12px 20px; }
+button[aria-pressed=true] { color: white; border-color: white; box-shadow: 0 0 22px rgb(150 204 255 / var(--light)); }
+</style>
+<nav aria-label="Picture"><button>Tide</button><button>Ember</button><button>Iris</button></nav>
+<script>
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const P = {
+  slide: {{slide}}, travel: {{travel}}, depth: {{depth}}, parallax: {{parallax}},
+  fade: {{fade}}, highlight: {{highlight}}
+};
+const names = ['Tide', 'Ember', 'Iris'];
+const marks = document.querySelectorAll('button');
+let index = 0, from = 0, direction = 1, age = Infinity;
+// Canvas 2D can cache the fine strokes and composite the moving light without a shader.
+const canvas = document.getElementById('cv'), ctxMain = canvas.getContext('2d', { alpha: false });
+const stills = names.map(() => document.createElement('canvas'));
+let W = 0, H = 0, DPR = 1, time = 0, phase = 0;
+const pixelRatio = () => Math.min(2, window.devicePixelRatio || 1);
+const { sin, cos, PI, exp, abs } = Math;
+const clamp = x => Math.max(0, Math.min(1, x));
+const colours = [
+  ['#1771ff', '#52ffeb', '#cafffa'],
+  ['#fd425e', '#ffac50', '#ffedd0'],
+  ['#632aff', '#bc8fff', '#fff3ff']
+];
+function aura(ctx, x, y, radius, colour, weight) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, radius);
+  g.addColorStop(0, colour);
+  g.addColorStop(.42, colour + '62');
+  g.addColorStop(1, colour + '00');
+  ctx.globalAlpha = weight;
+  ctx.fillStyle = g;
+  ctx.fillRect(x-radius, y-radius, radius*2, radius*2);
+}
+
+function point(i, j, b) {
+  const u = .5 - .5*cos(PI*j/42), a = u*PI, v = 2*u-1;
+  const c = cos(b), s = sin(b);
+  if (i === 0) return [.82*c + .145*sin(2*b+a), .325*s + .225*sin(2*b+.75+u*2.7) + .07*v];
+  if (i === 1) return [.735*c + .19*cos(3*b+.7*a), .38*s + .18*sin(3*b+u*2) + .085*v];
+  return [.71*c + .215*sin(2*b+a), .40*s + .18*cos(4*b+2.3*u)];
+}
+function still(i, radius) {
+  const layer = stills[i];
+  if (layer.radius === radius) return layer;
+  layer.radius = radius;
+  layer.width = Math.ceil(radius*2.5);
+  layer.height = Math.ceil(radius*1.84);
+  const ctx = layer.getContext('2d');
+  const ox = layer.width/2, oy = layer.height/2;
+  const [dark, bright, ice] = colours[i];
+  const ink = ctx.createLinearGradient(ox-radius, oy-radius*.6, ox+radius, oy+radius*.6);
+  [bright, ice, dark, bright, dark].forEach((colour, j) => ink.addColorStop(j/4, colour));
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineJoin = 'round';
+  for (let j = 0; j <= 42; j++) {
+    const a = (.5 - .5*cos(PI*j/42))*PI;
+    ctx.beginPath();
+    for (let k = 0; k <= 144; k++) {
+      const p = point(i, j, k*PI/72);
+      const x = ox + radius*p[0], y = oy + radius*p[1];
+      if (k) ctx.lineTo(x,y);
+      else ctx.moveTo(x,y);
+      // Only sample the wide bloom at intervals. Closer curves pool more light.
+      if (j%7 === 0 && k%6 === 0) aura(ctx, x, y, .26*radius, j%2 ? bright : dark, .032);
+    }
+    const power = .34 + .68*cos(a*3+.5)**4;
+    ctx.strokeStyle = j%5 === 1 ? ice : ink;
+    ctx.globalAlpha = power*.009;
+    ctx.lineWidth = radius*.095;
+    ctx.stroke();
+    ctx.globalAlpha = power*.032;
+    ctx.lineWidth = radius*.027;
+    ctx.stroke();
+    ctx.globalAlpha = power*.83;
+    ctx.lineWidth = radius*.006;
+    ctx.stroke();
+  }
+  return layer;
+}
+function picture(i, offset, scale, weight) {
+  if (weight <= 0) return;
+  const [dark, bright, ice] = colours[i];
+  const cx = canvas.width/2, cy = canvas.height*.45;
+  const size = Math.min(canvas.width*.34, canvas.height*.545);
+  const layer = still(i, size);
+  const x0 = cx + offset*canvas.width/W;
+  const back = cx + (x0-cx)*P.parallax/100;
+  ctxMain.save();
+  ctxMain.globalCompositeOperation = 'lighter';
+  aura(ctxMain, back, cy, size*1.42, dark, weight*.17);
+  aura(ctxMain, back-size*.28, cy, size*.78, bright, weight*.065);
+  ctxMain.translate(x0, cy);
+  ctxMain.rotate(phase);
+  ctxMain.scale(scale, scale);
+  ctxMain.globalAlpha = weight;
+  ctxMain.drawImage(layer, -layer.width/2, -layer.height/2);
+  ctxMain.resetTransform();
+  if (!reduced.matches) {
+    const c = cos(phase), s = sin(phase), r = scale*size;
+    for (let j = 0; j <= 42; j += 7) {
+      const t = (time*(.08 + j*.001) + j*.381) % 1;
+      const [x, y] = point(i, j, t*2*PI);
+      const px = x0 + r*(x*c-y*s), py = cy + r*(y*c+x*s);
+      const strength = weight*sin(PI*t)**2;
+      aura(ctxMain, px, py, .13*r, bright, strength*.3);
+      aura(ctxMain, px, py, .024*r, ice, strength*.85);
+    }
+  }
+  ctxMain.restore();
+}
+function ease(u) { return 1 - (1-u)**3 * (1+3*u); }
+function fraction(t, span) { return span ? clamp(t/span) : 1; }
+function duration() { return !reduced.matches ? P.slide : P.fade; }
+function draw() {
+  if (!W || !H) return;
+  ctxMain.fillStyle = '#06070b';
+  ctxMain.fillRect(0, 0, canvas.width, canvas.height);
+  const u = fraction(age, duration());
+  if (!reduced.matches) {
+    const q = ease(u);
+    const layer = (i, d) => picture(i, direction*d*W*P.travel/100,
+      1 - abs(d)*P.depth/100, 1 - abs(d));
+    layer(from, -q);
+    layer(index, 1-q);
+  } else {
+    picture(from, 0, 1, 1-u);
+    picture(index, 0, 1, u);
+  }
+  marks[index].style.setProperty('--light', (1 - fraction(age, P.highlight))**2);
+}
+function resize() {
+  const rect = canvas.getBoundingClientRect();
+  W = rect.width; H = rect.height;
+  if (!W || !H) return;
+  DPR = pixelRatio();
+  canvas.width = Math.round(W*DPR);
+  canvas.height = Math.round(H*DPR);
+  draw();
+}
+
+let raf, last;
+function frame(now) {
+  const dt = Math.min(50, now - last);
+  last = now;
+  age += dt;
+  if (!reduced.matches) {
+    time += dt / 1000;
+    phase = .027*sin(1.6*time) + .015*sin(2.31*time);
+  }
+  draw();
+  // A reduced transition ends with a persistent mark and no running clock.
+  if (!reduced.matches || age < Math.max(P.fade, P.highlight)) raf = requestAnimationFrame(frame);
+}
+function show(next) {
+  cancelAnimationFrame(raf);
+  direction = next > index ? 1 : -1;
+  from = index;
+  index = next;
+  marks.forEach((mark, i) => {
+    mark.setAttribute('aria-pressed', i === index);
+    mark.style.setProperty('--light', 0);
+  });
+  age = from === index ? Infinity : 0;
+  phase = 0;
+  last = performance.now();
+  frame(last);
+}
+marks.forEach((mark, i) => mark.onclick = () => show(i));
+reduced.addEventListener('change', () => show(index));
+addEventListener('resize', resize);
+resize();
+show(0);
+<\/script>
+  </script>
 
   <script>
   /* <!--
