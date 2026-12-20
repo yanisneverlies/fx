@@ -151,6 +151,380 @@
     </section>
   </main>
 
+  <script type="text/plain" id="fx-take" data-file="easing-curves.html" data-note="One file, Canvas 2D. The same timing curve drives a bead, a glass card and a camera.">
+<!doctype html>
+<!-- Easing curves · fx.yanisneverlies.com/easing-curves · MIT
+     {{timing}} over {{duration}} ms. Bézier handles ({{x1}}, {{y1}}) and ({{x2}}, {{y2}}).
+     Elastic period {{period}} of a trip, {{decay}} halvings per trip. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Easing curves</title>
+<style>
+  body { margin: 0; height: 100vh; display: grid; place-items: center; background: #070a10; }
+  canvas { width: min(100vw, 160vh); aspect-ratio: 8 / 5; touch-action: auto; }
+</style>
+<canvas id="cv" tabindex="0" aria-label="Easing curves"></canvas>
+<script>
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const P = {
+  x1: {{x1}}, y1: {{y1}}, x2: {{x2}}, y2: {{y2}},
+  period: {{period}}, decay: {{decay}}, duration: {{duration}}
+};
+const enabled = {{enabled}}, curve = '{{curve}}', preset = '{{preset}}';
+
+const canvas = document.getElementById('cv');
+const ctx = canvas.getContext('2d', { alpha: false });
+let phase = 0.32, reverse = false;
+const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
+const TAU = 2 * Math.PI;
+function cubic(u, a, b) {
+  const w = 1 - u;
+  return 3 * w * u * (w * a + u * b) + u * u * u;
+}
+function ease(t) {
+  if (!enabled || curve === 'linear' || t === 0 || t === 1) return t;
+  if (curve === 'elastic') return 1 - 2 ** (-P.decay * t) * Math.cos(TAU * t / P.period);
+  let lo = 0, hi = 1;
+  // Bisection also works for a vertical tangent where Newton's method can stall.
+  for (let i = 0; i < 28; i++) {
+    const u = (lo + hi) / 2;
+    if (cubic(u, P.x1, P.x2) < t) lo = u;
+    else hi = u;
+  }
+  return cubic((lo + hi) / 2, P.y1, P.y2);
+}
+function velocity(t) {
+  const l = Math.max(0, t - 0.002), r = Math.min(1, t + 0.002);
+  return (ease(r) - ease(l)) / (r - l);
+}
+const hold = () => preset === 'enter' || preset === 'leave' ? 600 : 210;
+let W = 0, H = 0, DPR = 1;
+let plot, reach = 1;
+const dots = [];
+// ------------------------------------------------------------- drawing
+const mint = '83,255,206', blue = '93,160,255';
+const tint = (rgb, a) => 'rgba(' + rgb + ',' + a + ')';
+const px = v => Math.max(0.8, W * v / 736);
+function gradient(x, y, X, Y, stops) {
+  const g = ctx.createLinearGradient(x, y, X, Y);
+  for (const [pos, colour] of stops) g.addColorStop(pos, colour);
+  return g;
+}
+function glow(x, y, w, h, rgb, alpha) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(w, h);
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+  g.addColorStop(0, tint(rgb, alpha));
+  g.addColorStop(0.38, tint(rgb, alpha * 0.33));
+  g.addColorStop(1, tint(rgb, 0));
+  ctx.fillStyle = g;
+  ctx.fillRect(-1, -1, 2, 2);
+  ctx.restore();
+}
+function disc(x, y, radius, fill, stroke, width) {
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, TAU);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  }
+}
+function stroke(path, colour, width) {
+  ctx.strokeStyle = colour;
+  ctx.lineWidth = width;
+  ctx.stroke(path);
+}
+function line(x, y, X, Y, colour, width = px(1)) {
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(X, Y);
+  ctx.strokeStyle = colour;
+  ctx.lineWidth = width;
+  ctx.stroke();
+}
+function lamp(x, y, radius, rgb) {
+  glow(x, y, radius * 8, radius * 8, rgb, 0.32);
+  glow(x, y, radius * 3, radius * 3, rgb, 0.95);
+  disc(x, y, radius, '#f5fffd', tint(rgb, 0.95), px(1.6));
+}
+
+// Resample on resize. Both traces use the same time axis.
+function buildPlot() {
+  if (!W || !H) return;
+  const x = W * 0.06, w = W * 0.4;
+  const editable = enabled && curve !== 'elastic';
+  const n = 500;
+  const positions = [], speeds = [];
+  for (let i = 0; i <= n; i++) {
+    positions.push(ease(i / n));
+    speeds.push(velocity(i / n));
+  }
+  const low = Math.min(...positions), high = Math.max(...positions);
+  // Keep the same journey when comparing an overshooting curve with linear.
+  if (enabled) reach = Math.max(1, 2 * high - 1, 1 - 2 * low);
+  const top = Math.max(high, editable ? P.y1 : 1, editable ? P.y2 : 1);
+  const bottom = Math.min(low, editable ? P.y1 : 0, editable ? P.y2 : 0);
+  const ceiling = Math.max(1.5, ...speeds), floor = Math.min(0, ...speeds);
+  const yTop = H * 0.17, yEnd = H * 0.83;
+  const unit = (H * 0.53 - yTop) / (top - bottom);
+  const Y = p => H * 0.53 - unit * (p - bottom);
+  const V = v => yEnd - (yEnd - H * 0.68) * (v - floor) / (ceiling - floor);
+  function trace(values, project) {
+    const path = new Path2D();
+    path.moveTo(x, project(values[0]));
+    for (let i = 1; i <= n; i++) path.lineTo(x + w * i / n, project(values[i]));
+    return path;
+  }
+  const control = editable ? [1, 2].map(i => ({
+    i, x: x + w * P['x' + i], y: Y(P['y' + i])
+  })) : [];
+  plot = { x, w, unit, Y, V, yTop, yEnd, control, position: trace(positions, Y), speed: trace(speeds, V) };
+}
+function chart(t, p, v) {
+  const { x, w, Y, V, yTop, yEnd, control, position, speed } = plot;
+  const X = x + t * w, end = x + w;
+  const font = clamp(W * 0.016, 9, 14);
+  ctx.font = '500 ' + font + 'px Inter, system-ui, sans-serif';
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#acbabb';
+  ctx.fillText('Time ' + Math.round(t * 100) + '%', x, H * 0.08, w * 0.43);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#91ffdc';
+  ctx.fillText('Progress ' + Math.round(p * 100) + '%', end, H * 0.08, w * 0.56);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#92beff';
+  ctx.fillText('Velocity', x, H * 0.61);
+  ctx.textAlign = 'right';
+  ctx.fillText((Math.abs(v) < 0.005 ? 0 : v).toFixed(2) + '×', end, H * 0.61);
+
+  for (let i = 0; i <= 4; i++) {
+    const a = i / 4, b = x + w * a;
+    const rule = i % 4 ? '#e1f5ff0f' : '#e1f5ff21';
+    line(b, Y(1), b, Y(0), rule);
+    line(x, Y(a), end, Y(a), rule);
+    line(b, H * 0.68, b, yEnd, rule);
+  }
+  line(x, V(0), end, V(0), '#c1dbff54');
+  ctx.setLineDash([px(3), px(5)]);
+  line(x, Y(0), end, Y(1), '#b4d2ea47');
+  ctx.setLineDash([]);
+  line(X, yTop - H * 0.02, X, H * 0.55, '#eaffff4d');
+  line(X, H * 0.66, X, yEnd + H * 0.02, '#eaffff4d');
+
+  const area = new Path2D(speed);
+  area.lineTo(end, V(0));
+  area.lineTo(x, V(0));
+  area.closePath();
+  ctx.fillStyle = gradient(x, H * 0.68, x, yEnd, [[0, '#377fff5c'], [1, '#377fff0e']]);
+  ctx.fill(area);
+  stroke(speed, '#428bff26', px(6));
+  stroke(speed, '#73acff', Math.max(1.35, px(2)));
+  lamp(X, V(v), Math.max(2.4, px(3.7)), blue);
+
+  for (const point of control) {
+    const a = point.i - 1;
+    line(x + a * w, Y(a), point.x, point.y, '#d8eeffa6', px(1.45));
+  }
+  stroke(position, '#1fffb509', px(26));
+  stroke(position, '#1fffb518', px(9));
+  stroke(position, '#64f4c8', Math.max(2, px(3.2)));
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, X, H);
+  ctx.clip();
+  stroke(position, '#bcffec', Math.max(1, px(1.9)));
+  ctx.restore();
+  for (const a of [0, 1]) disc(x + a * w, Y(a), px(3.8), '#cafff1');
+  lamp(X, Y(p), Math.max(4, px(6.5)), mint);
+  for (const point of control) {
+    disc(point.x, point.y, Math.max(5, px(7.5)), '#122526', '#defff6', Math.max(1.4, px(2)));
+  }
+}
+
+// A luminous bead. Sample its recent path so even a still frame has the right tail.
+function offset(progress) {
+  return (reverse ? 0.5 - progress : progress - 0.5);
+}
+function beadX(progress) {
+  return W * (0.752 + offset(progress) * Math.min(0.325, 0.394 / reach));
+}
+function rail(p, motion) {
+  const y = H * 0.18, x = beadX(p), r = Math.max(5, H * 0.022);
+  const a = beadX(0), b = beadX(1);
+  line(a, y, b, y, '#a7f9e337', px(2.2));
+  for (let i = 0; i <= 20; i++) {
+    const X = a + (b - a) * i / 20;
+    const light = Math.exp(-(((X - x) / (0.06 * W)) ** 2));
+    const h = H * (i % 5 ? 0.005 : 0.012);
+    line(X, y - h, X, y + h, tint('191,255,237', 0.24 + light * 0.7));
+  }
+  for (const X of [a, b]) disc(X, y, r * 0.51, '#0e2925', '#99e9cf', px(1.2));
+  const tail = beadX(ease(clamp(phase - 115 / P.duration)));
+  if (Math.abs(x - tail) > 1) {
+    const beam = gradient(tail, y, x, y, [[0, '#33eebb00'], [1, '#84ffdb']]);
+    line(tail, y, x, y, beam, r * 0.48);
+    glow((tail + x) / 2, y, Math.abs(x - tail) * 0.77, r * 2, mint, 0.27);
+  }
+  for (const d of dots) disc(d.x * W, d.y * H, d.r * r, tint(mint, 0.82 * (1 - d.age / d.life)));
+  glow(x, y, W * 0.14, H * 0.107, mint, 0.12 + 0.17 * Math.abs(motion));
+  lamp(x, y, r, mint);
+}
+function wake(dt, p, motion) {
+  for (let i = dots.length - 1; i >= 0; i--) {
+    const d = dots[i];
+    d.age += dt;
+    d.y += d.vy * dt;
+    d.x += d.vx * dt;
+    if (d.age >= d.life) dots.splice(i, 1);
+  }
+  if (W && Math.random() < dt * 52 * Math.abs(motion)) {
+    dots.push({ x: beadX(p) / W, y: 0.18, age: 0, life: 0.14 + 0.15 * Math.random(),
+      vx: motion * 0.045, vy: (Math.random() - 0.5) * 0.28, r: 0.08 + Math.random() * 0.086 });
+  }
+}
+
+// A thin glass plate. The reflected band crosses its face as it turns.
+function card(p, motion) {
+  let q = 0.5 + offset(p);
+  const w = W * 0.145, h = w * 0.65;
+  const edge = preset === 'enter' || preset === 'leave';
+  let x = W * (0.752 + offset(p) * Math.min(0.215, 0.275 / reach));
+  const y = H * 0.408;
+  ctx.save();
+  if (edge) {
+    const exit = preset === 'leave';
+    const wait = Math.max(0, (phase - 1) * P.duration);
+    q = wait ? 0 : (exit ? p : 1 - p);
+    motion *= (exit ? 1 : -1) * (reverse ? -1 : 1);
+    x = W * (0.751 + 0.34 * q);
+    // Fade the stationary card during the hold so only one crossing is seen.
+    if (wait) ctx.globalAlpha = exit ? clamp((wait - 230) / 200) : clamp((490 - wait) / 200);
+  }
+  glow(x, y + h * 0.52, w * 0.76, h * 0.23, blue, 0.22);
+  glow(x, y, w, h * 0.93, mint, 0.13);
+  ctx.translate(x, y);
+  ctx.rotate((q - 0.5) * 0.15 + motion * 0.09);
+  ctx.transform(1 - 0.1 * Math.abs(motion), 0, -motion * 0.09, 1, 0, 0);
+  const plate = new Path2D();
+  plate.roundRect(-w / 2, -h / 2, w, h, h * 0.145);
+  ctx.translate(0, px(2.5));
+  stroke(plate, '#335066', px(2.5));
+  ctx.translate(0, -px(2.5));
+  ctx.fillStyle = gradient(-w / 2, -h / 2, w * 0.43, h / 2, [
+    [0, '#8fe9dd'], [0.18, '#27766f'], [0.48, '#113e4a'], [0.76, '#12263c'], [1, '#355a80']
+  ]);
+  ctx.fill(plate);
+  ctx.save();
+  ctx.clip(plate);
+  const shine = (q - 0.5) * w * 0.94;
+  glow(shine, -0.48 * h, w * 0.68, h * 1.3, mint, 0.66);
+  // Closely spaced specular lines describe a single fold in the glass.
+  for (let i = 0; i < 23; i++) {
+    const u = i / 22;
+    const fold = new Path2D();
+    fold.moveTo(-w * 0.55, h * (0.12 + 0.53 * u));
+    fold.bezierCurveTo(-0.05 * w, h * (0.14 - u * 0.54), shine * 0.6, h * (0.85 * u - 0.4),
+      w * 0.55, h * (0.48 - 0.86 * u));
+    stroke(fold, tint(u < 0.5 ? '166,255,231' : '128,197,255', 0.16 + 0.52 * u), px(0.82));
+  }
+  glow(shine, -h * 0.45, w * 0.35, h * 1.12, '222,255,250', 0.28);
+  ctx.restore();
+  stroke(plate, gradient(-w * 0.45, -h / 2, w * 0.45, h / 2, [
+    [0, '#f1fffd'], [0.39, '#84f3d2'], [0.55, '#5988a0'], [1, '#a9dcff']
+  ]), px(1.45));
+  ctx.restore();
+}
+
+// Static hoops recede along a winding axis. Project their centres and radii by 1/z.
+function tunnel(p) {
+  const camera = (0.5 + offset(p)) * 3.8;
+  const x = W * 0.75, y = H * 0.74;
+  glow(x, y, W * 0.25, H * 0.25, blue, 0.16);
+  glow(x, y, W * 0.134, H * 0.123, mint, 0.17);
+  for (let i = 41; i >= -5; i--) {
+    const z = i * 0.47;
+    const depth = z - camera;
+    if (depth < 1 || depth > 12) continue;
+    const a = clamp((depth - 1) / 0.53) * clamp((12 - depth) / 4);
+    const light = a * Math.min(1, 1.8 / depth);
+    const rx = W * 0.194 / depth, ry = H * 0.18 / depth;
+    const X = x + rx * 0.22 * Math.cos(z * 1.04);
+    const Y = y + ry * 0.3 * Math.sin(z * 1.04);
+    const angle = 0.19 * Math.sin(z * 0.74);
+    const hoop = new Path2D();
+    hoop.ellipse(X, Y, rx, ry, angle, 0, TAU);
+    const dx = rx * Math.cos(z * 0.83), dy = ry * Math.sin(z * 0.83);
+    const rim = gradient(X - dx, Y - dy, X + dx, Y + dy, [
+      [0, '#386aff'], [0.27, '#458afa6b'], [0.63, '#58ffda80'], [0.9, '#79ffdb'], [1, '#edffff']
+    ]);
+    ctx.globalAlpha = light * 0.12;
+    stroke(hoop, rim, px(8));
+    ctx.globalAlpha = light;
+    stroke(hoop, rim, Math.max(0.8, px(2.7) / Math.sqrt(depth)));
+  }
+  ctx.globalAlpha = 1;
+}
+function draw(dt = 0) {
+  if (!plot || !W || !H) return;
+  const t = clamp(phase), p = ease(t), v = velocity(t);
+  const dir = reverse ? -1 : 1;
+  const motion = phase >= 1 ? 0 : dir * Math.tanh(v * 740 / P.duration);
+  ctx.fillStyle = '#070a10';
+  ctx.fillRect(0, 0, W, H);
+  ctx.lineCap = ctx.lineJoin = 'round';
+  glow(W * 0.3, H * 0.4, W * 0.47, H * 0.68, '28,107,108', 0.12);
+  if (dt) wake(dt, p, motion);
+  chart(t, p, v);
+  rail(p, motion);
+  card(p, motion);
+  tunnel(p);
+}
+function resize() {
+  const rect = canvas.getBoundingClientRect();
+  W = rect.width; H = rect.height;
+  if (!W || !H) return;
+  DPR = Math.min(2, devicePixelRatio || 1);
+  canvas.width = Math.round(W * DPR);
+  canvas.height = Math.round(H * DPR);
+  ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+  buildPlot();
+  draw();
+}
+
+// Each leg reads the same function forwards. Only the endpoints swap.
+let raf = 0, last = 0;
+function frame(now) {
+  const dt = clamp(now - last, 0, 50);
+  last = now;
+  phase += dt / P.duration;
+  const cycle = 1 + hold() / P.duration;
+  if (phase >= cycle) {
+    phase -= cycle;
+    reverse = !reverse;
+  }
+  if (DPR !== Math.min(2, devicePixelRatio || 1)) resize();
+  else draw(dt / 1000);
+  raf = requestAnimationFrame(frame);
+}
+
+function sync() {
+  cancelAnimationFrame(raf);
+  dots.length = 0;
+  resize();
+  last = performance.now();
+  if (!reduced.matches) raf = requestAnimationFrame(frame);
+}
+addEventListener('resize', resize);
+reduced.addEventListener('change', sync);
+sync();
+<\/script>
+  </script>
+
   <script>
   /* <!--
     Anticipation: present on demand, drag the first handle below zero for a windup.
@@ -210,6 +584,13 @@
       rush:   { good: false, label: 'Sudden jump', curve: 'custom', knobs: { x1: 0.96, x2: 0.04, duration: 1340 } }
     };
     let curve = 'custom', preset = null, enabled = true, playing = !reduced.matches;
+    window.fxTakeVars = () => ({
+      enabled, curve, preset: preset || '',
+      timing: !enabled ? 'Linear motion' : PRESETS[preset]?.label || ({
+        linear: 'Linear motion', in: 'Ease in', out: 'Ease out', both: 'Ease in and out',
+        back: 'Overshoot', custom: 'Custom Bézier', elastic: 'Elastic motion'
+      })[curve]
+    });
     let phase = 0.32, reverse = false, drag = null;
     for (const k of KNOBS) {
       const row = document.createElement('label');

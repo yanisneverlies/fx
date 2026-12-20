@@ -139,6 +139,444 @@ x += (target - x) * w</pre></div>
     </section>
   </main>
 
+  <script type="text/plain" id="fx-take" data-file="camera-lag.html" data-note="One file, Canvas 2D. Drag or steer with the arrow keys. Hold Space to brake.">
+<!doctype html>
+<!-- Camera lag · fx.yanisneverlies.com/camera-lag · MIT
+     {{chase}}. Flight speed {{speed}} units/s.
+     Lag {{lag}} s across and {{vertical}} s vertically, look-ahead {{lead}} s.
+     Dead zone {{zone}} units, side margin {{margin}} units.
+     Spring damping ratio {{damping}}, fixed fraction {{fraction}} per update. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Camera lag</title>
+<style>
+  body { margin: 0; height: 100vh; display: grid; place-items: center; background: #050510; }
+  canvas { width: min(100vw, 160vh); aspect-ratio: 8 / 5; touch-action: none; }
+  canvas:focus:not(:focus-visible) { outline: none; }
+  canvas:focus-visible { outline: 2px solid #d3d7ff; outline-offset: -3px; }
+</style>
+<canvas id="cv" tabindex="0" aria-label="Camera lag"></canvas>
+<script>
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const P = {
+  lag: {{lag}}, vertical: {{vertical}}, lead: {{lead}}, zone: {{zone}},
+  speed: {{speed}}, margin: {{margin}}, damping: {{damping}}, fraction: {{fraction}}
+};
+const enabled = {{enabled}}, spring = {{spring}}, fixed = {{fixed}};
+const straight = {{straight}}, compare = {{compare}};
+
+// Positions are in an 800 by 500 view. One tick is 1/120 second.
+const hz = 120, lap = 1188, twoPi = 2 * Math.PI;
+const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+const wrap = (x, n) => ((x % n) + n) % n;
+const legs = [168, 192, 234, 234, 192, 168];
+function route(i) {
+  if (straight) {
+    const t = wrap(i, 1200) / hz;
+    return { x: P.speed * (Math.min(t, 4) - clamp(t - 5, 0, 4) - 2), y: 0 };
+  }
+  // Integrate a cosine ramp into and out of each cruise. The long
+  // legs have a much gentler arrival than the first hairpin.
+  let t = wrap(i + 125, lap), j = 0;
+  for (; t >= legs[j]; j++) t -= legs[j];
+  const n = legs[j], a = n === 234 ? 78 : 27;
+  const ramp = u => 0.5 * (u - a / Math.PI * Math.sin(Math.PI * u / a));
+  const d = t < a ? ramp(t) : t > n - a ? n - a - ramp(n - t) : t - a / 2;
+  const q = twoPi * wrap(i, lap) / lap;
+  return {
+    x: (j % 2 ? -1 : 1) * (d / (n - a) - 0.5) * 620 * P.speed / 480,
+    y: (89 * Math.cos(2*q + 1.6) + 41 * Math.sin(5*q + 3.1)) * P.speed / 480
+  };
+}
+
+const keys = new Set();
+let pointer = null, tick = 0, offsetX = 0, offsetY = 0, blend = 0;
+const flight = new Array(1201);
+const sample = i => flight[wrap(i, flight.length)];
+function fly(i, manual) {
+  const b = route(i), a = route(i-1);
+  let x = b.x + offsetX, y = b.y + offsetY;
+  if (manual && (pointer || keys.size || blend > 0)) {
+    const prev = sample(i-1);
+    const dx = +keys.has('ArrowRight') - keys.has('ArrowLeft');
+    const dy = +keys.has('ArrowDown') - keys.has('ArrowUp');
+    const steer = pointer || { x: dx, y: dy };
+    const speed = P.speed / Math.max(1, Math.hypot(steer.x, steer.y));
+    const held = pointer || keys.size;
+    blend = held ? 72 : blend - 1;
+    const brake = keys.has(' ');
+    const goalX = held ? (brake ? 0 : steer.x * speed) : (b.x - a.x) * hz;
+    const goalY = held ? (brake ? 0 : steer.y * speed) : (b.y - a.y) * hz;
+    const w = held ? 0.14 : Math.max(0.065, 1 / (1 + blend));
+    x = prev.x + (prev.vx + (goalX - prev.vx) * w) / hz;
+    y = prev.y + (prev.vy + (goalY - prev.vy) * w) / hz;
+    offsetX = x - b.x;
+    offsetY = y - b.y;
+  }
+  const vx = manual ? (x - sample(i-1).x) * hz : (b.x - a.x) * hz;
+  const vy = manual ? (y - sample(i-1).y) * hz : (b.y - a.y) * hz;
+  flight[wrap(i, flight.length)] = { x, y, vx, vy };
+}
+
+function axis(c, s, v, tau, limit, stride) {
+  const goal = s + v * P.lead;
+  const gap = goal - c.x, dt = stride / hz;
+  if (!enabled || (P.zone && Math.abs(gap) <= P.zone)) {
+    if (!enabled) c.x = s;
+    c.u = 0;
+  } else {
+    const g = goal - Math.sign(gap) * P.zone;
+    if (spring) {
+      const omega = 2 / tau;
+      for (let j = 0; j < stride * 2; j++) {
+        c.u += (omega * omega * (g - c.x) - 2 * P.damping * omega * c.u) / 240;
+        c.x += c.u / 240;
+      }
+    } else if (fixed) {
+      c.x += P.fraction * (g - c.x);
+    } else {
+      const w = 1 - Math.exp(-dt / tau);
+      const start = P.zone ? g : c.last;
+      c.x += (start - c.x) * w + (g - start) * (1 - tau * w / dt);
+    }
+  }
+  c.last = goal;
+  if (Math.abs(s - c.x) > limit) {
+    c.x = s - Math.sign(s - c.x) * limit;
+    c.u = 0;
+  }
+}
+const fast = {}, slow = {};
+function follow(cam, i, stride) {
+  const p = sample(i);
+  axis(cam.x, p.x, p.vx, P.lag, 400 - P.margin, stride);
+  axis(cam.y, p.y, p.vy, P.vertical, compare ? 65 : 155, stride);
+  cam.i = i;
+}
+function update(i) {
+  follow(fast, i, 1);
+  if (compare && i % 4 === 0) follow(slow, i, 4);
+}
+function replay() {
+  const first = tick - 1176 - wrap(tick, 4);
+  const p = sample(first);
+  for (const c of [fast, slow]) {
+    c.x = { x: p.x, u: 0, last: p.x + p.vx * P.lead };
+    c.y = { x: p.y, u: 0, last: p.y + p.vy * P.lead };
+  }
+  for (let i = first + 1; i <= tick; i++) update(i);
+}
+function startFlight(at = 0) {
+  tick = at;
+  offsetX = offsetY = blend = 0;
+  for (let i = tick - 1200; i <= tick; i++) fly(i, false);
+  replay();
+}
+function advance() {
+  fly(++tick, true);
+  update(tick);
+}
+
+// Canvas 2D can project a sparse field and reuse small soft light sprites without a shader.
+const canvas = document.getElementById('cv');
+const ctx = canvas.getContext('2d', { alpha: false });
+let W = 0, H = 0, DPR = 1;
+function sprite(colour, size = 96) {
+  const tile = document.createElement('canvas');
+  tile.width = tile.height = size;
+  const g = tile.getContext('2d');
+  const r = size/2;
+  const glow = g.createRadialGradient(r,r,0,r,r,r-1);
+  for (let j = 0; j <= 24; j++) {
+    const t = j/24;
+    glow.addColorStop(t, 'rgba(' + colour + ',' + (Math.exp(-6*t*t)*(1-t*t)) + ')');
+  }
+  g.fillStyle = glow;
+  g.fillRect(0,0,size,size);
+  return tile;
+}
+const violet = sprite('108,90,255'), pearl = sprite('211,215,255',24);
+const mist = sprite('108,90,255',24), gold = sprite('255,157,62',24);
+const fire = sprite('255,73,16');
+function light(tile, x, y, r, h, power) {
+  if (power < 0.003) return;
+  ctx.globalAlpha = Math.min(power, 1);
+  ctx.drawImage(tile, x-r, y-h, 2*r, 2*h);
+}
+let seed = 321;
+function random() {
+  seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+  return seed / 4294967296;
+}
+const sea = Array.from({ length: 1080 }, () => ({
+  x: 2400*random(), z: random(), size: random(), phase: random()*twoPi, scatter: random()-0.5
+}));
+const dust = Array.from({ length: 310 }, () => ({
+  x: random(), y: random(), z: random(), power: random(), phase: random()*twoPi
+}));
+function field(cam, x, y, q, half) {
+  const cx = cam.x.x, cy = cam.y.x;
+  // Keep the horizon in view even after a long climb.
+  const tilt = 148 * Math.tanh(cy/148), pan = 380 * Math.sin(cx/380);
+  light(violet, -85 - 0.14*pan, -27 - 0.18*tilt, 1070, 380, 0.14);
+  light(violet, 230 - 0.32*pan, 32 - 0.24*tilt, 690, 240, 0.12);
+  const base = half === 125 ? 0.56 : 1;
+  light(fire, x, y + 102*base, 330, 107*base, 0.18);
+  for (const m of sea) {
+    const z = wrap(m.z - q/twoPi, 1), depth = 1 / (0.38 + 2.16*z);
+    const world = wrap(m.x - cx, 2400) - 1200;
+    const u = world * depth;
+    if (Math.abs(u) > 448) continue;
+    const wave = 28*Math.sin(0.012*m.x + 14*z + q)
+      + 19*Math.cos(0.024*m.x - 9*z + q) + 13*Math.sin(0.008*m.x + 37*z);
+    const v = (-54 + (176 + wave + m.scatter * 29)*depth)*base - tilt*depth*0.42;
+    if (Math.abs(v) > half + 23) continue;
+    const focus = Math.max(0,depth-1.08);
+    const r = 1.8 + 3.5 * depth * m.size + 8*focus;
+    const b = Math.min(1, z*13, (1-z)*11) * (0.19 + 0.56*m.size*m.size) *
+      (0.75 + 0.25*Math.cos(m.phase + 3*q)) / (1 + 2.6*focus);
+    const d = ((u-x)/163)**2 + ((v-y-92*base)/(83*base))**2;
+    if (d < 1.85) {
+      const heat = Math.exp(-2*d);
+      light(gold, u, v, r*1.8, r*0.88, b*1.45*heat);
+    }
+    light(m.size > 0.84 ? pearl : mist, u, v, r*1.26, r*0.8, b);
+  }
+  for (const m of dust) {
+    const z = wrap(m.z - q/twoPi, 1);
+    const k = 0.22 / (0.12+z);
+    const u = (wrap(m.x - cx/5000,1)-0.5)*5000*k;
+    const v = (wrap(m.y - cy/3000,1)-0.5)*3000*k*base;
+    if (Math.abs(u)>550 || Math.abs(v)>half+150) continue;
+    const blur = Math.max(0,k-0.55);
+    const r = 2.2 + m.power*3 + 25*blur;
+    const b = Math.min(1, z*8, (1-z)*9) * (0.14 + 0.74*m.power**3) *
+      (0.78 + 0.22*Math.sin(m.phase + 2*q)) / (1+5*blur);
+    light(m.power > 0.7 ? pearl : mist, u, v, r, r, b);
+    if (m.power > 0.76) light(mist, u, v, r*4, r*4, b*0.42);
+  }
+}
+
+// Bake one continuous crescent, with the light strongest on the right.
+// Blending it with its reflection moves the highlight across the bank.
+const span = 94, sweep = 16;
+function crescent() {
+  const tile = document.createElement('canvas');
+  tile.width = 480;
+  tile.height = 320;
+  const g = tile.getContext('2d'), pixels = g.createImageData(tile.width,tile.height);
+  const bell = x => Math.exp(-x*x);
+  for (let x = 0; x < tile.width; x++) {
+    const u = ((x+0.5)/2 - 120)/span;
+    const taper = 1-u*u;
+    if (taper <= 0) continue;
+    const edge = sweep - 32*taper*(1+0.18*u*u);
+    const width = 18*taper**1.15;
+    const sun = bell((u-0.42)/0.5);
+    for (let y = 0; y < tile.height; y++) {
+      const d = (y+0.5)/2 - 96 - edge;
+      const k = 4*(x+y*tile.width);
+      const rim = bell(d/(0.6+1.8*taper))*(0.42+0.76*sun)*Math.sqrt(taper);
+      const depth = d/width;
+      const ember = bell(depth < 0 ? 8*depth : depth*depth)*(0.44+0.42*sun);
+      const fold = bell((depth-0.8)/0.16)*taper*(0.16+0.84*sun);
+      const amber = bell(d/(d < 0 ? 1.4*taper : width*0.43))*(0.58+0.42*sun);
+      const bloom = bell(d/(29*Math.sqrt(taper)))*(0.45+0.55*sun)*taper;
+      pixels.data[k]   = 198*ember + 104*fold + 165*rim + 75*bloom + 105*amber;
+      pixels.data[k+1] = 46*ember + 46*fold + 158*amber + 120*rim + 21*bloom;
+      pixels.data[k+2] = 17*amber + 13*fold + 202*rim + 4*bloom;
+      pixels.data[k+3] = 255;
+    }
+  }
+  g.putImageData(pixels,0,0);
+  return tile;
+}
+const foil = crescent();
+function pose(i) {
+  const p = sample(i), q = twoPi*wrap(i,lap)/lap;
+  const steer = Math.tanh((p.x - sample(i-12).x) / 48);
+  const bank = 0.58*steer + 0.055*Math.sin(5*q);
+  const lift = Math.tanh(p.vy/300);
+  return { bank, steer, sx: 1-0.15*steer*steer+0.055*lift, sy: 1+0.18*lift };
+}
+
+// Both filaments start at the rolled tips. As the wake ages the
+// separation reverses, leaving the centreline on the flown path.
+function wake(i, p) {
+  const left = [], right = [], length = 108; // 0.9 s at 120 Hz
+  for (let j = 0; j <= length; j++) {
+    const t = j/length, a = sample(i-j), { bank, sx, sy } = pose(i-j);
+    // Let the roll unwind downstream, especially at sharp reversals.
+    const angle = bank*(1-t)**2;
+    const c = Math.cos(angle), s = Math.sin(angle);
+    const x = (0.91-0.34*t)*(a.x-p.x) - sweep*sy*s;
+    const y = 265*t + 0.29*(a.y-p.y) + sweep*sy*c;
+    const r = span*sx*(Math.cos(Math.PI*t) + 1.8*t*Math.exp(-10*t))*(1-0.26*t);
+    left.push({ x:x-r*c, y:y-r*s });
+    right.push({ x:x+r*c, y:y+r*s });
+  }
+  for (const path of [left,right]) {
+    for (let j = 0; j < path.length; j++) {
+      const t = j/length;
+      light(fire,path[j].x,path[j].y,22,22,0.036*Math.sin(Math.PI*t)*(1-t));
+    }
+    for (let j = 0; j < 13; j++) {
+      const m = dust[path === left ? j : j+13];
+      const t = wrap(m.z + 13*wrap(i,lap)/lap,1);
+      const k = Math.floor(t*length), f = t*length-k;
+      const x = path[k].x*(1-f) + path[k+1].x*f + (m.x-0.5)*t*45;
+      const y = path[k].y*(1-f) + path[k+1].y*f + (m.y-0.5)*t*45;
+      light(gold,x,y,5,5,Math.sin(t*Math.PI)*(1-t)*0.56);
+    }
+    const a = path[0], b = path.at(-1);
+    const fade = ctx.createLinearGradient(a.x,a.y,b.x,b.y);
+    fade.addColorStop(0,'#ff974814');
+    fade.addColorStop(0.18,'#ffb760a8');
+    fade.addColorStop(0.38,'#ff863a93');
+    fade.addColorStop(0.73,'#ff551439');
+    fade.addColorStop(1,'#da240000');
+    ctx.strokeStyle = fade;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    for (const point of path) ctx.lineTo(point.x,point.y);
+    for (const [width,power] of [[6,0.06],[2.8,0.1],[1.45,0.48]]) {
+      ctx.lineWidth = width;
+      ctx.globalAlpha = power;
+      ctx.stroke();
+    }
+  }
+}
+
+function wing(i) {
+  const { bank, steer, sx, sy } = pose(i);
+  ctx.save();
+  ctx.rotate(bank);
+  ctx.scale(sx,sy);
+  light(fire,0,0,245,136,0.35);
+  light(fire,44*steer,-5,139,64,0.32);
+  ctx.globalAlpha = 0.5 + 0.5*steer;
+  ctx.drawImage(foil,-120,-96,240,160);
+  ctx.scale(-1,1);
+  ctx.globalAlpha = 0.5 - 0.5*steer;
+  ctx.drawImage(foil,-120,-96,240,160);
+  ctx.restore();
+}
+
+function view(cam, centre, half) {
+  const i = cam.i, p = sample(i), q = twoPi*wrap(i,lap)/lap;
+  const x = p.x-cam.x.x, y = p.y-cam.y.x;
+  ctx.save();
+  ctx.translate(400,centre);
+  if (compare) {
+    ctx.beginPath();
+    ctx.rect(-400,-half,800,2*half);
+    ctx.clip();
+  }
+  ctx.globalCompositeOperation = 'lighter';
+  field(cam,x,y,q,half);
+  ctx.translate(x,y);
+  if (compare) ctx.scale(0.68,0.68);
+  wake(i,p);
+  wing(i);
+  ctx.restore();
+  if (compare) {
+    ctx.fillStyle = '#dfdfef';
+    ctx.font = '500 ' + clamp(12*800/W,15,28) + 'px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText((cam === slow ? '30' : '120') + ' Hz  ·  ' + Math.round(Math.abs(x)) + ' units', 776, centre-half+48);
+  }
+}
+function draw() {
+  if (!W || !H) return;
+  ctx.setTransform(canvas.width/800, 0, 0, canvas.height/500, 0, 0);
+  ctx.fillStyle = '#050510';
+  ctx.fillRect(0,0,800,500);
+  if (compare) {
+    view(slow,125,125);
+    view(fast,375,125);
+  } else view(fast,250,250);
+}
+let budget = 2, misses = 0;
+const ratio = () => Math.min(budget,devicePixelRatio || 1);
+function resize() {
+  const r = canvas.getBoundingClientRect();
+  W = r.width; H = r.height;
+  if (!W || !H) return;
+  DPR = ratio();
+  canvas.width = Math.round(W*DPR);
+  canvas.height = Math.round(H*DPR);
+  draw();
+}
+
+function release() {
+  keys.clear();
+  pointer = null;
+}
+function steer(e) {
+  const r = canvas.getBoundingClientRect();
+  if (!r.width || !r.height) { pointer = null; return; }
+  const y = (e.clientY-r.top)/r.height;
+  const centre = compare ? (pointer.centre ?? (y < 0.5 ? 0.25 : 0.75)) : 0.5;
+  pointer = { id: e.pointerId, centre, x: ((e.clientX-r.left)/r.width - 0.5)*2.6,
+    y: (y-centre)*(compare ? 5.2 : 2.6) };
+}
+canvas.addEventListener('pointerdown', e => {
+  if (!W || !H || reduced.matches || !e.isPrimary || e.button !== 0) return;
+  canvas.setPointerCapture(e.pointerId);
+  pointer = {};
+  steer(e);
+});
+canvas.addEventListener('pointermove', e => {
+  if (pointer?.id === e.pointerId) steer(e);
+});
+for (const name of ['pointerup','pointercancel','lostpointercapture']) {
+  canvas.addEventListener(name, e => { if (pointer?.id === e.pointerId) pointer = null; });
+}
+canvas.addEventListener('keydown', e => {
+  if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key)) return;
+  e.preventDefault();
+  if (e.repeat || reduced.matches) return;
+  keys.add(e.key);
+});
+canvas.addEventListener('keyup', e => keys.delete(e.key));
+canvas.addEventListener('blur', release);
+window.addEventListener('blur', release);
+
+let raf = 0, last = 0, remainder = 0;
+function frame(now) {
+  const dt = clamp((now-last)/1000,0,0.05);
+  last = now;
+  remainder += dt * hz;
+  const count = Math.floor(remainder + 1e-9);
+  remainder -= count;
+  for (let j = 0; j < count; j++) advance();
+  if (DPR > 1 && W * DPR > 800) {
+    misses = dt > 0.022 ? misses + 1 : Math.max(0, misses - 1);
+    if (misses >= 12) {
+      budget = Math.max(1, DPR - 0.5);
+      misses = 0;
+    }
+  }
+  if (DPR !== ratio()) resize();
+  else draw();
+  raf = requestAnimationFrame(frame);
+}
+
+function sync() {
+  cancelAnimationFrame(raf);
+  release();
+  remainder = 0;
+  startFlight();
+  resize();
+  last = performance.now();
+  if (!reduced.matches) raf = requestAnimationFrame(frame);
+}
+addEventListener('resize', resize);
+reduced.addEventListener('change', sync);
+sync();
+<\/script>
+  </script>
+
   <script>
   /* <!--
     Anticipation: absent on purpose, a reversal should answer the controls straight away.
@@ -177,6 +615,11 @@ x += (target - x) * w</pre></div>
     const P = {};
     let playing = !reduced.matches, enabled = !reduced.matches;
     let spring = false, fixed = false, straight = false, compare = false, preset = null;
+    window.fxTakeVars = () => ({
+      enabled, spring, fixed, straight, compare,
+      chase: (!enabled ? 'Locked camera' : spring ? 'Spring chase' : fixed ? 'Fixed fraction chase' : 'Exponential chase')
+        + (straight ? ' on a straight run' : ' through turns') + (compare ? ' at 30 and 120 Hz' : '')
+    });
     for (const k of KNOBS) {
       const row = document.createElement('label');
       row.className = 'fx-knob';
