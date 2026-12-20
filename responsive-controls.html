@@ -126,6 +126,90 @@
     </section>
   </main>
 
+  <script type="text/plain" id="fx-take" data-file="responsive-controls.js" data-note="A platform controller in pixels and milliseconds. Give it ledges and feed it key changes.">
+/* Responsive controls · fx.yanisneverlies.com/responsive-controls · MIT
+   {{summary}} Input delay {{delay}} ms.
+   Rise {{height}} px in {{rise}} ms. Run {{speed}} px/s, accelerate at {{accel}} and brake at {{brake}} px/s². */
+
+// Feet start on the first ledge. Each ledge is [left, right, top], y increases down.
+// const hero = controller([[26,227,380], [294,506,336], [573,774,380]], 85);
+// hero.steer(1); hero.jump(true); // release with jump(false), stop with steer(0)
+// const { x, y } = hero.advance(elapsedMs); // draw here, reset after a fall
+// Physics only. Skip decorative motion when hero.reducedMotion is true.
+export function controller(ledges, x = ledges[0][0]) {
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const grace = {{graceMs}}, memory = {{bufferMs}};
+  const variableHeight = {{variable}}, keep = {{retained}};
+  const impulse = 2 * {{height}} / ({{rise}} / 1000);
+  const gravity = impulse / ({{rise}} / 1000);
+  const band = {{hangBand}};
+  const dt = .005;{{queue}}
+  let y = ledges[0][2], vx = 0, vy = 0, floor = 0, direction = 0;
+  let now = 0, remainder = 0, edge = null, pending = null;
+  let held = false, sustain = false;
+
+  function launch() {
+    floor = -1;
+    edge = pending = null; // spend both windows once
+    vy = -impulse;
+    sustain = true;
+  }
+
+  function apply(key, value) {
+    if (key === 'steer') { direction = Math.sign(value); return; }
+    if (held === value) return;
+    held = value;
+    if (!held) {
+      pending = null;
+      if (sustain && variableHeight) {
+        if (vy < 0) vy *= keep;
+        sustain = false;
+      }
+    } else if (floor >= 0 || (grace && edge !== null && now - edge <= grace)) launch();
+    else if (memory) pending = now;
+  }
+
+  function step() {
+    now += 5;
+    const limit = (direction ? {{accel}} : {{brake}}) * dt;
+    const next = vx + Math.max(-limit, Math.min(limit, direction * {{speed}} - vx));
+    x += (vx + next) * dt / 2;
+    vx = next;
+    if (floor >= 0 && (x < ledges[floor][0] || x > ledges[floor][1])) {
+      floor = -1;
+      edge = now;
+    }
+    if (floor < 0 && edge !== now) {
+      const g = sustain && vy >= -band && vy < band ? gravity / 2 : gravity;
+      const before = y;
+      y += vy * dt + .5 * g * dt * dt;
+      vy += g * dt;
+      // Only catch a platform while crossing its top on the way down.
+      if (vy > 0) floor = ledges.findIndex(([a,b,h]) => x >= a && x <= b && before <= h && y >= h);
+      if (floor >= 0) {
+        y = ledges[floor][2];
+        vy = 0;
+        sustain = false;
+        edge = null;
+        if (held && pending !== null && now - pending <= memory) launch();
+        pending = null;
+      }
+    }{{flush}}
+  }
+
+  return {
+    steer: direction => {{dispatch}}('steer', direction),
+    jump: down => {{dispatch}}('jump', down),
+    get reducedMotion() { return still.matches; },
+    advance(ms) {
+      remainder += Math.max(0, Math.min(ms, 100));
+      for (; remainder >= 5; remainder -= 5) step();
+      return { x, y, vx, vy, grounded: floor >= 0 };
+    }
+  };
+}
+  </script>
+
   <script>
   /* <!--
     Anticipation: absent on purpose, a windup would spend the player's input time.
@@ -173,6 +257,29 @@
     const P = Object.fromEntries(KNOBS.map(k => [k.id, k.value]));
     const flags = { effect: true, coyote: true, buffer: true, variable: true };
     const on = key => flags.effect && flags[key];
+    window.fxTakeVars = v => {
+      const graceMs = on('coyote') ? v.grace : 0;
+      const bufferMs = on('buffer') ? v.memory : 0;
+      const delayed = +v.delay > 0;
+      return {
+        graceMs, bufferMs, variable: on('variable'), retained: v.keep / 100,
+        hangBand: flags.effect && +v.band ? `impulse * ${v.band} / 100` : 0,
+        summary: flags.effect
+          ? `Coyote time ${graceMs} ms, buffer ${bufferMs} ms. Release keeps ${on('variable') ? v.keep : 100}% of rise speed. Hang band ${v.band}%.`
+          : 'Assists off. Every jump gets the full arc.',
+        dispatch: delayed ? 'enqueue' : 'apply',
+        queue: delayed ? `
+  const queue = [];
+  function enqueue(key, value) {
+    queue.push({ key, value, at: now + ${v.delay} });
+  }` : '',
+        flush: delayed ? `
+    while (queue.length && queue[0].at <= now) {
+      const { key, value } = queue.shift();
+      apply(key, value);
+    }` : ''
+      };
+    };
     const ledges = [[26,227,380], [294,506,336], [573,774,380]];
     const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
     const STEP = 5, dt = STEP / 1000, PERIOD = 6600;

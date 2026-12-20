@@ -130,6 +130,45 @@
     </section>
   </main>
 
+  <script type="text/plain" id="fx-take" data-file="timing-budgets.js" data-note="Three interruptible timings. Run your action on tap and let the motion catch up.">
+/* Timing budgets · fx.yanisneverlies.com/timing-budgets · MIT
+   {{description}}. Playback {{rate}}×. */
+
+// Make one per target. Slot 0, 1 or 2 picks the left, middle or right budget.
+// Call tap() alongside the action. paint gets depth for a key, openness for
+// a menu, or position between two pages. Start closed or on the first page.
+// const tap = feedback(p => key.style.transform = `translateY(${6*p}px)`);
+// key.addEventListener('click', tap);
+export function feedback(paint, slot = 1, rows = slot + 1) {
+  const mode = '{{mode}}', motionEnabled = {{enabled}};
+  const duration = {{budgetMs}};
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const ease = u => 1 - (1 - u) ** 2;
+  let value = 0, start = 0, goal = 0, at = 0, frame = 0;
+
+  function tick(now) {
+    const u = motionEnabled && !still.matches ? Math.max(0, Math.min(1, (now - at) / duration)) : 1;
+    if (mode === 'press') {
+      // Spend a third going down and two thirds coming back.
+      value = u < 1/3 ? start + (1 - start) * ease(3*u) : 1 - ease((3*u - 1)/2);
+    } else {
+      const f = mode === 'page' ? u*u*(3 - 2*u) : ease(u);
+      value = start + (goal - start) * f;
+    }
+    frame = u < 1 ? requestAnimationFrame(tick) : 0;
+    paint(value);
+  }
+
+  return function tap() {
+    cancelAnimationFrame(frame);
+    start = value; // reverse from the last painted position
+    goal = 1 - goal;
+    at = performance.now();
+    tick(at);
+  };
+}
+  </script>
+
   <script>
   /* <!--
     Anticipation: absent on purpose, the first frame should acknowledge the tap.
@@ -205,6 +244,16 @@
     const depth = (u,s=0) => u < 1/3 ? s + (1-s)*ease(3*u) : 1 - ease((3*u-1)/2);
     const slide = u => u*u*(3-2*u);
     const budget = (base, rows) => Math.round(base * Math.sqrt(rows/2));
+    window.fxTakeVars = v => {
+      const label = mode === 'lengths' ? (scaled ? 'Menus scaled by distance' : 'Equal-time menus')
+        : { press: 'Key press', menu: 'Menu', page: 'Page change' }[mode];
+      // Keep rows adjustable for callers comparing menus of different lengths.
+      const budget = mode !== 'lengths' ? `[${v.left}, ${v.middle}, ${v.right}][slot]`
+        : scaled ? `Math.round(${v.middle} * Math.sqrt(rows / 2))` : v.middle;
+      const budgetMs = +v.rate === 1 ? budget : `${budget} / ${v.rate}`;
+      return { mode, budgetMs, enabled, description: enabled
+        ? `${label} in ${[0,1,2].map(duration).join(' / ')} ms` : `${label} with motion off` };
+    };
     function duration(i) {
       if (!enabled) return 0;
       if (mode === 'lengths') return scaled ? budget(P.middle, i+1) : P.middle;
