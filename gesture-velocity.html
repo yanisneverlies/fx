@@ -123,6 +123,118 @@
       </ol>
     </section>
   </main>
+  <script type="text/plain" id="fx-take" data-file="gesture-velocity.js" data-note="One module, no libraries. Flick a card between five stops and catch it mid-flight.">
+/* Gesture velocity · fx.yanisneverlies.com/gesture-velocity · MIT
+   {{samples}} samples, rate {{rate}} per ms, limit {{limit}} gaps/s, edge stretch {{band}},
+   snap {{speed}} rad/s, damping ratio {{damping}}, velocity enabled: {{enabled}}. */
+
+// Centre the card at rest. Leave room for two gaps on either side.
+// const detach = flick(document.querySelector('.card'), 80);
+export function flick(card, gap = 80) {
+  const P = { samples: {{samples}}, rate: {{rate}}, limit: {{limit}}, band: {{band}},
+              speed: {{speed}}, damping: {{damping}} };
+  const enabled = {{enabled}};
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const { touchAction, translate } = card.style;
+  card.style.touchAction = 'pan-y pinch-zoom';
+  let x = 0, v = 0, goal = 0, drag = null, raf = 0, last;
+  const paint = () => { card.style.translate = stretch(x) * gap + 'px'; };
+
+  // Raw position in gaps, time in seconds. Apply resistance only at the display boundary.
+  const clamp = (v, a, b) => Math.max(a, Math.min(v, b));
+  const nearest = x => clamp(Math.round(x), -2, 2);
+  function stretch(x) {
+    const d = Math.abs(x) - 2;
+    if (d <= 0) return x;
+    const pull = P.band * d;
+    return Math.sign(x) * (2 + pull / (1 + pull / 0.56));
+  }
+  // Fit a line to recent positions. A pause before release kills the throw.
+  function estimate(points, now) {
+    const end = points.length - 1;
+    if (end < 1 || now - points[end].t >= 0.06) return 0;
+    let start = Math.max(0, end + 1 - P.samples);
+    while (start < end && now - points[start].t > 0.2) start++;
+    let mt = 0, mx = 0;
+    for (let i = start; i <= end; i++) {
+      mt += points[i].t;
+      mx += points[i].x;
+    }
+    mt /= end - start + 1;
+    mx /= end - start + 1;
+    let tx = 0, tt = 0;
+    for (let i = start; i <= end; i++) {
+      const dt = points[i].t - mt;
+      tx += dt * (points[i].x - mx);
+      tt += dt * dt;
+    }
+    return tt > 0 ? tx / tt : 0;
+  }
+  // Sum the remaining travel under exponential decay, then round to a stop.
+  function project(x, velocity) {
+    const u = enabled ? clamp(velocity, -P.limit, P.limit) : 0;
+    const p = x + u * P.rate / (1000 * (1 - P.rate));
+    return { u, p, g: nearest(p) };
+  }
+  // Closed form of a damped spring over one frame, including critical damping.
+  function spring(x, v, g, dt) {
+    const w = P.speed, a = w * P.damping, b = w * Math.sqrt(1 - P.damping ** 2);
+    const e = Math.exp(-a * dt), c = Math.cos(b * dt), s = b ? Math.sin(b * dt) / b : dt;
+    const d = x - g;
+    return { x: g + e * (d * c + (v + a * d) * s),
+             v: e * (v * c - (w * w * d + a * v) * s) };
+  }
+
+  function frame(now) {
+    ({ x, v } = spring(x, v, goal, Math.max(0, now - last) / 1000));
+    last = now;
+    if (still.matches || (Math.abs(goal - x) < 0.001 && Math.abs(v) < 0.01)) {
+      x = goal; v = 0;
+    } else raf = requestAnimationFrame(frame);
+    paint();
+  }
+
+  function record(e) {
+    const points = drag.points, last = points.at(-1);
+    const t = e.timeStamp / 1000;
+    x = drag.start + (e.clientX - drag.client) / gap;
+    if (last && (last.x === x || t < last.t)) return;
+    if (last && last.t === t) points.pop();
+    points.push({ t, x });
+    if (points.length > P.samples) points.shift();
+  }
+  function down(e) {
+    if (drag || !e.isPrimary || e.button !== 0) return;
+    card.setPointerCapture(e.pointerId);
+    cancelAnimationFrame(raf);
+    drag = { id: e.pointerId, start: x, client: e.clientX, points: [] };
+    record(e);
+  }
+  function move(e) {
+    if (e.pointerId !== drag?.id) return;
+    for (const sample of e.getCoalescedEvents?.() || []) record(sample);
+    record(e);
+    paint();
+  }
+  function release(e) {
+    if (e.pointerId !== drag?.id) return;
+    const up = e.type === 'pointerup';
+    if (up) record(e);
+    const velocity = up ? estimate(drag.points, e.timeStamp / 1000) : 0;
+    drag = null;
+    ({ u: v, g: goal } = project(x, velocity));
+    frame(last = performance.now());
+  }
+  const events = { pointerdown: down, pointermove: move, pointerup: release,
+                   pointercancel: release, lostpointercapture: release };
+  for (const [type, fn] of Object.entries(events)) card.addEventListener(type, fn);
+  return () => {
+    cancelAnimationFrame(raf);
+    for (const [type, fn] of Object.entries(events)) card.removeEventListener(type, fn);
+    Object.assign(card.style, { touchAction, translate });
+  };
+}
+  </script>
   <script>
   /* <!--
     1. Anticipation: present, the automatic flick draws back slightly. Real drags track directly.
@@ -137,6 +249,8 @@
   --> */
   (() => {
     // Canvas 2D draws both sets of fibres as curves, clipped to the glass, without pixel processing.
+    window.fxTakeVars = () => ({ enabled });
+
     const KNOBS = [
       { id: 'samples', sym: 'N', label: 'Recent samples', min: 2, max: 12, step: 1, value: 5, unit: '',
         does: 'How many points get a say in the final speed.', cause: 'A longer history smooths out shaky hands but reacts late to a turn.' },

@@ -154,6 +154,80 @@ detail.style.transform = home;</pre></div>
     </section>
   </main>
 
+  <script type="text/plain" id="fx-take" data-file="interruptible.js" data-note="Tap twice. Compare a spring with three ways to interrupt an easing.">
+/* Interruptible animation · fx.yanisneverlies.com/interruptible-animation · MIT
+   Speed {{rate}}×, second tap {{delay}} ms, duration {{duration}} ms.
+   Stiffness {{stiffness}}, damping ratio {{damping}}. */
+
+const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+function bezier(x1, y1, x2, y2) {
+  const f = (u, a, b) => 3 * a * u * (1 - u) ** 2 + 3 * b * u * u * (1 - u) + u ** 3;
+  return p => {
+    if (p <= 0 || p >= 1) return clamp(p, 0, 1);
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 24; i++) { const u = (lo + hi) / 2; if (f(u, x1, x2) < p) lo = u; else hi = u; }
+    return f((lo + hi) / 2, y1, y2);
+  };
+}
+const ease = bezier(0.4, 0, 0.2, 1);
+
+// const panel = interruptible(x => card.style.scale = 0.25 + 0.75*x);
+// card.onclick = panel.toggle;
+// panel.doubleTap(); // also try 'locked', 'restart' and 'reverse' from rest
+export function interruptible(paint, mode = 'spring') {
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const k = {{stiffness}}, drag = 2 * {{damping}} * Math.sqrt(k);
+  let x = 0, v = 0, goal = 0, from = 0, elapsed = 0, span = 0;
+  let frame = 0, last = 0, second = Infinity;
+
+  function aim(next) {
+    if (next === goal || (mode === 'locked' && elapsed < span)) return;
+    goal = next;
+    if (mode === 'spring') return; // keep position and velocity
+    if (mode === 'restart') x = 1 - goal;
+    from = x;
+    elapsed = 0;
+    span = {{duration}} / 1000 * (mode === 'reverse' ? Math.abs(goal - x) : 1);
+  }
+
+  function tick(now) {
+    let dt = Math.min(.1, (now - last) / 1000) * {{rate}};
+    last = now;
+    while (dt > 0) {
+      const h = Math.min(dt, 1/240, second);
+      if (mode === 'spring') {
+        v += (k * (goal - x) - drag * v) * h;
+        x += v * h;
+      } else {
+        elapsed += h;
+        x = elapsed >= span ? goal : from + (goal - from) * ease(elapsed / span);
+      }
+      dt -= h;
+      second -= h;
+      if (second <= 0) { second = Infinity; aim(0); }
+    }
+    const done = elapsed >= span && Math.abs(x-goal) < .001 && Math.abs(v) < .02;
+    if (done) { x = goal; v = 0; }
+    frame = done && second === Infinity ? 0 : requestAnimationFrame(tick);
+    paint(x);
+  }
+
+  function to(open, twice = false) {
+    second = twice ? {{delay}} / 1000 : Infinity;
+    if (still.matches) {
+      cancelAnimationFrame(frame);
+      frame = v = span = 0;
+      paint(x = goal = twice ? 0 : Number(open));
+      return;
+    }
+    aim(Number(open));
+    if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); }
+  }
+  paint(0);
+  return { to, toggle: () => to(!goal), doubleTap: () => to(true, true) };
+}
+  </script>
+
   <script>
   /* <!--
     Anticipation: absent on purpose, the card must answer a tap on the same frame.

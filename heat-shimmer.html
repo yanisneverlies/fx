@@ -122,6 +122,179 @@
       </ol>
     </section>
   </main>
+  <script type="text/plain" id="fx-take" data-file="heat-shimmer.html" data-note="One file, WebGL2. Move across the wire to steer the heat.">
+<!doctype html>
+<!-- Heat shimmer · fx.yanisneverlies.com/heat-shimmer · MIT
+     Amplitude {{amp}} px, frequency {{freq}} per 100 px, rise {{rise}} px/s, boil {{boil}},
+     hot layer {{layer}}%, {{oct}} octaves, mirage {{mirage}}. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heat shimmer</title>
+<style>
+html, body { margin: 0; height: 100%; background: #06070b; }
+canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+</style>
+<canvas id="cv"></canvas>
+<script>
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const canvas = document.getElementById('cv');
+const gl = canvas.getContext('webgl2', { antialias: false });
+const FS = `#version 300 es
+precision highp float;
+uniform highp sampler3D uNoise;
+uniform vec2 uRes, uScale, uPhase;
+uniform float uHot;
+const float uAmp = {{amp:f}}, uFreq = {{freq:f}}, uLayer = {{layer:f}} / 100.;
+const float uMirage = {{mirage:f}};
+const int uOct = {{oct}};
+out vec4 o;
+
+// Smoothly interpolate the eight neighbours of each random pair in hardware.
+vec2 fbm(vec3 p) {
+  vec2 sum = vec2(0.);
+  float weight = 1., total = 0.;
+  for (int i = 0; i < 6; ++i) {
+    if (i >= uOct) break;
+    vec3 f = fract(p);
+    vec3 uv = (floor(p) + f*f*(3. - 2.*f) + 0.5) / 64.;
+    sum += weight * textureLod(uNoise, uv, 0.).rg;
+    total += weight;
+    p = 2. * p + vec3(1.7, 9.2, 3.1);
+    weight *= 0.5;
+  }
+  return 2. * sum / total - 1.;
+}
+
+float bell(float x) { return exp(-x*x); }
+
+// A circular aperture cuts across closely spaced vertical strips of light.
+vec3 disc(vec2 p) {
+  vec2 r = p / uRes.y - vec2(0., 0.265);
+  float d = length(r) - 0.346;
+  float aa = 0.65 / (uRes.y * uScale.y);
+  float inside = 1. - smoothstep(-aa, aa, d);
+  float pitch = max(5.4, uRes.y * 0.018);
+  float phase = 6.2831853 * p.x / pitch;
+  float rib = 0.5 + 0.5 * cos(phase);
+  float peak = rib * rib * rib;
+  float light = 0.09 + 0.29 * rib + 0.62 * peak;
+  float top = smoothstep(-0.23, 0.36, r.y - 0.3*r.x);
+  vec3 tint = mix(vec3(1., 0.245, 0.035), vec3(1., 0.91, 0.73), top);
+  float rim = exp(-abs(d)*190.);
+  float haze = exp(-max(d, 0.) * 14.);
+  vec3 col = tint * (inside * light * 0.9 + rim * 0.33);
+  col += vec3(0.125, 0.036, 0.014) * haze;
+  return col;
+}
+
+void main() {
+  vec2 px = gl_FragCoord.xy / uScale;
+  vec2 p = px - uRes * vec2(0.5, 0.295);
+  vec2 r = p / uRes.y;
+  float y = abs(r.y);
+  float spot = bell((r.x - uHot) / 0.17);
+  float wire = 1. - smoothstep(0.32, 0.71, abs(r.x));
+  float w = 1. - smoothstep(0., 0.14, y);
+  float fade = p.y >= 0. ? 1. - smoothstep(0., uLayer, y) : w;
+  float m = fade * wire * (0.74 + 0.26 * spot);
+  vec2 off = vec2(0.);
+  if (m > 0. && uAmp > 0.) {
+    vec3 q = vec3(vec2(p.x, 2.2 * (p.y - uPhase.x)) * (uFreq / 100.), uPhase.y);
+    off = uAmp * m * fbm(q);
+  }
+
+  vec3 col = vec3(0.023, 0.022, 0.029);
+  if (p.y >= 0.) col += disc(p + off);
+  else if (w > 0. && uMirage > 0.)
+    col += uMirage * w * disc(p * vec2(1., -2.4) + off * vec2(1.6, 1.));
+
+  // A hairline core, tight orange bloom and a broad, dim halo.
+  float heat = wire * (0.68 + 0.32 * spot);
+  float core = 1. - smoothstep(0., 1.15 + 0.3*spot, abs(p.y));
+  col += heat * vec3(1.2, 1.05, 0.88) * core;
+  col += heat * vec3(0.86, 0.26, 0.045) * exp(-y * 95.);
+  col += heat * vec3(0.3, 0.07, 0.022) * exp(-y * 15.);
+  col += spot * vec3(0.33, 0.16, 0.045) * exp(-y * 42.);
+
+  o = vec4(col, 1.);
+}`;
+
+function shader(type, src) {
+  const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, shader(gl.VERTEX_SHADER, `#version 300 es
+in vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }`));
+gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog);
+if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+gl.useProgram(prog);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+const U = name => gl.getUniformLocation(prog, name);
+// One repeatable volume, two independent channels. No texture uploads during playback.
+function noiseVolume() {
+  const bytes = new Uint8Array(64 * 64 * 64 * 2);
+  let seed = 7351;
+  for (let i = 0; i < bytes.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    bytes[i] = seed >>> 24;
+  }
+  return bytes;
+}
+gl.bindTexture(gl.TEXTURE_3D, gl.createTexture());
+gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+gl.texImage3D(gl.TEXTURE_3D, 0, gl.RG8, 64, 64, 64, 0, gl.RG, gl.UNSIGNED_BYTE, noiseVolume());
+
+gl.uniform1i(U('uNoise'), 0);
+const res = U('uRes'), scale = U('uScale'), phase = U('uPhase'), spot = U('uHot');
+let time = 0, hot = 0, pointer = null;
+canvas.onpointermove = e => {
+  pointer = Math.max(-.35, Math.min(.35, (e.offsetX - canvas.clientWidth/2) / canvas.clientHeight));
+};
+canvas.onpointerleave = () => pointer = null;
+function draw() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  gl.uniform2f(res, w, h);
+  gl.uniform2f(scale, canvas.width / w, canvas.height / h);
+  gl.uniform2f(phase, time * {{rise}}, time * {{boil}});
+  gl.uniform1f(spot, hot);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+
+function resize() {
+  const dpr = Math.min(2, devicePixelRatio);
+  canvas.width = Math.round(canvas.clientWidth * dpr);
+  canvas.height = Math.round(canvas.clientHeight * dpr);
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  draw();
+}
+
+let last, raf;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  time += dt;
+  const target = pointer ?? .235 * Math.sin(2.4 * time * {{boil}});
+  hot += (target - hot) * (1 - Math.exp(-dt * (pointer === null ? 5 : 14)));
+  draw();
+  raf = requestAnimationFrame(frame);
+}
+function sync() {
+  cancelAnimationFrame(raf);
+  last = performance.now();
+  resize();
+  if (!reduced.matches) raf = requestAnimationFrame(frame);
+}
+addEventListener('resize', resize);
+reduced.addEventListener('change', sync);
+sync();
+<\/script>
+  </script>
 
   <script>
   /* <!--

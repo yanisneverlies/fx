@@ -274,6 +274,83 @@ toast.remove()</pre></div>
     </section>
   </main>
 
+  <script type="text/plain" id="fx-take" data-file="toast-stack.js" data-note="Add a toast, dismiss it mid-rise. The others glide into the gap.">
+/* Enter and exit · fx.yanisneverlies.com/enter-and-exit · MIT
+   Enter {{enter}} ms, exit {{exit}}%, rise {{rise}} px, depth {{depth}}%, blur {{blur}} px. */
+
+// Give the stack a width and anchor it by its bottom edge.
+// const notify = toastStack(document.querySelector('#notifications'));
+// const dismiss = notify('Draft saved'); // click the toast or call dismiss()
+export function toastStack(stack) {
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const enter = {{enter}}, exit = enter * {{exit}} / 100;
+  const easing = 'cubic-bezier(.32,.72,0,1)';
+  const away = {
+    opacity: 0, transform: `translateY({{rise}}px) scale(${1 - {{depth}}/100})`,
+    filter: 'blur({{blur}}px) brightness(.55)'
+  };
+  const rest = { opacity: 1, transform: 'none', filter: 'blur(0px) brightness(1)' };
+  const live = [];
+  if (getComputedStyle(stack).position === 'static') stack.style.position = 'relative';
+  stack.setAttribute('aria-live', 'polite');
+
+  // Move the wrapper independently of the fade.
+  function layout(delay = 0) {
+    const tops = live.map(c => c.slot.getBoundingClientRect().top);
+    let bottom = 0;
+    live.forEach((c, i) => {
+      c.move?.cancel();
+      c.slot.style.bottom = bottom + 'px';
+      const box = c.slot.getBoundingClientRect();
+      bottom += box.height + 10;
+      const dy = tops[i] - box.top;
+      if (c.placed && !still.matches && Math.abs(dy) > .5) {
+        c.move = c.slot.animate({ transform: [`translateY(${dy}px)`, 'none'] },
+          { duration: enter, easing, delay, fill: 'backwards' });
+      }
+      c.placed = true;
+    });
+  }
+
+  return function notify(message) {
+    if (live.length === 4) live.at(-1).dismiss();
+    const slot = document.createElement('div');
+    slot.style.cssText = 'position:absolute;left:0;right:0';
+    const toast = document.createElement('button');
+    toast.type = 'button';
+    toast.textContent = message + '   ×';
+    toast.setAttribute('aria-label', 'Dismiss ' + message);
+    toast.style.cssText = 'width:100%;padding:16px;border:1px solid #ffffff24;border-radius:16px;background:#141825;color:white;text-align:left;cursor:pointer';
+    slot.append(toast);
+    stack.append(slot);
+    const item = { slot, toast, dismiss };
+    live.unshift(item);
+    layout();
+    const arrival = still.matches ? null : toast.animate(
+      [away, { opacity: 1, offset: .5 }, rest], { duration: enter, easing });
+
+    function dismiss() {
+      const i = live.indexOf(item);
+      if (i < 0) return;
+      live.splice(i, 1);
+      if (document.activeElement === toast) (live[i] || live[i-1])?.toast.focus();
+      slot.inert = true;
+      item.move?.pause();
+      if (still.matches) { slot.remove(); layout(); return; }
+      // Sample before cancelling so a half-entered toast never jumps to rest.
+      const { opacity, transform, filter } = getComputedStyle(toast);
+      arrival?.cancel();
+      const leave = toast.animate([{ opacity, transform, filter }, away],
+        { duration: exit, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
+      leave.onfinish = () => slot.remove();
+      layout(exit * .45);
+    }
+    toast.onclick = dismiss;
+    return dismiss;
+  };
+}
+  </script>
+
   <script>
   /* <!--
     Anticipation: absent on purpose, a toast should answer the tap at once.
