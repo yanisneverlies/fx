@@ -165,6 +165,399 @@
     </section>
   </main>
 
+  <script type="text/plain" id="fx-take" data-file="ripples.html" data-note="One file, WebGL2, no libraries. Tap the pond or drag a wake across the tiles.">
+<!doctype html>
+<!-- Ripples · fx.yanisneverlies.com/ripples · MIT
+     Waves travel at {{speed}}% of the long side per second on a {{grid}}-cell grid.
+     Damping {{damping}}/s, drop size {{size}}%, strength {{strength}}%, refraction {{bend}}%, light {{light}}×. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ripples</title>
+<style>
+  body { margin: 0; background: #06070b; }
+  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; cursor: grab; }
+</style>
+<canvas id="gl"></canvas>
+<script type="module">
+const P = {
+  speed: {{speed}}, damping: {{damping}}, size: {{size}}, strength: {{strength}},
+  bend: {{bend}}, light: {{light}}, grid: {{grid}}
+};
+const canvas = document.getElementById('gl');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+// ---------------------------------------------------- glazed koi mural
+// A single painting under the water. Set the grout across the fish too.
+function paintScene(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  let seed = 9341;
+  const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const tau = 2 * Math.PI;
+  const scale = Math.max(w, h) / 1000;
+  const half = Math.min(w, h) / (2 * scale);
+  g.translate(w / 2, h / 2);
+  if (h > w) g.rotate(Math.PI / 2);
+  g.scale(scale, scale);
+  g.lineCap = g.lineJoin = 'round';
+
+  function path(d, fill, stroke, width = 1) {
+    const p = new Path2D(d);
+    if (fill) { g.fillStyle = fill; g.fill(p); }
+    if (stroke) { g.strokeStyle = stroke; g.lineWidth = width; g.stroke(p); }
+    return p;
+  }
+  function dot(x, y, r, colour) {
+    g.fillStyle = colour;
+    g.beginPath(); g.arc(x, y, r, 0, tau); g.fill();
+  }
+  const bed = g.createRadialGradient(-110, -90, 12, 0, 0, 610);
+  bed.addColorStop(0, '#226663');
+  bed.addColorStop(0.52, '#113e46');
+  bed.addColorStop(1, '#071d2c');
+  g.fillStyle = bed; g.fillRect(-500, -half, 1000, half * 2);
+
+  // Slender golden fronds along the two banks.
+  function frond(x, y, angle, size) {
+    g.save(); g.translate(x, y); g.rotate(angle); g.scale(size, size);
+    path('M0 0 Q80 -42 244 6', null, '#ae965b', 2);
+    for (let i = 1; i < 10; i++) {
+      const t = i / 10;
+      g.save();
+      g.translate(160*t + 84*t*t, -84*t + 90*t*t);
+      g.rotate((i % 2 ? -1 : 1) * (1.2 - t * 0.8) + 0.25*t);
+      g.scale(1.3 - t * 0.7, 1 - t * 0.42);
+      path('M0 0 Q20 -20 78 -12 Q34 -10 0 0', '#d1b276');
+      path('M0 0 Q32 8 78 -12 Q40 -12 0 0', '#877855');
+      g.restore();
+    }
+    g.restore();
+  }
+  frond(-530, -half + 70, 0.45, 1.15);
+  frond(-450, -half - 30, 1.07, 0.84);
+  frond(530, half - 50, 3.58, 1.3);
+  frond(400, half + 40, 4.28, 0.71);
+
+  function koi(x, y, angle, size, red) {
+    g.save(); g.translate(x, y); g.rotate(angle); g.scale(size, size);
+    const ink = '#12363b', gold = '#e9ba6f', pearl = '#f3edd3';
+    const silk = red ? '#e47b42' : '#bdd4bd';
+    const edge = red ? '#ffbd68' : '#f9e9bd';
+    // A split tail and a pair of soft, ribbed fins.
+    path('M-238 24 C-285 20 -274 -44 -350 -73 Q-326 -36 -313 -10 Q-345 -14 -368 13 C-302 -8 -307 54 -238 41 Z', silk, edge, 2);
+    for (let i = 0; i < 6; i++) {
+      path('M-245 32 Q-290 34 -' + (312 + 5*i) + ' -' + (8 + 10*i), null, edge, 1.4);
+      path('M-242 35 Q-292 ' + (32 + i*5) + ' -' + (318 + 6*i) + ' ' + (i - 4), null, edge, 1.2);
+    }
+    for (const side of [-1, 1]) {
+      g.save(); g.scale(1, side);
+      path('M-54 24 Q-63 73 -133 82 Q-133 32 -85 22 Z', silk, edge, 2);
+      for (let i = 0; i < 6; i++) path('M-66 29 Q-75 ' + (38 + i*6) + ' -126 ' + (49 + i*5), null, edge, 1.5);
+      path('M-4 9 Q21 19 14 36', null, gold, 1.7);
+      g.restore();
+    }
+    const body = path('M0 0 C-4 -43 -79 -63 -148 -29 S-230 25 -269 16 Q-279 32 -263 42 C-202 66 -165 22 -103 34 Q-22 50 0 8 Z', red ? '#ef5729' : pearl, gold, 2.6);
+    g.save(); g.clip(body);
+    const mark = red ? pearl : '#ed5128';
+    path('M-8 -32 Q-9 5 -29 7 T-62 -21 L-56 -57 Z M-87 -55 Q-70 -24 -92 2 Q-141 16 -131 -22 L-149 -48 Z M-115 53 Q-145 -8 -175 4 T-218 63 Z M-223 -4 Q-248 34 -221 62 L-264 64 L-270 17 Z', mark);
+    path('M-70 -49 Q-82 -12 -67 -9 T-45 -43 Z M-137 12 Q-152 18 -146 33 L-128 38 Z M-199 0 Q-211 41 -230 23 L-239 -12 Z', ink);
+    // Scales follow the bend of the spine.
+    g.strokeStyle = 'rgba(255,236,178,.35)'; g.lineWidth = 1.1;
+    for (let i = 0; i < 16; i++) {
+      const sx = -60 - 11*i, sy = 9 - 18*Math.cos(i*0.225);
+      for (let j = -3; j <= 3; j++) {
+        g.beginPath();
+        g.arc(sx, sy + j*14 + (i % 2)*7, 9, 2.2, 4.1); g.stroke();
+      }
+    }
+    const glaze = g.createLinearGradient(0, -49, 8, 48);
+    glaze.addColorStop(0, '#fff7ba55'); glaze.addColorStop(0.42, '#ffffff00');
+    glaze.addColorStop(1, '#07283480');
+    g.fillStyle = glaze; g.fillRect(-280, -60, 300, 130);
+    g.restore();
+    path('M-76 -8 Q-112 -15 -182 15 Q-130 -14 -76 -8', edge, gold, 1.4);
+    for (const side of [-1, 1]) {
+      g.save(); g.scale(1, side);
+      path('M-47 7 Q-49 22 -31 29', null, '#95432d99', 1.6);
+      dot(-22, 21, 6, gold); dot(-21, 21, 4.2, '#081c20'); dot(-20, 19, 1.5, pearl);
+      g.restore();
+    }
+    g.restore();
+  }
+  const fit = Math.min(1, half / 210);
+  koi(-64, -109*fit, -0.77, 1.05*fit, false);
+  koi(68, 98*fit, 2.35, 0.92*fit, true);
+
+  // One irregular glaze per tile, a dark joint and a narrow lit bevel.
+  g.save(); g.rotate(-0.15);
+  const tile = 34;
+  for (let y = -612; y < 590; y += tile) {
+    for (let x = -612; x < 590; x += tile) {
+      g.globalAlpha = rand() * 0.19;
+      g.fillStyle = rand() > 0.55 ? '#92e3cb' : '#001d30';
+      g.fillRect(x, y, tile, tile);
+      g.globalAlpha = 0.66;
+      g.strokeStyle = '#02171e'; g.lineWidth = 1.35;
+      g.strokeRect(x, y, tile, tile);
+      g.globalAlpha = 0.09 + 0.16*rand();
+      path('M' + (x+1.7) + ' ' + (y+32) + 'v-30.3h30', null, '#b6f6df', 1);
+    }
+  }
+  g.restore();
+  for (let i = 0; i < 3400; i++) {
+    dot(rand()*1000 - 500, (rand()*2 - 1)*half, 0.3 + 1.1*rand(), i % 2 ? '#fffaca33' : '#02233142');
+  }
+  const shade = g.createLinearGradient(0, -half, 0, half);
+  shade.addColorStop(0, '#01122452'); shade.addColorStop(0.32, '#09303500');
+  shade.addColorStop(0.7, '#01172512'); shade.addColorStop(1, '#031117cc');
+  g.fillStyle = shade; g.fillRect(-500, -half, 1000, half*2);
+  return c;
+}
+
+// -------------------------------------------------------------- optics
+// WebGL2 lets every display pixel refract the tile painting and reflect sky at DPR 2.
+const gl = canvas.getContext('webgl2', { antialias: false, alpha: false });
+const VS = `#version 300 es
+precision highp float;
+out vec2 uv;
+void main() {
+  vec2 p = vec2(gl_VertexID == 1 ? 2.0 : 0.0, gl_VertexID == 2 ? 2.0 : 0.0);
+  uv = vec2(p.x, 1.0 - p.y);
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}`;
+const FS = `#version 300 es
+precision highp float;
+in vec2 uv;
+uniform highp sampler2D uHeight;
+uniform sampler2D uFloor;
+uniform vec2 uCell;
+uniform float uDepth, uLight;
+out vec4 colour;
+
+float heightAt(vec2 delta) {
+  return texture(uHeight, uv + delta).r;
+}
+void main() {
+  // Heights are measured in cell widths. Both textures have y down.
+  vec2 dx = vec2(uCell.x, 0.0), dy = vec2(0.0, uCell.y);
+  vec2 slope = 0.5 * vec2(heightAt(dx) - heightAt(-dx),
+                                heightAt(dy) - heightAt(-dy));
+  vec3 normal = normalize(vec3(-slope, 1.0));
+  vec2 tilt = slope * (0.28 / max(0.28, length(slope)));
+  vec2 offset = (0.25 * uDepth) * tilt * (uCell / min(uCell.x, uCell.y));
+  vec3 tile = texture(uFloor, uv + offset).rgb;
+
+  // A cool sky to the upper left, a dark bank opposite and one hot spot.
+  vec3 ray = reflect(vec3(0.0, 0.0, -1.0), normal);
+  vec2 sun = vec2(-0.6, -0.8);
+  float facing = dot(ray.xy, sun);
+  float sky = smoothstep(-0.05, 0.18, facing);
+  float shade = smoothstep(0.0, 0.15, -facing);
+  float rim = smoothstep(0.0, 0.22, length(ray.xy));
+  vec2 delta = ray.xy - (sun * 0.155 + (uv - 0.5) * 0.065);
+  float glint = exp(-dot(delta, delta) * 650.0) * max(ray.z, 0.0);
+  vec3 light = vec3(0.52, 0.84, 1.0) * (0.25 * sky + 0.072 * rim)
+             + vec3(1.0, 0.97, 0.85) * glint;
+  colour = vec4(tile * (1.0 - 0.32 * uLight * shade) + uLight * light, 1.0);
+}`;
+
+function shader(type, source) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, source); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, shader(gl.VERTEX_SHADER, VS));
+gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog);
+if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+gl.useProgram(prog);
+const U = {};
+for (const n of ['uHeight', 'uFloor', 'uCell', 'uDepth', 'uLight']) U[n] = gl.getUniformLocation(prog, n);
+function texture(unit, sampler, wrap) {
+  gl.activeTexture(gl.TEXTURE0 + unit);
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
+  gl.uniform1i(sampler, unit);
+}
+texture(0, U.uFloor, gl.MIRRORED_REPEAT);
+texture(1, U.uHeight, gl.CLAMP_TO_EDGE);
+function draw() {
+  if (!current) return;
+  gl.activeTexture(gl.TEXTURE1);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, nx, ny, gl.RED, gl.FLOAT, current);
+  gl.uniform2f(U.uCell, 1 / nx, 1 / ny);
+  gl.uniform1f(U.uDepth, P.bend / 100);
+  gl.uniform1f(U.uLight, P.light);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+
+// --------------------------------------------------------------- waves
+const HZ = 240;
+let nx, ny, current, previous;
+let tick = 0, returns = [], fraction = 0, nextRain = 0, automatic = true;
+const pointers = new Map();
+function step() {
+  const b = P.damping / (2 * HZ);
+  const inertia = (1 - b) / (1 + b);
+  const push = (P.speed * P.grid / (100 * HZ)) ** 2 / (1 + b);
+  const a = current, out = previous;
+  for (let y = 0; y < ny; y++) {
+    // Copy the nearest cell across each wall for a zero normal derivative.
+    const top = y ? -nx : 0, bottom = y === ny - 1 ? 0 : nx;
+    for (let x = 0, i = y * nx; x < nx; x++, i++) {
+      const h = a[i];
+      const lap = (x ? a[i-1] : h) + (x === nx-1 ? h : a[i+1]) + a[i+top] + a[i+bottom] - 4*h;
+      out[i] = h + inertia * (h - out[i]) + push * lap;
+    }
+  }
+  previous = a; current = out;
+  tick++;
+  for (let i = returns.length - 1; i >= 0; i--) {
+    const d = returns[i];
+    if (tick >= d.at) {
+      dent(d.x, d.y, d.width, d.depth);
+      returns.splice(i, 1);
+    }
+  }
+}
+
+// A smooth hollow with a displaced rim. Adding it to both time levels
+// preserves the velocity of every wave already passing through.
+function dent(x, y, width, depth) {
+  const s = Math.max(1.5, width);
+  const left = Math.max(0, Math.floor(x - 4*s)), right = Math.min(nx-1, Math.ceil(x + 4*s));
+  const top = Math.max(0, Math.floor(y - 4*s)), bottom = Math.min(ny-1, Math.ceil(y + 4*s));
+  for (let j = top; j <= bottom; j++) {
+    for (let i = left; i <= right; i++) {
+      const q = ((i-x)**2 + (j-y)**2) / (2*s*s);
+      const h = depth * (q - 1) * Math.exp(-q);
+      current[j*nx+i] += h;
+      previous[j*nx+i] += h;
+    }
+  }
+}
+const radius = () => Math.max(1.5, P.size * P.grid / 100);
+const amplitude = () => P.strength * P.grid / 100;
+function drop(x, y, amount = 1) {
+  const s = radius(), a = amount * amplitude();
+  dent(x, y, s, a);
+  returns.push({ x, y, width: s*0.8, depth: a*0.42, at: tick+48 });
+  const angle = Math.random() * Math.PI * 2;
+  for (let i = 0; i < 2; i++) {
+    const dir = angle + i*(2.5 + Math.random()), dist = (2.4 + 1.8*Math.random()) * s;
+    returns.push({
+      x: x + Math.cos(dir)*dist, y: y + Math.sin(dir)*dist,
+      width: s*0.5, depth: a*0.14, at: tick + 26 + Math.floor(40*Math.random()),
+    });
+  }
+}
+function spot(u, v, amount) {
+  drop(u*nx - 0.5, v*ny - 0.5, amount);
+}
+
+// The first paint is a real snapshot of two crossing waves, even paused.
+function startPond() {
+  const long = Math.max(canvas.width, canvas.height);
+  nx = Math.max(2, Math.round(P.grid * canvas.width / long));
+  ny = Math.max(2, Math.round(P.grid * canvas.height / long));
+  current = new Float32Array(nx*ny);
+  previous = new Float32Array(nx*ny);
+  gl.activeTexture(gl.TEXTURE1);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, nx, ny, 0, gl.RED, gl.FLOAT, null);
+  tick = 0; fraction = 0;
+  returns = []; pointers.clear();
+  spot(0.40, 0.43);
+  for (let j = 0; j < 116; j++) {
+    if (j === 43) spot(0.59, 0.55, 0.88);
+    step();
+  }
+  nextRain = tick + 126;
+  draw();
+}
+
+function advance(dt) {
+  if (!current) return;
+  fraction += dt * HZ;
+  while (fraction >= 1) {
+    if (automatic && tick >= nextRain) {
+      spot(.16 + .68*Math.random(), .2 + .6*Math.random(), .78 + .35*Math.random());
+      nextRain = tick + 3.5*HZ;
+    }
+    step();
+    fraction--;
+  }
+}
+function resize() {
+  const r = canvas.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
+  if (current && w === canvas.width && h === canvas.height) return;
+  canvas.width = w; canvas.height = h;
+  gl.viewport(0, 0, w, h);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, paintScene(w, h));
+  if (current && Math.abs(nx/ny - w/h) < 0.01) draw();
+  else startPond();
+}
+function position(e) {
+  const r = canvas.getBoundingClientRect();
+  const clamp = t => Math.max(0, Math.min(1, t));
+  return { x: clamp((e.clientX-r.left)/Math.max(1,r.width))*nx - 0.5, y: clamp((e.clientY-r.top)/Math.max(1,r.height))*ny - 0.5 };
+}
+canvas.addEventListener('pointerdown', e => {
+  if (!current || e.button !== 0) return;
+  canvas.setPointerCapture(e.pointerId);
+  const p = position(e);
+  pointers.set(e.pointerId, p);
+  automatic = false;
+  if (reduce.matches) dent(p.x, p.y, radius(), amplitude());
+  else drop(p.x, p.y);
+  draw();
+});
+canvas.addEventListener('pointermove', e => {
+  const p = pointers.get(e.pointerId);
+  if (!p) return;
+  const end = position(e);
+  const dx = end.x - p.x, dy = end.y - p.y;
+  const distance = Math.hypot(dx, dy);
+  // Even spacing along the stroke, independent of pointer event rate.
+  const gap = radius() * 0.85;
+  if (distance < gap) return;
+  for (let t = gap; t <= distance; t += gap) {
+    p.x += dx * gap / distance; p.y += dy * gap / distance;
+    dent(p.x, p.y, radius()*0.83, amplitude()*0.26);
+  }
+  if (reduce.matches) draw();
+});
+const release = e => pointers.delete(e.pointerId);
+for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(event, release);
+// Keep the first frame as a still and respond to changes in motion preference.
+let raf = 0, last = 0;
+function frame(now) {
+  const dt = Math.min(.05, Math.max(0, (now - last) / 1000));
+  last = now;
+  advance(dt);
+  draw();
+  raf = requestAnimationFrame(frame);
+}
+function sync() {
+  cancelAnimationFrame(raf);
+  last = performance.now();
+  if (!reduce.matches) raf = requestAnimationFrame(frame);
+}
+addEventListener('resize', resize);
+reduce.addEventListener('change', sync);
+resize();
+sync();
+<\/script>
+  </script>
+
   <script>
   /* <!--
   Anticipation: absent on purpose. The pond cannot know where a pebble will land.
@@ -204,6 +597,7 @@
       P[k.id] = k.value;
       const row = document.createElement('label');
       row.className = 'fx-knob';
+      row.dataset.knob = k.id;
       row.innerHTML = `<span>${k.label}</span><output></output><input type="range" min="${k.min}" max="${k.max}" step="${k.step}" value="${k.value}">`;
       const input = row.querySelector('input'), out = row.querySelector('output');
       const show = () => { P[k.id] = +input.value; out.textContent = P[k.id].toString() + k.unit; };

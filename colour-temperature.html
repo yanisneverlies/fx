@@ -120,6 +120,264 @@
     </section>
   </main>
 
+  <script type="text/plain" id="fx-take" data-file="colour-temperature.html" data-note="One file, WebGL2, no libraries. Drag to turn and lift the two lamps.">
+<!doctype html>
+<!-- Colour temperature · fx.yanisneverlies.com/colour-temperature · MIT
+     Lamp A at {{left}} K, lamp B at {{right}} K and {{fill}}% strength.
+     White balance {{white}} K. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Colour temperature</title>
+<style>
+  body { margin: 0; background: #06070b; }
+  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; cursor: grab; }
+</style>
+<canvas id="gl"></canvas>
+<script type="module">
+const P = {
+  left: {{left}}, right: {{right}}, white: {{white}}, fill: {{fill}}
+};
+const canvas = document.getElementById('gl');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+// Wyman, Sloan & Shirley (2013), equation 4. Sample the observer once.
+const observer = [];
+for (let nm = 360; nm <= 830; nm += 5) {
+  const g = (centre, left, right) => {
+    const t = (nm - centre) * (nm < centre ? left : right);
+    return Math.exp(-0.5 * t * t);
+  };
+  observer.push([
+    nm * 1e-9,
+    .362*g(442,.0624,.0374) + 1.056*g(599.8,.0264,.0323) - .065*g(501.1,.049,.0382),
+    .821*g(568.8,.0213,.0247) + .286*g(530.9,.0613,.0322),
+    1.217*g(437,.0845,.0278) + .681*g(459,.0385,.0725)
+  ]);
+}
+function xyz(T) {
+  let X = 0, Y = 0, Z = 0;
+  for (const [w, x, y, z] of observer) {
+    const power = 1 / (w ** 5 * Math.expm1(.014387768775 / (w*T)));
+    X += x*power; Y += y*power; Z += z*power;
+  }
+  return [X/Y, 1, Z/Y];
+}
+const cones = ([x,y,z]) => [
+  .8951*x + .2664*y - .1614*z,
+  -.7502*x + 1.7135*y + .0367*z,
+  .0389*x - .0685*y + 1.0296*z
+];
+const display = cones([.3127/.329, 1, .3583/.329]);
+function lamp(T, white) {
+  const [l,m,s] = cones(xyz(T)).map((c,i) => c * display[i] / white[i]);
+  // Inverse Bradford, then XYZ (D65) to linear sRGB.
+  const x = .9869929*l - .1470543*m + .1599627*s;
+  const y = .4323053*l + .5183603*m + .0492912*s;
+  const z = -.0085287*l + .0400428*m + .9684867*s;
+  const rgb = [
+    3.24096994*x - 1.53738318*y - .49861076*z,
+    -.96924364*x + 1.8759675*y + .04155506*z,
+    .05563008*x - .20397696*y + 1.05697151*z
+  ];
+  const peak = Math.max(...rgb);
+  return rgb.map(c => Math.max(0, c/peak));
+}
+
+const TAU = Math.PI*2;
+function rig(p, turn = 0, lift = 0) {
+  const a = turn + .95*Math.sin(p) - .43;
+  const b = turn + .92*Math.sin(p+.47) - .58;
+  return [
+    [-1.86*Math.cos(a), lift-1.86*Math.sin(a), 1.82+.63*Math.sin(2*p+.3)],
+    [1.86*Math.cos(b), lift+1.86*Math.sin(b), 1.82-.63*Math.sin(2*p+.3)]
+  ];
+}
+// WebGL2 solves six curved surfaces and mixes two lamps per pixel in one pass.
+const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false });
+const VS = `#version 300 es
+void main() {
+  vec2 p = gl_VertexID == 0 ? vec2(-1.) : gl_VertexID == 1 ? vec2(3.,-1.) : vec2(-1.,3.);
+  gl_Position = vec4(p, 0., 1.);
+}`;
+const FS = `#version 300 es
+precision highp float;
+uniform vec2 centre;
+uniform float scale;
+uniform vec3 posA, posB, colA, colB;
+out vec4 frag;
+
+float light(vec3 d, vec3 n) {
+  vec3 l = normalize(d);
+  vec3 h = normalize(l + vec3(0.,0.,1.));
+  float a = dot(n,l);
+  float diffuse = .5 * (a + sqrt(a*a + .135));
+  float reflection = pow(max(0., dot(n,h)), 10.);
+  return .022 + (1.62*diffuse + .62*reflection)*4./(1.+dot(d,d));
+}
+vec3 encode(vec3 c) {
+  return mix(12.92*c, 1.055*pow(c,vec3(1./2.4))-.055, greaterThan(c,vec3(.0031308)));
+}
+
+void main() {
+  vec2 p = (gl_FragCoord.xy - centre)*scale;
+  // A faint spill behind the stack, fading completely before the canvas boundary.
+  float field = 1. - smoothstep(.1, .99, length(p*vec2(.65,1.)));
+  vec3 ground = vec3(.002,.0023,.0032) + .008*field*(colA+colB);
+  float grain = fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
+  if (abs(p.x)>1.43 || abs(p.y)>.9) {
+    frag = vec4(encode(ground)+grain/255.,1.);
+    return;
+  }
+
+  // Orthographic rays. Bend each disc sideways, then solve the front
+  // half of its ellipsoid in local coordinates (u,v,depth).
+  vec4 local[6];
+  float best = -2., edge = -10., shade = 0.;
+  int front = -1;
+  vec3 normal = vec3(0.,0.,1.);
+  for (int i=0; i<6; ++i) {
+    float t = float(i)*.4 - 1.;
+    float r = .78 - .18*t*t;
+    float phase = 4.3*p.y + .84*t;
+    float slope = .154*4.3*cos(phase);
+    vec2 q = p - vec2(.81*t+.154*sin(phase), .136*sin(2.92*t));
+    float angle = .39+.20*t;
+    vec2 du = vec2(cos(angle),-sin(angle));
+    vec2 dv = vec2(-du.y,du.x);
+    float u = dot(q,du), v = dot(q,dv);
+    float base = .14*t - .88*u;
+    local[i] = vec4(u/.42, v, base, r);
+    float h = r*r - dot(local[i].xy,local[i].xy);
+
+    // Transform the gradient back through the bend. Its screen length
+    // converts the implicit edge error into a one-pixel coverage ramp.
+    du.y -= du.x*slope;
+    dv.y -= dv.x*slope;
+    vec2 grad = (u/(.42*.42))*du + v*dv;
+    float border = h / max(.00001, 2.*length(grad));
+    edge = max(edge,border);
+    if (border < -.75*scale) continue;
+    float depth = sqrt(max(h,0.));
+    float z = base + .68*depth;
+    if (z > best && (h>=0. || front<0)) {
+      front = i;
+      best = z;
+      normal = vec3(.88*depth*du + .68*grad, depth);
+      shade = .42 + .7*max(0., (z-.14*t)/r);
+    }
+  }
+
+  vec3 colour = encode(ground);
+  if (front>=0) {
+    // Approximate contact shadows from clearance in each neighbour's space.
+    for (int i=0; i<6; ++i) {
+      if (i==front) continue;
+      vec4 q = local[i];
+      float gap = length(vec3(q.xy,(best-q.z)/.68)) - q.w;
+      shade *= 1. - .968*exp(-6.5*max(0.,gap));
+    }
+    vec3 n = normalize(normal), point = vec3(p,best);
+    vec3 rgb = shade*(colA*light(posA-point,n) + colB*light(posB-point,n));
+    float peak = max(max(rgb.r,rgb.g),rgb.b);
+    float gain = peak<=.6 ? 1. : (1.-.4*exp(-2.5*(peak-.6)))/peak;
+    rgb = mix(rgb*gain,vec3(1.),.66*(1.-gain));
+    colour = mix(colour,encode(rgb),smoothstep(-.75*scale,.75*scale,edge));
+  }
+  frag = vec4(colour + grain/255.,1.);
+}`;
+
+const program = gl.createProgram();
+for (const [type, source] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) {
+  const shader = gl.createShader(type);
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  gl.attachShader(program, shader);
+}
+gl.linkProgram(program);
+if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+  throw new Error(gl.getAttachedShaders(program).map(s => gl.getShaderInfoLog(s)).join('\n') + gl.getProgramInfoLog(program));
+}
+gl.useProgram(program);
+const U = {};
+for (const key of ['centre', 'scale', 'posA', 'posB', 'colA', 'colB']) U[key] = gl.getUniformLocation(program, key);
+
+// Keep the sampled temperatures fixed while the lamps move.
+const white = cones(xyz(P.white));
+gl.uniform3fv(U.colA, lamp(P.left, white));
+gl.uniform3fv(U.colB, lamp(P.right, white).map(v => v * P.fill / 100));
+let phase = 0, turn = 0, lift = 0, aim = 0, height = 0, drag = null, release = 0;
+let W = 1, H = 1;
+function draw() {
+  const [a,b] = rig(phase, turn, lift);
+  gl.uniform3fv(U.posA, a);
+  gl.uniform3fv(U.posB, b);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+function resize() {
+  W = Math.max(1, canvas.clientWidth);
+  H = Math.max(1, canvas.clientHeight);
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  canvas.width = Math.max(1, Math.round(W*dpr));
+  canvas.height = Math.max(1, Math.round(H*dpr));
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.uniform2f(U.centre, canvas.width*.486, canvas.height*.51);
+  gl.uniform1f(U.scale, 2/Math.min(canvas.width/1.6, canvas.height));
+  draw();
+}
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+function steer(x,y) {
+  aim = clamp(x, -Math.PI, Math.PI);
+  height = clamp(y, -1.6, 1.6);
+  if (reduce.matches) { turn = aim; lift = height; draw(); }
+}
+canvas.addEventListener('pointerdown', e => {
+  if (!e.isPrimary || e.button !== 0) return;
+  canvas.setPointerCapture(e.pointerId);
+  canvas.style.cursor = 'grabbing';
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, turn, lift };
+  steer(turn, lift);
+});
+canvas.addEventListener('pointermove', e => {
+  if (drag?.id !== e.pointerId) return;
+  steer(drag.turn + (e.clientX-drag.x)*TAU/W, drag.lift + (drag.y-e.clientY)*4/H);
+});
+canvas.addEventListener('lostpointercapture', e => {
+  if (drag?.id !== e.pointerId) return;
+  drag = null;
+  release = 300;
+  canvas.style.cursor = 'grab';
+});
+
+function advance(dt) {
+  phase = (phase + TAU*dt/9.9) % TAU;
+  release = Math.max(0, release - dt*1000);
+  const held = drag || release;
+  if (!held) aim = height = 0;
+  const follow = 1 - Math.exp(-dt/(held ? .042 : .49));
+  turn += (aim-turn)*follow;
+  lift += (height-lift)*follow;
+}
+// Keep the first frame as a still and respond to changes in motion preference.
+let raf = 0, last = 0;
+function frame(now) {
+  const dt = Math.min(.05, Math.max(0, (now - last) / 1000));
+  last = now;
+  advance(dt);
+  draw();
+  raf = requestAnimationFrame(frame);
+}
+function sync() {
+  cancelAnimationFrame(raf);
+  last = performance.now();
+  if (!reduce.matches) raf = requestAnimationFrame(frame);
+}
+addEventListener('resize', resize);
+reduce.addEventListener('change', sync);
+resize();
+sync();
+<\/script>
+  </script>
+
   <script>
   /* <!--
     Anticipation: absent on purpose, moving a lamp changes the light immediately.

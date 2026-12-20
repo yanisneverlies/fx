@@ -141,6 +141,276 @@
     </section>
   </main>
 
+  <script type="text/plain" id="fx-take" data-file="specular-highlights.html" data-note="One file, WebGL2, no libraries. Drag the strip light across the surface.">
+<!doctype html>
+<!-- Specular highlights · fx.yanisneverlies.com/specular-highlights · MIT
+     {{modelName}} on {{surface}}. Light span {{span}}°, strength {{power}}.
+     GGX roughness {{rough}}, reflectance {{f0}}. Phong exponent {{phong}}, Blinn–Phong {{blinn}}. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Specular highlights</title>
+<style>
+  body { margin: 0; background: #06070b; }
+  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; cursor: grab; }
+</style>
+<canvas id="gl"></canvas>
+<script type="module">
+const P = {
+  rough: {{rough}}, f0: {{f0}}, phong: {{phong}}, blinn: {{blinn}},
+  span: {{span}}, power: {{power}}
+};
+const canvas = document.getElementById('gl');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+const shape = '{{shape}}', model = '{{model}}';
+let time = 0, target = null, release = 0;
+let lightX = -.42, lightY = .43;
+const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, depth: true });
+const VS = `#version 300 es
+layout(location=0) in vec3 position;
+layout(location=1) in vec3 normal;
+uniform vec2 scale;
+out vec3 vNormal;
+out float vDepth;
+void main() {
+  vNormal = normal;
+  vDepth = position.z;
+  gl_Position = vec4(scale*position.xy, -position.z, 1.);
+}`;
+const FS = `#version 300 es
+precision highp float;
+in vec3 vNormal;
+in float vDepth;
+uniform vec3 light[9];
+uniform float width2, f0, power, exponent;
+uniform int mode;
+uniform bool twist;
+out vec4 colour;
+const vec3 V = vec3(0.,0.,1.);
+float sq(float x) { return x*x; }
+
+void main() {
+  vec3 N = normalize(vNormal);
+  vec3 dx = dFdx(N), dy = dFdy(N);
+  float q = min(.04, .25*(dot(dx,dx)+dot(dy,dy)));
+  float a2 = width2 + q;
+  float k = min(exponent,(mode == 2 ? .5 : 2.)/max(q,1e-7));
+  float nv = N.z;
+  float gv = sqrt(nv*nv*(1.-a2)+a2);
+  float spec = 0., diffuse = 0.;
+  for (int i=0; i<9; i++) {
+    vec3 L = light[i];
+    float nl = dot(N,L);
+    if (nl <= 0. || nv <= 0.) continue;
+    diffuse += nl;
+    if (mode == 0) continue;
+    if (mode == 2) {
+      vec3 R = reflect(-L,N);
+      spec += .1*pow(clamp(dot(R,V),0.,1.), k);
+      continue;
+    }
+    vec3 H = normalize(L + V);
+    float nh = clamp(dot(N,H),0.,1.);
+    if (mode == 3) {
+      spec += .1*pow(nh,k);
+      continue;
+    }
+    // GGX. Visibility includes the denominator of the Cook-Torrance BRDF.
+    float D = a2/(3.14159265*sq(1.+(a2-1.)*nh*nh));
+    float vis = .5/(nl*gv + nv*sqrt(nl*nl*(1.-a2)+a2));
+    float F = f0+(1.-f0)*pow(max(0.,1.-dot(V,H)),5.);
+    spec += nl*D*vis*F;
+  }
+
+  float fill = max(0.,dot(N,vec3(.54,-.73,.42)));
+  vec3 c = vec3(.0028,.0036,.008) + vec3(.004,.003,.015)*fill;
+  c += vec3(.001,.003,.019)*diffuse*(power/(82.*9.));
+  if (mode != 0) {
+    c += vec3(.114,.405,1.)*spec*(power/9.);
+    c += vec3(.5,.32,1.)*.47*pow(fill,18.);
+  }
+  if (twist) c *= clamp(.63+1.95*vDepth,.12,1.);
+  // Lift the blue and cyan shoulders, then roll each channel off below white.
+  c *= 1.+.7*c/(1.+.35*c);
+  colour = vec4(.99*pow(c/(1.+c),vec3(.56)),1.);
+}`;
+
+function shader(type, source) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, source);
+  gl.compileShader(s);
+  return s;
+}
+const prog = gl.createProgram();
+const vert = shader(gl.VERTEX_SHADER, VS), frag = shader(gl.FRAGMENT_SHADER, FS);
+gl.attachShader(prog, vert); gl.attachShader(prog, frag);
+gl.linkProgram(prog);
+if (!gl.getProgramParameter(prog, gl.LINK_STATUS))
+  throw new Error(gl.getProgramInfoLog(prog) + gl.getShaderInfoLog(vert) + gl.getShaderInfoLog(frag));
+gl.useProgram(prog);
+const U = {};
+for (const name of ['scale','width2','f0','power','exponent','mode','twist'])
+  U[name] = gl.getUniformLocation(prog,name);
+U.light = gl.getUniformLocation(prog,'light[0]');
+gl.enable(gl.DEPTH_TEST);
+gl.enable(gl.CULL_FACE);
+gl.clearColor(.023,.029,.045,1);
+gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
+for (let i=0; i<2; i++) {
+  gl.enableVertexAttribArray(i);
+  gl.vertexAttribPointer(i,3,gl.FLOAT,false,24,i*12);
+}
+
+// Sweep an ellipse through three half turns. Advance v by half a turn to close the seam.
+// Build only on a change of shape, with central differences for smooth vertex normals.
+const tau = Math.PI * 2;
+function mesh(shape) {
+  const loop = shape === 'twist', nu = 224, nv = 96;
+  const vertices = new Float32Array(nu*nv*6);
+  const indices = new Uint16Array(nu*(loop ? nv : nv-1)*6);
+  const at = (i,j) => ((i+nu)%nu)*nv + (j+nv)%nv;
+  let count = 0, xmin = 2, xmax = -2, ymin = 2, ymax = -2;
+  for (let i=0; i<nu; ++i) {
+    const u = tau*i/nu, c = Math.cos(u), s = Math.sin(u);
+    const a = 1.5*u + .09, ca = Math.cos(a), sa = Math.sin(a);
+    for (let j=0; j<nv; ++j) {
+      const v = loop ? tau*j/nv+.5*u : Math.PI*(j/(nv-1)-.5);
+      const cv = Math.cos(v), sv = Math.sin(v);
+      let x,y,z;
+      if (loop) {
+        const w = .395 + .239*cv*ca - .145*sv*sa;
+        x = w*c*1.24;
+        y = w*s*.76;
+        z = .239*cv*sa + .145*sv*ca + .089*Math.sin(3*u-.5);
+      } else {
+        const r = shape === 'sphere' ? 1 : 1 + .115*cv**3*Math.sin(6*u+3*sv);
+        x = r*cv*c; y = r*cv*s; z = r*sv;
+      }
+      const t = shape === 'sphere' ? 0 : .39;
+      const X = x*Math.cos(t)-y*Math.sin(t), Y = x*Math.sin(t)+y*Math.cos(t);
+      xmin = Math.min(X,xmin); xmax = Math.max(X,xmax);
+      ymin = Math.min(Y,ymin); ymax = Math.max(Y,ymax);
+      const p = at(i,j), b = at(i+1,j), d = at(i,j+1), e = at(i+1,j+1);
+      vertices[6*p] = X; vertices[6*p+1] = Y; vertices[6*p+2] = z;
+      if (loop || j<nv-1) {
+        indices[count++] = p; indices[count++] = b; indices[count++] = d;
+        indices[count++] = d; indices[count++] = b; indices[count++] = e;
+      }
+    }
+  }
+  const scale = Math.min(1.32/(xmax-xmin), .83/(ymax-ymin));
+  for (let i=0; i<nu; ++i) for (let j=0; j<nv; ++j) {
+    const p = at(i,j)*6, prev = at(i-1,j)*6, next = at(i+1,j)*6;
+    const up = at(i,j+1)*6, down = at(i,j-1)*6;
+    const dx = vertices[next]-vertices[prev], dy = vertices[next+1]-vertices[prev+1], dz = vertices[next+2]-vertices[prev+2];
+    const ex = vertices[up]-vertices[down], ey = vertices[up+1]-vertices[down+1], ez = vertices[up+2]-vertices[down+2];
+    let nx = dy*ez-dz*ey, ny = dz*ex-dx*ez, nz = dx*ey-dy*ex;
+    if (!loop && (j===0 || j===nv-1)) { nx = ny = 0; nz = j===0 ? -1 : 1; }
+    const l = Math.hypot(nx,ny,nz);
+    vertices[p+3] = nx/l; vertices[p+4] = ny/l; vertices[p+5] = nz/l;
+  }
+  for (let p=0; p<vertices.length; p+=6) {
+    vertices[p] = (vertices[p]-(xmax+xmin)*.5)*scale;
+    vertices[p+1] = (vertices[p+1]-(ymax+ymin)*.5)*scale;
+    vertices[p+2] *= scale;
+  }
+  return { vertices, indices };
+}
+
+// Rotate the tilted strip with the light. Angles run from -span/2 to +span/2.
+function lights(x,y,size) {
+  const light = new Float32Array(9*3);
+  const len = Math.hypot(x,y);
+  const angle = Math.min(1.42,len*1.48);
+  const amp = len ? Math.sin(angle)/len : 0;
+  const lx = amp*x, ly = amp*y, lz = Math.cos(angle);
+  const tilt = Math.sqrt(1-.85*.85);
+  const axis = .85*lx + tilt*ly;
+  const ax = .85-axis*lx/(1+lz), ay = tilt-axis*ly/(1+lz), az = -axis;
+  for (let i=0; i<9; ++i) {
+    const a = (i-4)*size*Math.PI/1440;
+    const c = Math.cos(a), s = Math.sin(a);
+    light[3*i] = lx*c+ax*s;
+    light[3*i+1] = ly*c+ay*s;
+    light[3*i+2] = lz*c+az*s;
+  }
+  return light;
+}
+
+const { vertices, indices } = mesh(shape);
+gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+function draw() {
+  const size = 2*Math.min(canvas.height,canvas.width/1.5);
+  gl.uniform2f(U.scale,size/canvas.width,size/canvas.height);
+  gl.uniform3fv(U.light,lights(lightX,lightY,P.span));
+  gl.uniform1f(U.width2,P.rough**4 + (.06*P.span/52)**2);
+  gl.uniform1f(U.f0,P.f0);
+  gl.uniform1f(U.power,P.power);
+  gl.uniform1f(U.exponent,model === 'phong' ? P.phong : P.blinn);
+  gl.uniform1i(U.mode,model === 'ggx' ? 1 : model === 'phong' ? 2 : 3);
+  gl.uniform1i(U.twist,shape === 'twist' ? 1 : 0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0);
+}
+function resize() {
+  const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight);
+  const ratio = Math.min(devicePixelRatio || 1, 2, 1500/w, 960/h);
+  canvas.width = Math.max(1, Math.round(w*ratio));
+  canvas.height = Math.max(1, Math.round(h*ratio));
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  draw();
+}
+const clamp = x => Math.max(-1,Math.min(1,x));
+function aim(x,y) {
+  target = [clamp(x),clamp(y)];
+  if (reduce.matches) { [lightX,lightY] = target; draw(); }
+}
+function point(e) {
+  const r = canvas.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  aim(2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height);
+}
+canvas.addEventListener('pointerdown', e => {
+  if (!e.isPrimary || e.button !== 0) return;
+  release = 0;
+  canvas.setPointerCapture(e.pointerId);
+  point(e);
+});
+canvas.addEventListener('pointermove', e => {
+  if (canvas.hasPointerCapture(e.pointerId)) point(e);
+});
+canvas.addEventListener('lostpointercapture', () => { release = .25; });
+function advance(dt) {
+  time += dt;
+  if (release > 0 && (release -= dt) <= 0) target = null;
+  const x = .62*Math.sin(.86*time-Math.asin(.42/.62)) + .09*Math.sin(1.63*time);
+  const y = .43*Math.cos(.71*time) + .14*Math.sin(1.32*time);
+  const catchUp = 1-Math.exp(-dt*(target ? 26 : 4.5));
+  lightX += ((target ? target[0] : x)-lightX)*catchUp;
+  lightY += ((target ? target[1] : y)-lightY)*catchUp;
+}
+// Keep the first frame as a still and respond to changes in motion preference.
+let raf = 0, last = 0;
+function frame(now) {
+  const dt = Math.min(.05, Math.max(0, (now - last) / 1000));
+  last = now;
+  advance(dt);
+  draw();
+  raf = requestAnimationFrame(frame);
+}
+function sync() {
+  cancelAnimationFrame(raf);
+  last = performance.now();
+  if (!reduce.matches) raf = requestAnimationFrame(frame);
+}
+addEventListener('resize', resize);
+reduce.addEventListener('change', sync);
+resize();
+sync();
+<\/script>
+  </script>
+
   <script>
   /* <!--
     Anticipation: absent on purpose, a reflection follows the light immediately.
@@ -154,6 +424,11 @@
     Impact: n/a, nothing collides.
   --> */
   (() => {
+    window.fxTakeVars = () => ({
+      shape, model,
+      surface: shape === 'twist' ? 'a twisted loop' : shape === 'sphere' ? 'a sphere' : 'a fluted sphere',
+      modelName: { ggx: 'GGX', phong: 'Phong', blinn: 'Blinn–Phong' }[model],
+    });
     const KNOBS = [
       { id: 'rough', sym: 'r', label: 'GGX roughness', min: 0.08, max: 1, step: 0.01, value: 0.35, unit: '',
         does: 'Spreads the reflection and dims the centre. Drag to stop the sweep.', cause: 'The tilt of the tiny faces varies more on rough surfaces.' },
