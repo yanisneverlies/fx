@@ -127,6 +127,311 @@
     </section>
   </main>
 
+  <script type="text/plain" id="fx-take" data-file="secondary-motion.html" data-note="One file, Canvas 2D. Drag the glass and let the water catch up.">
+<!doctype html>
+<!-- Secondary motion · fx.yanisneverlies.com/secondary-motion · MIT
+     {{waterMode}}. Pull {{pull}}× every {{interval}} s.
+     Tilt up to {{angle}}° at {{freq}} Hz, damping ratio {{damping}}.
+     Ripples at {{ratio}}× and {{height}}% of the radius, up to {{rate}} bubbles/s. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Secondary motion</title>
+<style>
+  body { margin: 0; height: 100vh; display: grid; place-items: center; background: #05070c; }
+  canvas { width: min(100vw, 160vh); aspect-ratio: 8 / 5; touch-action: none; }
+</style>
+<canvas id="cv" tabindex="0" aria-label="Secondary motion"></canvas>
+<script>
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const P = {
+  pull: {{pull}}, interval: {{interval}}, angle: {{angle}}, freq: {{freq}},
+  damping: {{damping}}, ratio: {{ratio}}, height: {{height}}, rate: {{rate}}
+};
+const layers = { tilt: {{tilt}}, ripples: {{ripples}}, bubbles: {{bubbles}} };
+
+// All horizontal motion is in frame heights. The liquid never feeds back into the glass.
+const pi = Math.PI, tau = 2 * pi, dt = 1 / 240;
+const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+const spring = () => ({ q: 0, v: 0 });
+function advance(s, drive, w, z) {
+  s.v += dt * (w * w * (drive - s.q) - 2 * z * w * s.v);
+  s.q += dt * s.v;
+}
+let rock, wave, air, credit, seed;
+function clearAir() {
+  air = []; credit = 0; seed = 3781;
+}
+function random() {
+  seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+  return seed / 4294967296;
+}
+function bubbles(drive) {
+  credit += dt * P.rate * Math.abs(drive);
+  while (credit >= 1) {
+    credit--;
+    const u = -Math.sign(drive) * (0.22 + 0.60 * random());
+    const size = 0.009 + 0.036 * random() ** 2;
+    air.push({ u, y: Math.sqrt(1 - u * u) - 0.07, size, age: 0,
+      speed: 0.64 + 9 * size + 0.28 * random(), drift: 0.4 * random() - 0.2 });
+  }
+  for (let i = air.length - 1; i >= 0; i--) {
+    const b = air[i];
+    b.age += dt;
+    b.u += dt * (b.drift - 0.5 * b.u - 0.32 * drive);
+    b.y -= dt * b.speed;
+    if (b.y < -1) air.splice(i, 1);
+  }
+}
+function water(drive, tilt = true, ripples = true, emit = true) {
+  const w = tau * P.freq;
+  if (tilt) advance(rock, drive, w, P.damping);
+  if (ripples) advance(wave, drive, w * P.ratio, 0.6 * P.damping);
+  if (emit) bubbles(drive);
+}
+let x, vx, target, elapsed, carry, manual, drag = null;
+function step() {
+  if (drag === null && elapsed >= Math.round((manual ? 1.6 : P.interval) / dt)) {
+    target = target > 0 ? -0.34 : 0.34;
+    elapsed = 0;
+    manual = false;
+  }
+  elapsed++;
+  const k = manual ? 20 : 8 * P.pull;
+  const a = k * k * (target - x) - 2 * k * vx;
+  vx += dt * a;
+  x += dt * vx;
+  const drive = Math.tanh(a / 5.5);
+  water(drive, layers.tilt, layers.ripples, layers.bubbles);
+}
+function startPass(seconds = 0.175) {
+  drag = null; manual = false;
+  x = -0.34; vx = 0; target = 0.34;
+  elapsed = 0; carry = 0;
+  rock = spring(); wave = spring(); clearAir();
+  for (let i = 0; i < Math.round(seconds / dt); i++) step();
+}
+
+// Canvas 2D can shade a single curved surface with paths and gradients, without a per-pixel pass.
+const canvas = document.getElementById('cv');
+const ctx = canvas.getContext('2d', { alpha: false });
+let W = 0, H = 0, DPR = 1;
+// Keep 2x on cards and phones. Limit the area shaded each frame on larger screens.
+const pixelRatio = () => Math.min(2, devicePixelRatio || 1, Math.sqrt(800000 / (W * H)));
+function stops(g, colours) {
+  for (let i = 0; i < colours.length; i += 2) g.addColorStop(colours[i], colours[i + 1]);
+  return g;
+}
+const linear = (x1, y1, x2, y2, ...c) => stops(ctx.createLinearGradient(x1, y1, x2, y2), c);
+const radial = (u, y, r, ...c) => stops(ctx.createRadialGradient(u, y, 0, u, y, r), c);
+function disc(u, y, r, colour) {
+  ctx.fillStyle = colour;
+  ctx.beginPath(); ctx.arc(u, y, r, 0, tau); ctx.fill();
+}
+function glow(u, y, rx, ry, colour, opacity, angle = 0) {
+  ctx.save();
+  ctx.translate(u, y); ctx.rotate(angle); ctx.scale(rx, ry);
+  ctx.globalAlpha *= opacity;
+  ctx.fillStyle = radial(0, 0, 1, 0, colour, 0.32, colour + '88', 0.67, colour + '20', 1, colour + '00');
+  ctx.fillRect(-1, -1, 2, 2);
+  ctx.restore();
+}
+function arc(r, centre, span, width, colour) {
+  const c = Math.cos(centre) * r, s = Math.sin(centre) * r;
+  const k = Math.sin(span);
+  ctx.strokeStyle = linear(c + s*k, s - c*k, c - s*k, s + c*k,
+    0, colour + '00', 0.5, colour, 1, colour + '00');
+  ctx.lineWidth = width;
+  ctx.beginPath(); ctx.arc(0, 0, r, centre - span, centre + span); ctx.stroke();
+}
+function floor(lift, lean, amp) {
+  ctx.save();
+  ctx.translate(-0.34 * lean, 0.855);
+  ctx.scale(1 + 0.32 * lift, 1);
+  ctx.globalAlpha = 1 - 0.52 * lift;
+  glow(0, 0, 0.52, 0.084, '#1266af', 0.44);
+  glow(0, 0, 0.32, 0.024, '#22cde9', 0.48);
+  glow(0.46 * amp, 0, 0.16, 0.008, '#a5fff7', 0.76);
+  ctx.restore();
+}
+// A thick, dark lip between the lit outer edge and the liquid.
+function glass() {
+  disc(0, 0, 1, radial(0, 0, 1, 0, '#060e1c', 0.78, '#101e33', 0.91, '#203950',
+    0.938, '#426278', 0.952, '#0e1d30', 0.973, '#101926', 0.995, '#546c7d', 1, '#9cbfd6'));
+  arc(0.994, -2.02, 1.07, 0.012, '#dffaff');
+  arc(0.998, -0.25, 0.52, 0.008, '#c1eaff');
+  arc(0.965, -2.5, 0.6, 0.02, '#678397');
+  glow(-0.31, -0.014, 0.77, 0.65, '#2175a7', 0.34);
+}
+function reflection(shift) {
+  ctx.save();
+  ctx.rotate(shift);
+  ctx.globalCompositeOperation = 'lighter';
+  glow(-0.52, -0.66, 0.43, 0.13, '#afdaff', 0.22, -0.67);
+  glow(-0.49, -0.67, 0.23, 0.05, '#ceeaff', 0.64, -0.65);
+  arc(0.829, -2.2, 0.22, 0.022, '#fffefe');
+  arc(0.908, -2.02, 0.49, 0.007, '#9abdde');
+  arc(0.899, -0.58, 0.37, 0.034, '#3f5b71');
+  arc(0.916, -0.62, 0.32, 0.009, '#97afbd');
+  arc(0.968, 1.14, 0.58, 0.014, '#4388ba');
+  arc(0.992, 1.81, 0.78, 0.013, '#8af1ff');
+  ctx.restore();
+}
+const samples = Array.from({ length: 129 }, (_, i) => {
+  const t = pi * (i / 128 - 0.5), u = Math.sin(t);
+  return { u, depth: Math.cos(t), bend: Math.sin(pi * u) };
+});
+function surface(amp, side) {
+  const path = new Path2D();
+  for (const {u, depth, bend} of samples) path.lineTo(u, amp * bend + side * depth);
+  return path;
+}
+function below(line) {
+  const path = new Path2D(line);
+  path.lineTo(1, 1); path.lineTo(-1, 1); path.closePath();
+  return path;
+}
+function trace(path, width, ink) {
+  ctx.lineWidth = width; ctx.strokeStyle = ink; ctx.stroke(path);
+}
+function liquid(tilt, amp) {
+  ctx.save();
+  ctx.rotate(tilt);
+  ctx.scale(0.941, 0.941);
+  ctx.beginPath(); ctx.arc(0, 0, 1, 0, tau); ctx.clip();
+  const back = surface(amp, -0.116), front = surface(amp, 0.116);
+  // The two edges enclose a thin lens of sky reflected in the surface.
+  const glint = 0.31 + 0.11 * Math.sin(tilt) - 0.26 * amp;
+  ctx.fillStyle = linear(-0.91, 0, 0.95, 0, 0, '#1377a9', glint, '#bafffc', 0.62, '#34c4e6', 1, '#0d5282');
+  ctx.fill(below(back));
+  trace(back, 0.014, '#bcffff');
+  ctx.save();
+  ctx.clip(below(front));
+  ctx.fillStyle = linear(-0.14, -0.08, 0.23, 1, 0, '#11cadd', 0.18, '#008bc2', 0.46, '#004784', 0.77, '#031334', 1, '#037ba8');
+  ctx.fillRect(-1, -1, 2, 2);
+  glow(-0.55, 0.08, 0.62, 0.72, '#30ffea', 0.79);
+  glow(0.54, 0.35, 0.75, 0.69, '#011032', 0.9);
+  // The beam through the belly of the glass turns less than the waterline.
+  ctx.save();
+  ctx.rotate(-0.54 * tilt + 0.76 * amp);
+  glow(0.34, 0.89, 0.69, 0.27, '#18ffff', 0.93, -0.38);
+  glow(0.48, 0.74, 0.35, 0.09, '#cfffff', 0.85, -0.54);
+  glow(0.41, 0.77, 0.31, 0.025, '#b9ffff', 0.63, -0.48 + 0.6 * amp);
+  ctx.restore();
+  disc(0, 0, 1, radial(0, 0, 1, 0, '#00193200', 0.72, '#00193200', 0.87, '#05162f48',
+    0.92, '#26dbff30', 0.95, '#48eaff9c', 0.975, '#075b82e0', 1, '#061d34'));
+  arc(0.955, 1.12, 0.61, 0.021, '#bdffff');
+  arc(0.894, 1.01, 0.44, 0.012, '#69faff');
+  arc(0.956, 2.71, 0.54, 0.026, '#97faff');
+  if (layers.bubbles) {
+    // Bubbles rise in the glass frame. Only the depth test uses the tilted frame.
+    ctx.rotate(-tilt);
+    const c = Math.cos(tilt), s = Math.sin(tilt);
+    for (const b of air) {
+      const u = c * b.u + s * b.y;
+      const y = c * b.y - s * b.u;
+      const gap = y - amp * Math.sin(pi * u) - 0.116 * Math.sqrt(Math.max(0, 1 - u * u));
+      if (gap <= 0) continue;
+      const radius = b.size * Math.min(1, 12 * b.age, gap * 14);
+      ctx.globalAlpha = Math.min(1, 0.38 + b.size * 16);
+      disc(b.u, b.y, radius, '#95faff');
+      disc(b.u, b.y, 0.78 * radius, '#025481');
+      disc(b.u - radius * 0.32, b.y - radius * 0.38, radius * 0.35, '#ffffff');
+    }
+  }
+  ctx.restore();
+  const sheen = linear(-1, 0, 1, 0, 0, '#9cffff', 0.28, '#ffffff', 0.65, '#63e6ff', 1, '#a5ffff');
+  trace(surface(amp, 0.082), 0.01, '#ffffff78');
+  trace(front, 0.082, '#4fffee28');
+  trace(front, 0.033, '#90fffe6a');
+  trace(front, 0.014, sheen);
+  ctx.globalCompositeOperation = 'lighter';
+  glow(-0.52, 0.099 - amp, 0.43, 0.09, '#72fffd', 0.72);
+  glow(0.54, 0.098 + amp, 0.34, 0.084, '#32b6ff', 0.33);
+  ctx.restore();
+}
+function draw() {
+  if (!W || !H) return;
+  const tilt = layers.tilt ? P.angle * pi / 180 * Math.tanh(rock.q) : 0;
+  const amp = layers.ripples ? P.height / 100 * Math.tanh(wave.q) : 0;
+  const lift = Math.min(1, Math.abs(vx) / 2);
+  const radius = 0.302 + 0.021 * lift;
+  const lean = radius * Math.sin(tilt);
+  const scale = Math.min(H, W / 1.55);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#05070c'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.setTransform(scale * DPR, 0, 0, scale * DPR, canvas.width / 2, (canvas.height - scale * DPR) / 2);
+  ctx.translate(x, 0);
+  const y = 0.466 - 0.043 * lift;
+  glow(-lean, y + 0.09, 0.65, 0.53, '#10386b', 0.72);
+  glow(-lean, y + 0.14, 0.46, 0.39, '#009bbe', 0.53);
+  floor(lift, lean, amp);
+  ctx.translate(0, y); ctx.scale(radius, radius);
+  glass();
+  liquid(tilt, amp);
+  reflection(-0.24 * x);
+}
+function resize() {
+  const r = canvas.getBoundingClientRect();
+  W = r.width; H = r.height;
+  if (!W || !H) return;
+  DPR = pixelRatio();
+  canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+  draw();
+}
+
+let grabOffset = 0;
+function pointerX(e) {
+  const r = canvas.getBoundingClientRect();
+  return (e.clientX - r.left - W / 2) / Math.min(H, W / 1.55);
+}
+function aim(e) {
+  if (!W || !H) return;
+  target = clamp(pointerX(e) - grabOffset, -0.42, 0.42);
+}
+canvas.addEventListener('pointerdown', e => {
+  if (!W || !H || reduced.matches || !e.isPrimary || e.button !== 0) return;
+  canvas.setPointerCapture(e.pointerId);
+  drag = e.pointerId;
+  manual = true;
+  const dx = pointerX(e) - x;
+  grabOffset = Math.abs(dx) < 0.302 ? dx : 0;
+  canvas.style.cursor = 'grabbing';
+  aim(e);
+});
+canvas.addEventListener('pointermove', e => {
+  if (drag === e.pointerId) aim(e);
+});
+function release(e) {
+  if (drag !== e.pointerId) return;
+  drag = null;
+  elapsed = 0;
+  canvas.style.cursor = 'grab';
+}
+for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(event, release);
+
+let raf = 0, last = 0;
+function frame(now) {
+  carry += Math.max(0, Math.min(0.05, (now - last) / 1000));
+  last = now;
+  while (carry >= dt) { step(); carry -= dt; }
+  if (DPR !== pixelRatio()) resize();
+  else draw();
+  raf = requestAnimationFrame(frame);
+}
+
+function sync() {
+  cancelAnimationFrame(raf);
+  startPass(reduced.matches ? {{stillTime}} : 0);
+  resize();
+  last = performance.now();
+  if (!reduced.matches) raf = requestAnimationFrame(frame);
+}
+addEventListener('resize', resize);
+reduced.addEventListener('change', sync);
+sync();
+<\/script>
+  </script>
+
   <script>
   /* <!--
     Anticipation: absent on purpose, the glass responds directly to a pull.
@@ -193,6 +498,11 @@
     };
     const layers = { tilt: true, ripples: true, bubbles: true };
     const layerIds = Object.keys(layers);
+    window.fxTakeVars = () => ({
+      tilt: enabled && layers.tilt, ripples: enabled && layers.ripples, bubbles: enabled && layers.bubbles,
+      waterMode: enabled ? 'Active layers — ' + layerIds.filter(id => layers[id]).join(', ') : 'Still water',
+      stillTime: PRESETS[preset]?.still ?? 0.175
+    });
     function compare(on) {
       enabled = on;
       effectBtn.setAttribute('aria-pressed', String(on));

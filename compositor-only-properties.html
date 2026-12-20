@@ -161,6 +161,161 @@
     </section>
   </main>
 
+  <script type="text/plain" id="fx-take" data-file="compositor-only-properties.html" data-note="One file. Stall the main thread and compare left and top with transform.">
+<!doctype html>
+<!-- Compositor-only properties · fx.yanisneverlies.com/compositor-only-properties · MIT
+     One lap in {{lap}} ms, trail {{arc}}°. {{work}}.
+     Each task runs for {{block}} ms, then rests for {{rest}} ms. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compositor-only properties</title>
+<style>
+body { margin: 0; background: #05080c; color: #def; font: 14px system-ui; text-align: center; }
+button { color: inherit; background: #17202e; border: 1px solid #49607a; padding: .6em 1em; border-radius: 2em; margin: .6em; cursor: pointer; }
+section { display: flex; justify-content: center; gap: 14vmin; margin: 16vmin 0 4vmin; }
+span { display: block; position: relative; width: 30vmin; height: 30vmin; margin-bottom: 7vmin; border: 1px solid #284253; border-radius: 50%; }
+/* The head is one radius right of centre. Put it on the path. */
+canvas { position: absolute; left: 0; top: 0; width: 150%; height: 150%; margin: -25% 0 0 -75%; transform-origin: 83.333333% 50%; }
+</style>
+<section>
+  <div><span><canvas></canvas></span>left + top</div>
+  <div><span><canvas></canvas></span>transform</div>
+</section>
+<button></button>
+<script>
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const movers = [...document.querySelectorAll('canvas')];
+const P = { lap: {{lap}}, arc: {{arc}}, block: {{block}}, rest: {{rest}} };
+const tau = Math.PI * 2, cos = Math.cos, sin = Math.sin;
+let loaded = {{loaded}}, animations = [], R, dpr, timer;
+const button = document.querySelector('button');
+
+// Both animations use the same samples. Only the properties change.
+function path(layout) {
+  return Array.from({length: 145}, (_, i) => {
+    const a = tau*i/144, x = R*cos(a)+'px', y = R*sin(a)+'px';
+    const turn = 'rotate('+a+'rad)';
+    return layout ? {left: x, top: y, transform: turn} :
+      {transform: 'translate('+x+', '+y+') '+turn};
+  });
+}
+function resize() {
+  const time = animations[0]?.currentTime ?? .9 * P.lap;
+  for (const a of animations) a.cancel();
+  R = Math.max(1, movers[0].parentElement.clientWidth / 2);
+  dpr = Math.min(2, devicePixelRatio || 1);
+  animations = movers.map((el, i) => {
+    const c = size(el, 3*R, 3*R);
+    c.translate(1.5*R, 1.5*R);
+    paintWake(c);
+    paintLens(c);
+    const a = el.animate(path(i === 0), { duration: P.lap, iterations: Infinity });
+    a.currentTime = time;
+    if (reduced.matches) a.pause();
+    return a;
+  });
+}
+
+// Deliberately block this demo tab. Never put the busy loop in production.
+function schedule() {
+  clearTimeout(timer);
+  button.textContent = loaded ? 'Stop load' : 'Busy main thread';
+  if (loaded && !document.hidden && !reduced.matches) {
+    timer = setTimeout(() => {
+      const end = performance.now() + P.block;
+      while (performance.now() < end) {}
+      schedule();
+    }, P.rest);
+  }
+}
+button.onclick = () => { loaded = !loaded; schedule(); };
+document.addEventListener('visibilitychange', schedule);
+addEventListener('resize', resize);
+reduced.onchange = () => { resize(); schedule(); };
+
+const ink = (rgb, alpha) => `rgba(${rgb},${alpha})`;
+function stroke(c, colour, width) {
+  c.strokeStyle = colour;
+  c.lineWidth = width;
+  c.stroke();
+}
+function circle(c, x, y, radius, start = 0, end = tau) {
+  c.beginPath();
+  c.arc(x, y, radius, start, end);
+}
+function light(c, x, y, radius, colour, power) {
+  const g = c.createRadialGradient(x, y, 0, x, y, radius);
+  for (const [u, a] of [[0, 1], [.24, .56], [.52, .17], [.8, .03], [1, 0]]) {
+    g.addColorStop(u, ink(colour, a * power));
+  }
+  c.fillStyle = g;
+  c.fillRect(x-radius, y-radius, 2*radius, 2*radius);
+}
+function size(canvas, w, h) {
+  canvas.width = Math.round(w*dpr);
+  canvas.height = Math.round(h*dpr);
+  const c = canvas.getContext('2d');
+  c.setTransform(canvas.width/w, 0, 0, canvas.height/h, 0, 0);
+  return c;
+}
+// The strands twist through each other and converge to a single point at the lens.
+function paintWake(c) {
+  const sweep = tau*P.arc/360;
+  c.globalCompositeOperation = 'lighter';
+  const n = Math.ceil(50*sweep);
+  for (let j = 0; j < n; j++) {
+    const u = j/n, a = -sweep*u, w = (1-u)**1.45;
+    const x = R*cos(a), y = R*sin(a);
+    light(c, x, y, R*(.35+.25*u), '25,81,255', .045*w);
+    light(c, x, y, R*.17, '36,212,213', .084*w*w);
+  }
+  const steps = Math.ceil(55*sweep);
+  for (let i = 0; i < 21; i++) {
+    const phase = tau*i/21, bright = i%5 === 0;
+    let x = R, y = 0;
+    for (let j = 1; j <= steps; j++) {
+      const u = j/steps, a = -sweep*u;
+      const twist = phase + 6.7*u + .46*sin(7*u);
+      const spread = .13*(1-Math.exp(-u*12))*(1-.32*u);
+      const r = R*(1+spread*(.72*sin(twist)+.36*sin(2*phase-8*u)));
+      const nx = r*cos(a), ny = r*sin(a);
+      c.beginPath();
+      c.moveTo(x,y);
+      c.lineTo(nx,ny);
+      const alpha = (1-u)**1.34*(.61+.39*cos(twist))*(bright ? .97 : .43);
+      const rgb = [Math.round(50+118*u), Math.round(245-161*u), 255];
+      stroke(c, ink(rgb, alpha), Math.max(.56, R*(bright ? .012 : .006)));
+      x = nx; y = ny;
+    }
+  }
+  c.globalCompositeOperation = 'source-over';
+}
+function paintLens(c) {
+  const r = .134*R;
+  c.save();
+  c.translate(R, 0);
+  c.globalCompositeOperation = 'lighter';
+  light(c, 0, 0, R*.49, '17,129,240', .65);
+  light(c, 0, 0, r*2.1, '63,250,233', .86);
+  c.globalCompositeOperation = 'source-over';
+  const g = c.createRadialGradient(-r*.24, -r*.32, 0, 0, 0, r);
+  for (const [u, colour] of [[0,'#fff'], [.46,'#f4ffff'], [.74,'#94fffc'], [.91,'#30cddf'], [1,'#85faff']]) {
+    g.addColorStop(u, colour);
+  }
+  circle(c, 0, 0, r);
+  c.fillStyle = g;
+  c.fill();
+  stroke(c, '#efffff', Math.max(.8, r*.085));
+  circle(c, 0, 0, r*1.34, -.52, 3.42);
+  stroke(c, '#baffffb0', r*.075);
+  c.restore();
+}
+
+resize();
+schedule();
+<\/script>
+  </script>
+
   <script>
   /* <!--
     Anticipation: absent on purpose, both clocks must start together without a windup.
@@ -201,6 +356,7 @@
     const [left, right] = movers.map(el => el.querySelector('canvas'));
     const tracks = byId('tracks'), trace = byId('trace');
     const P = {};
+    window.fxTakeVars = () => ({ loaded, work: loaded ? 'Main thread under load' : 'Main thread idle' });
     let playing = !reduced.matches, loaded = false, preset = null;
     for (const k of KNOBS) {
       const row = document.createElement('label');
