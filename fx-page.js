@@ -128,11 +128,12 @@
     const rest = [];
     for (let n = demo.nextElementSibling; n && !n.matches('.fx-section'); n = n.nextElementSibling) rest.push(n);
     const controls = rest.filter((n) => n.matches('.fx-controls'));
+    const top = demo.previousElementSibling?.matches('.fx-take-bar') ? [demo.previousElementSibling] : [];
     demo.before(aside);
     aside.append(pin);
     bar.append(...rest.filter((n) => !controls.includes(n)));
     tools.append(bar, ...controls);
-    pin.append(demo, chips, tools, cap);
+    pin.append(...top, demo, chips, tools, cap);
 
     const knobs = $$('.fx-knob', pin);
     const chipOf = new Map();
@@ -423,8 +424,132 @@
     addEventListener('hashchange', () => follow(true));
   }
 
+  // Take-home: a copy-paste version of the effect with the reader's slider
+  // values baked in, and a prompt for a coding agent. The prompt is built from
+  // the page itself, so every entry gets one. Code needs a template in the page:
+  //   <script type="text/plain" id="fx-take" data-file="spring.js">…{{k}}…</script>
+  // {{id}} is a knob's current value, {{id:f}} the same with a decimal point
+  // (for GLSL). window.fxTakeVars(values) may add derived values.
+  function take() {
+    const shell = $('main.fx-page');
+    if (!shell || document.documentElement.classList.contains('fx-embed')) return;
+    const tpl = $('#fx-take');
+    const clean = (s) => s.replace(/\s+/g, ' ').trim();
+    const title = clean($('.fx-title')?.textContent || document.title);
+    const slug = location.pathname.split('/').pop().replace(/\.html$/, '') || 'fx';
+    const url = 'https://fx.yanisneverlies.com/' + slug;
+    const rows = () => $$('.fx-knob', shell).map((r) => ({
+      id: r.dataset.knob,
+      label: clean(r.querySelector('span')?.textContent || ''),
+      value: r.querySelector('input')?.value,
+      shown: clean(r.querySelector('output')?.textContent || ''),
+    }));
+    const values = () => {
+      const v = {};
+      for (const r of rows()) if (r.id) v[r.id] = r.value;
+      return Object.assign(v, window.fxTakeVars ? window.fxTakeVars({ ...v }) : {});
+    };
+    // A template can't hold a closing script tag, so pages write it as <\/script>.
+    const code = () => tpl && tpl.textContent.replace(/^\n+|\s+$/g, '').replace(/<\\\/script>/g, '</' + 'script>').replace(/\{\{(\w+)(:f)?\}\}/g, (m, id, f) => {
+      const v = values()[id];
+      if (v == null) return m;
+      return f && /^-?\d+$/.test(String(v)) ? v + '.0' : String(v);
+    });
+    const tipsOf = (sel) => $$(sel + ' .fx-tips > li', shell).map((li) => '- ' + clean(li.textContent)).join('\n');
+    const prompt = () => {
+      const knobs = rows().filter((r) => r.label).map((r) => `- ${r.label}: ${r.shown || r.value}`).join('\n');
+      const good = tipsOf('.fx-verdict.is-good'), bad = tipsOf('.fx-verdict.is-bad');
+      return [
+        `Add a "${title}" effect to my project.`,
+        clean($('.fx-def')?.textContent || ''),
+        knobs && `Start from these settings, tuned by eye on ${url}:\n${knobs}`,
+        good && `Do:\n${good}`,
+        bad && `Avoid:\n${bad}`,
+        `The maths and a live demo are on ${url}.`,
+        'Use what my project already has (framework, styling, animation library). No new dependencies unless they save a lot of code. Honour prefers-reduced-motion.',
+        tpl && `Working reference (${tpl.dataset.file}), with the settings above. Adapt it to my stack rather than starting from zero:\n\n\`\`\`\n${code()}\n\`\`\``,
+      ].filter(Boolean).join('\n\n');
+    };
+
+    const copy = async (text, btn) => {
+      try { await navigator.clipboard.writeText(text); } catch {
+        const t = el('textarea'); t.value = text; t.setAttribute('readonly', '');
+        t.style.cssText = 'position:fixed;opacity:0'; document.body.append(t); t.select();
+        document.execCommand('copy'); t.remove();
+      }
+      const was = btn.dataset.label || btn.textContent;
+      btn.dataset.label = was;
+      btn.textContent = 'Copied';
+      btn.classList.add('is-copied');
+      clearTimeout(btn._t);
+      btn._t = setTimeout(() => { btn.textContent = was; btn.classList.remove('is-copied'); }, 1400);
+    };
+    const button = (label, cls, fn) => {
+      const b = el('button', 'fx-button ' + cls, label); b.type = 'button';
+      b.addEventListener('click', () => fn(b));
+      return b;
+    };
+    const download = () => {
+      const a = el('a');
+      a.href = URL.createObjectURL(new Blob([code()], { type: 'text/plain' }));
+      a.download = tpl.dataset.file;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    };
+
+    // A bar over the demo, as on libraries.dev: Preview / Code on the left,
+    // Copy prompt on the right. Code lays the file over the demo, so the
+    // sliders stay in reach and the values in the code follow them.
+    const bar = el('div', 'fx-take-bar');
+    const seg = el('div', 'fx-seg');
+    seg.setAttribute('role', 'tablist');
+    seg.setAttribute('aria-label', 'Demo or code');
+    const view = el('div', 'fx-take-view');
+    view.hidden = true;
+    let pre = null;
+    if (tpl) {
+      const pick = (label, on) => {
+        const b = el('button', 'fx-seg-btn', label); b.type = 'button';
+        b.setAttribute('role', 'tab');
+        b.setAttribute('aria-selected', String(on));
+        return b;
+      };
+      const pv = pick('Preview', true), cd = pick('Code', false);
+      const show = (code) => {
+        pv.setAttribute('aria-selected', String(!code));
+        cd.setAttribute('aria-selected', String(code));
+        view.hidden = !code;
+        if (code) render();
+      };
+      pv.addEventListener('click', () => show(false));
+      cd.addEventListener('click', () => show(true));
+      seg.append(pv, cd);
+      const head = el('div', 'fx-take-head');
+      const name = el('p', 'fx-take-name', tpl.dataset.file);
+      const sub = el('p', 'fx-take-sub', tpl.dataset.note || 'No libraries. Drop it into any page.');
+      const acts = el('div', 'fx-take-acts');
+      acts.append(button('Download', 'is-ghost', download), button('Copy code', 'is-copy', (b) => copy(code(), b)));
+      head.append(name, sub, acts);
+      pre = el('pre', 'fx-take-code');
+      view.append(head, pre);
+      for (const t of ['pointerdown', 'mousedown', 'touchstart', 'click', 'keydown', 'wheel']) view.addEventListener(t, (e) => e.stopPropagation());
+      $('.fx-demo', shell).append(view);
+    }
+    bar.append(seg, button('Copy prompt', 'is-copy is-prompt', (b) => copy(prompt(), b)));
+    $('.fx-demo', shell).before(bar);
+    let queued = false;
+    function render() {
+      queued = false;
+      if (pre && !view.hidden) pre.textContent = code();
+    }
+    const later = () => { if (!queued) { queued = true; requestAnimationFrame(render); } };
+    shell.addEventListener('input', later);
+    shell.addEventListener('click', (e) => { if (e.target.closest('button') && !e.target.closest('.fx-take-bar, .fx-take-view')) setTimeout(later, 0); });
+  }
+
   const start = () => {
     knobNotes(); typeset(); wire();
+    try { take(); } catch (e) { console.error(e); }
     // Whatever happens in bench(), the page must end up visible.
     try { bench(); } finally { document.documentElement.classList.add('fx-ready'); }
   };

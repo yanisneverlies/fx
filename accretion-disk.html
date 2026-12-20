@@ -15,9 +15,9 @@
   <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('fx-embed');</script>
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="vendor/katex/katex.min.css" />
-  <link rel="stylesheet" href="fx.css?v=9" />
+  <link rel="stylesheet" href="fx.css?v=10" />
   <script defer src="vendor/katex/katex.min.js"></script>
-  <script defer src="fx-page.js"></script>
+  <script defer src="fx-page.js?v=10"></script>
 </head>
 
 <body>
@@ -135,6 +135,145 @@
       </ol>
     </section>
   </main>
+
+  <script type="text/plain" id="fx-take" data-file="accretion-disk.html" data-note="One file, WebGL2, no libraries. A ray tracer that bends light around the hole.">
+<!doctype html>
+<!-- Accretion disk · fx.yanisneverlies.com/accretion-disk · MIT
+     Tilt {{tilt}}°, turn {{turn}}°, orbital speed {{speed}}×, inner edge {{edge}} Rs,
+     peak temperature {{heat}} K, exposure {{exposure}}×.
+     Light is traced backwards from the eye and bent by the hole on the way. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accretion disk</title>
+<style>html, body { margin: 0; height: 100%; background: #000; } canvas { display: block; width: 100%; height: 100%; }</style>
+<canvas id="disk"></canvas>
+<script>
+const SETTINGS = {
+  TILT: {{tilt:f}},       // degrees from overhead; near 90 is edge-on
+  TURN: {{turn:f}},       // camera roll, degrees
+  SPEED: {{speed:f}},     // 1 = real orbits; drives Doppler and the streaks
+  EDGE: {{edge:f}},       // inner edge in horizon radii (3 = last stable orbit)
+  HEAT: {{heat:f}},       // peak temperature, kelvin
+  EXPOSURE: {{exposure:f}},
+};
+const QUALITY = 1;    // render scale; lower it on slow GPUs
+
+const FS = `#version 300 es
+precision highp float;
+uniform vec2 res;
+uniform float time;
+out vec4 o;
+${Object.entries(SETTINGS).map(([k, v]) => `const float ${k} = ${v.toFixed(4)};`).join('\n')}
+const float OUTER = 14.;
+
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+// value noise that wraps every 'period' cells in y, so the disk has no seam
+float noise(vec2 p, float period) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  float y0 = mod(i.y, period), y1 = mod(i.y + 1., period);
+  return mix(mix(hash(vec2(i.x, y0)), hash(vec2(i.x + 1., y0)), f.x),
+             mix(hash(vec2(i.x, y1)), hash(vec2(i.x + 1., y1)), f.x), f.y);
+}
+
+// The demo's palette: deep red, orange, cream, then blue as the gas heats.
+vec3 colour(float T) {
+  vec3 c = mix(vec3(1., .012, .002), vec3(1., .26, .032), smoothstep(3100., 4900., T));
+  c = mix(c, vec3(1., .78, .5), smoothstep(4500., 5650., T));
+  return mix(c, vec3(.13, .39, 1.), smoothstep(5100., 6800., T));
+}
+
+// Light from the disk at point p, seen along d (the traced ray), r = radius.
+vec4 disk(vec3 p, vec3 d, float r) {
+  // thin-disk heat flux, normalised so its peak (at 49/36 of the edge) is 1
+  float x = EDGE / r;
+  float flux = x * x * x * (1. - sqrt(x)) * 17.65138;
+  // gas orbits at beta (fraction of c); the side moving towards us is boosted
+  float beta = min(.95, SPEED * sqrt(.5 / (r - 1.)));
+  vec3 v = normalize(vec3(-p.z, 0., p.x));
+  float g = sqrt(1. - beta * beta) / (1. - beta * dot(v, -d)) * sqrt(1. - 1. / r);
+  float spin = SPEED * .9 / pow(r, 1.5);
+  float a = atan(p.z, p.x) / 6.2831853 - spin * time;
+  float streak = .45 + .55 * noise(vec2(r * 3.2, a * 48.), 48.) * noise(vec2(r * 9., a * 96. + 7.), 96.);
+  float T = HEAT * pow(max(flux, 0.), .25) * g; // what we see, after Doppler and redshift
+  float I = EXPOSURE * pow(T / 6100., 4.) * streak;  // brightness goes as T^4
+  float fade = smoothstep(EDGE, EDGE + .25, r) * smoothstep(OUTER, OUTER - 5., r);
+  return vec4(colour(T) * I * fade, .9 * fade);
+}
+
+void main() {
+  vec2 uv = (gl_FragCoord.xy - .5 * res) / res.y;
+  float cr = cos(radians(TURN)), sr = sin(radians(TURN));
+  uv = mat2(cr, -sr, sr, cr) * uv;
+  // the disk lies in the xz plane; the camera tilts from overhead towards edge-on
+  float tilt = radians(TILT);
+  vec3 pos = 26. * vec3(0., cos(tilt), -sin(tilt));
+  vec3 fw = normalize(-pos), rt = vec3(1., 0., 0.), up = cross(fw, rt);
+  vec3 dir = normalize(fw * 2. + uv.x * rt + uv.y * up);
+  // Bending: in units where the horizon radius is 1, a light ray accelerates
+  // by -1.5 h^2 r / |r|^5, h = |r x v|. Good enough to draw the shadow,
+  // the arc over the top and the thin ring underneath.
+  vec3 hv = cross(pos, dir);
+  float h2 = dot(hv, hv);
+  vec3 col = vec3(0.);
+  float alpha = 0.;
+  for (int i = 0; i < 360; i++) {
+    float r = length(pos);
+    if (r < 1.) { alpha = 1.; break; }
+    float dt = clamp(.06 * r, .02, .8);
+    vec3 prev = pos;
+    dir += -1.5 * h2 * pos / pow(r, 5.) * dt;
+    pos += dir * dt;
+    if (prev.y * pos.y < 0.) {
+      vec3 hit = mix(prev, pos, prev.y / (prev.y - pos.y));
+      float rh = length(hit.xz);
+      if (rh > EDGE && rh < OUTER) {
+        vec4 e = disk(hit, normalize(dir), rh);
+        col += (1. - alpha) * e.rgb;
+        alpha += (1. - alpha) * e.a;
+        if (alpha > .99) break;
+      }
+    }
+    if (r > 40. && dot(pos, dir) > 0.) break;
+  }
+  vec3 bg = vec3(.011, .016, .029);
+  o = vec4(bg + (1. - bg) * pow(col / (1. + col), vec3(.53)), 1.); // soft shoulder, like film
+}`;
+
+const canvas = document.getElementById('disk');
+const gl = canvas.getContext('webgl2');
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+function shader(type, src) {
+  const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, shader(gl.VERTEX_SHADER, `#version 300 es
+in vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }`));
+gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog); gl.useProgram(prog);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+const uRes = gl.getUniformLocation(prog, 'res'), uTime = gl.getUniformLocation(prog, 'time');
+
+function size() {
+  const dpr = Math.min(1.5, devicePixelRatio || 1) * QUALITY;
+  canvas.width = Math.round(canvas.clientWidth * dpr);
+  canvas.height = Math.round(canvas.clientHeight * dpr);
+  gl.viewport(0, 0, canvas.width, canvas.height);
+}
+function frame(now) {
+  gl.uniform2f(uRes, canvas.width, canvas.height);
+  gl.uniform1f(uTime, still.matches ? 0 : now / 1000);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  if (!still.matches) requestAnimationFrame(frame);
+}
+addEventListener('resize', () => { size(); if (still.matches) frame(0); });
+size();
+requestAnimationFrame(frame);
+<\/script>
+  </script>
 
   <script>
   /* <!--
