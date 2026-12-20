@@ -126,6 +126,260 @@
       </ol>
     </section>
   </main>
+  <script type="text/plain" id="fx-take" data-file="emissive-light.html" data-note="One file, WebGL2, no libraries. A glowing ring lights the stone beneath it.">
+<!doctype html>
+<!-- Emissive light · fx.yanisneverlies.com/emissive-light · MIT
+     Strength {{strength}}×, gap {{gap}} cm, hue {{hue}}°, reach {{reach}} cm,
+     stone relief {{relief}}×, sheen {{sheen}}×. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emissive light</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #06070b; }
+  canvas { display: block; width: 100%; height: 100%; }
+</style>
+<canvas id="gl"></canvas>
+<script>
+const P = {
+  strength: {{strength}}, gap: {{gap}}, hue: {{hue}},
+  reach: {{reach}}, relief: {{relief}}, sheen: {{sheen}}
+};
+const options = { casts: {{casts}}, bloom: {{bloom}}, auto: {{auto}} };
+const canvas = document.getElementById('gl');
+const gl = canvas.getContext('webgl2', { antialias: false, depth: false, alpha: false });
+if (!gl) throw new Error('This effect needs WebGL2.');
+
+const { sin, cos, hypot, PI } = Math;
+const clamp = (x, a, b) => Math.max(a, Math.min(x, b));
+const radius = 0.445, count = 32;
+const samples = new Float32Array(count * 4);
+function pose(t, gap) {
+  const phase = 1.28*t - 0.53 + 0.22*sin(1.79*t);
+  const wave = 0.5 + 0.5*sin(phase);
+  return {
+    x: 0.107*sin(0.86*t) + 0.023*sin(2.12*t),
+    h: gap + (0.25 - gap)*0.82*wave,
+    z: 0.065*sin(1.04*t + 0.35),
+    roll: 0.23 + 0.085*cos(1.1*t) + 0.033*sin(1.84*t),
+    pitch: 0.17 + 0.041*sin(1.43*t + 0.5)
+  };
+}
+// Two perpendicular radii. Shrink the tilt on the way up to leave headroom.
+function ring(t, p) {
+  const up = clamp((p.h - 0.1)/0.15, 0, 1);
+  const a = p.roll * (1 - 0.61*up), b = p.pitch * (1 - 0.38*up);
+  const A = [radius*cos(a), radius*sin(a), 0];
+  const B = [radius*sin(a)*sin(b), -radius*cos(a)*sin(b), radius*cos(b)];
+  const O = [p.x, p.h + hypot(A[1], B[1]), p.z];
+  const spin = 1.56*t + 0.36*sin(2.3*t) + 1.96;
+  const phase = 2.32*t + 0.47*sin(2.32*t);
+  const breath = 0.87 + 0.19*sin(phase) + 0.09*cos(3.64*t);
+  for (let i = 0; i < count; i++) {
+    const angle = i * 2*PI / count;
+    const u = cos(angle), v = sin(angle);
+    for (let j = 0; j < 3; j++) samples[4*i+j] = O[j] + u*A[j] + v*B[j];
+    const peak = (0.5 + 0.5*cos(angle-spin)) ** 10;
+    samples[4*i+3] = breath * (0.48 + 1.61*peak + 0.24*sin(3*angle + 1.7*t));
+  }
+  return { A, B, O };
+}
+function tint(hue) {
+  const channel = n => 0.067 + 0.933*clamp(Math.abs((hue/60 + n) % 6 - 3) - 1, 0, 1);
+  return [channel(0), channel(4), channel(2)];
+}
+const VS = `#version 300 es
+in vec2 p;
+void main() { gl_Position = vec4(p, 0., 1.); }`;
+const FS = `#version 300 es
+precision highp float;
+uniform vec2 uRes;
+uniform sampler2D uNoise;
+uniform vec3 uTint, uCentre, uA, uB;
+uniform float uStrength, uReach, uRelief, uSheen, uTime;
+uniform bool uCasts, uBloom;
+const int N = ${count};
+uniform vec4 uLight[N];
+out vec4 o;
+
+// Orthographic view. Positive z runs across the stone towards the camera.
+const float S = .31, C = .950736557;
+const vec3 eye = vec3(0., S, C);
+vec2 project(vec3 v) { return vec2(v.x, C*v.y - S*v.z); }
+float sq(float x) { return x*x; }
+vec3 noiseAt(vec2 uv, float lod) {
+  return textureLod(uNoise, uv/256., lod).rgb*2. - 1.;
+}
+float stone(vec2 p, float px) {
+  vec3 point = vec3(p.x, 0., -p.y/S);
+  vec2 q = point.xz;
+  // Stationary roughness at four scales, prefiltered for the card.
+  vec3 a = noiseAt(q*vec2(8.,7.), 0.);
+  vec3 b = noiseAt(q*vec2(27.,19.), 0.);
+  vec3 c = noiseAt(q*vec2(79.,51.), 0.);
+  vec3 d = noiseAt(q*vec2(206.,143.), max(0., log2(282.*px)));
+  vec2 slope = uRelief*(.17*a.xy + .16*b.xy + .20*c.xy + .18*d.xy);
+  vec3 n = normalize(vec3(slope.x, 1., slope.y));
+  vec3 mirror = reflect(-eye, n);
+  float sum = 0.;
+  float invRange2 = 1./sq(uReach);
+  for (int i = 0; i < N; ++i) {
+    vec3 v = uLight[i].xyz - point;
+    float d2 = dot(v,v);
+    vec3 l = v * inversesqrt(d2);
+    float windowWeight = sq(max(0., 1. - sq(d2*invRange2)));
+    float light = uLight[i].w * windowWeight * max(0., dot(n,l)) / (d2 + .0025);
+    float glint = max(0., dot(mirror,l));
+    glint = sq(sq(sq(sq(sq(glint)))));
+    sum += light*(.0035 + .144*uSheen*glint);
+  }
+  float grain = .90 + .17*b.z + .19*c.z + .25*d.z;
+  float fade = smoothstep(-.315,-.11,p.y)*(1. - smoothstep(.31,.56,p.y));
+  fade *= 1. - smoothstep(.52,.79,abs(p.x));
+  return grain * fade * sum / float(N);
+}
+
+float filament(vec2 p, float px) {
+  vec2 q = p - project(uCentre);
+  mat2 basis = mat2(project(uA), project(uB));
+  vec2 uv = inverse(basis)*q;
+  float len = length(uv);
+  if (len < .09 || len > 2.1) return 0.;
+  // Start radially, then slide along the projected tangent towards the pixel.
+  vec2 dir = uv/len;
+  vec2 tangent = basis*vec2(-dir.y,dir.x);
+  float shift = dot(q - basis*dir, tangent)/dot(tangent,tangent);
+  dir = normalize(dir + clamp(shift,-.36,.36)*vec2(-dir.y,dir.x));
+  float dist = sign(len-1.)*length(q - basis*dir);
+  if (abs(dist) > .16) return 0.;
+  float angle = atan(dir.y,dir.x);
+  float index = (angle / 6.28318530718 + 1.)*float(N);
+  int i = int(index) % N;
+  float heat = mix(uLight[i].w, uLight[(i+1)%N].w, fract(index));
+  float t = uTime;
+  float wave = sin(3.*angle - 2.6*t + .42*sin(5.*angle + t));
+  float width = .023*(.63 + .37*sin(4.*angle + 1.2*t));
+  float r = dist - .49*width*wave;
+  float grain = noiseAt(37.*dir + vec2(t,-2.*t), 0.).r;
+  float jitter = .0011*grain;
+  // Widen subpixel strands by the pixel variance and conserve their area.
+  float blur = sq(px)/6.;
+  float mainVar = .000021 + blur, fineVar = .00000124 + blur;
+  float core = sqrt(.000021/mainVar)*exp(-sq(r + jitter)/mainVar);
+  float fine = 0.;
+  if (abs(dist) < .062) {
+    for (int j = 0; j < 7; ++j) {
+      float b = float(j)/6. - .5;
+      float twist = sin(3.*angle - 2.6*t + 1.6*b + .46*sin(5.*angle + t));
+      float f = r + .004*wave - 2.5*b*width*twist
+              + .0045*sin(7.*angle + 3.*b + 2.*t) + jitter*(1.+b);
+      fine += exp(-sq(f)/fineVar)*(.052 + .044*cos(4.*angle + 3.*b + t));
+    }
+    fine *= sqrt(.00000124/fineVar);
+  }
+  float halo = 0.;
+  if (uBloom) {
+    halo = .058*exp(-72.*abs(r)) + .012*exp(-22.*abs(dist));
+    halo *= 1. - smoothstep(.078, .16, abs(dist));
+    halo *= 1. - smoothstep(.61, .685, p.y);
+  }
+  return heat*((core + fine)*(1. + .25*grain) + halo);
+}
+void main() {
+  float px = 1./min(uRes.y, uRes.x/1.6);
+  vec2 p = (gl_FragCoord.xy - .5*uRes)*px + vec2(0.,.185);
+  float light = filament(p, px);
+  if (uCasts && p.y < .56 && p.y > -.315) light += stone(p, px);
+  vec3 hdr = vec3(.018,.022,.030) + uTint*(uStrength*light);
+  o = vec4(hdr * inversesqrt(.68 + hdr*hdr), 1.);
+}`;
+
+const prog = gl.createProgram();
+function attach(type, source) {
+  const shader = gl.createShader(type);
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  gl.attachShader(prog, shader);
+  return shader;
+}
+const vs = attach(gl.VERTEX_SHADER, VS), fs = attach(gl.FRAGMENT_SHADER, FS);
+gl.linkProgram(prog);
+if (!gl.getProgramParameter(prog, gl.LINK_STATUS))
+  throw new Error(gl.getShaderInfoLog(vs) + gl.getShaderInfoLog(fs) + gl.getProgramInfoLog(prog));
+gl.useProgram(prog);
+const buf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+const loc = gl.getAttribLocation(prog, 'p');
+gl.enableVertexAttribArray(loc);
+gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+const U = {};
+for (const name of ['Res','Noise','Time','Tint','Centre','A','B','Strength','Reach','Relief','Sheen','Casts','Bloom'])
+  U[name] = gl.getUniformLocation(prog, 'u' + name);
+U.light = gl.getUniformLocation(prog, 'uLight[0]');
+
+const noise = new Uint8Array(256*256*4);
+let seed = 73;
+for (let i = 0; i < noise.length; ++i) {
+  seed = (Math.imul(seed,1664525) + 1013904223) >>> 0;
+  noise[i] = seed >>> 24;
+}
+gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, noise);
+gl.generateMipmap(gl.TEXTURE_2D);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+gl.uniform1i(U.Noise, 0);
+
+let time = 0;
+function draw() {
+  const centre = options.auto ? pose(time, P.gap/100) : { ...pose(0, 0), x: {{offset}}, h: P.gap/100 };
+  const { A, B, O } = ring(time, centre);
+  gl.uniform2f(U.Res, canvas.width, canvas.height);
+  gl.uniform1f(U.Time, time);
+  gl.uniform3fv(U.Centre, O);
+  gl.uniform3fv(U.A, A);
+  gl.uniform3fv(U.B, B);
+  gl.uniform4fv(U.light, samples);
+  gl.uniform3fv(U.Tint, tint(P.hue));
+  gl.uniform1f(U.Strength, P.strength);
+  gl.uniform1f(U.Reach, P.reach/100);
+  gl.uniform1f(U.Relief, P.relief);
+  gl.uniform1f(U.Sheen, P.sheen);
+  gl.uniform1i(U.Casts, +options.casts);
+  gl.uniform1i(U.Bloom, +options.bloom);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+function resize() {
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  const w = canvas.width = Math.max(1, Math.round(canvas.clientWidth * dpr));
+  const h = canvas.height = Math.max(1, Math.round(canvas.clientHeight * dpr));
+  gl.viewport(0, 0, w, h);
+  draw();
+}
+
+function advance(dt) {
+  time += dt;
+  draw();
+}
+
+// Keep the current frame when motion is reduced.
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+let last = 0, raf = 0;
+function frame(now) {
+  advance(Math.max(0, Math.min(.05, (now - last) / 1000)));
+  last = now;
+  raf = requestAnimationFrame(frame);
+}
+function play() {
+  cancelAnimationFrame(raf);
+  last = performance.now();
+  if (!still.matches) raf = requestAnimationFrame(frame);
+}
+still.addEventListener('change', play);
+addEventListener('resize', resize);
+resize();
+play();
+<\/script>
+  </script>
 
   <script>
   /* <!--
@@ -172,6 +426,7 @@
     const options = { casts: true, bloom: true, auto: true };
     let playing = !reduced.matches, preset = null, waiting = null;
 
+    window.fxTakeVars = () => ({ ...options, offset: options.auto ? 0 : target.x });
     for (const k of KNOBS) {
       const row = document.createElement('label');
       row.className = 'fx-knob';
